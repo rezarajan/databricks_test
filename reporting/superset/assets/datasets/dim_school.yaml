@@ -1,0 +1,137 @@
+table_name: dim_school
+schema: gold
+catalog: null
+database_uuid: a5bf93fa-fcb1-5a6c-a21c-b57bd146bbd4
+main_dttm_col: null
+description: One row per school (dbt gold.dim_school).
+default_endpoint: null
+offset: 0
+cache_timeout: null
+sql: null
+params: null
+template_params: null
+filter_select_enabled: true
+fetch_values_predicate: null
+extra: null
+normalize_columns: false
+always_filter_main_dttm: false
+uuid: a44a10ec-dae4-5396-acd1-3d1768ef83e2
+metrics:
+- metric_name: school_count
+  verbose_name: Schools (count)
+  metric_type: null
+  expression: COUNT(DISTINCT school_id)
+  description: null
+  d3format: null
+  currency: null
+  extra: '{}'
+  warning_text: null
+- metric_name: district_mismatch_count
+  verbose_name: District Mismatches (count)
+  metric_type: null
+  expression: SUM(CASE WHEN district_mismatch_flag THEN 1 ELSE 0 END)
+  description: null
+  d3format: null
+  currency: null
+  extra: '{}'
+  warning_text: null
+columns:
+- column_name: school_id
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: BIGINT
+  advanced_data_type: null
+  groupby: false
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+- column_name: school_code
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: VARCHAR
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+- column_name: school_name
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: VARCHAR
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+- column_name: district_id
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: BIGINT
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+- column_name: mapped_district_id
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: BIGINT
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+- column_name: school_type
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: VARCHAR
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+- column_name: opened_on
+  verbose_name: null
+  is_dttm: true
+  is_active: true
+  type: DATE
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+- column_name: district_mismatch_flag
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: BOOLEAN
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+version: 1.0.0
+is_managed_externally: false
+external_url: null

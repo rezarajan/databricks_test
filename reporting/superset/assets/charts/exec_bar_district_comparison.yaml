@@ -1,0 +1,17 @@
+slice_name: "District Comparison \u2014 Attendance Rate"
+description: Attendance rate by district (labels via rpt_district_attendance, a plain join
+  of gold.mart_metrics_attendance_district + gold.dim_district -- no math added). Scope to
+  one academic_year via the dashboard's Academic Year filter.
+certified_by: null
+certification_details: null
+viz_type: echarts_timeseries_bar
+params: '{"viz_type": "echarts_timeseries_bar", "metrics": ["attendance_rate"], "groupby":
+  ["district_name"], "adhoc_filters": [], "row_limit": 100, "order_desc": true, "y_axis_format":
+  ".1%", "show_legend": false, "rich_tooltip": true}'
+query_context: null
+cache_timeout: null
+uuid: 7523bed5-6807-5430-9130-00128a2e0133
+version: 1.0.0
+dataset_uuid: 5b33cc71-5532-531c-bebc-2aef537c4219
+is_managed_externally: false
+external_url: null

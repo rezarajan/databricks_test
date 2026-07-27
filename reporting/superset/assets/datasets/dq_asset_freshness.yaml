@@ -1,0 +1,143 @@
+table_name: asset_freshness
+schema: dq
+catalog: null
+database_uuid: a5bf93fa-fcb1-5a6c-a21c-b57bd146bbd4
+main_dttm_col: checked_at
+description: One row per source freshness check (from `dbt source freshness` sources.json),
+  loaded by quality/ (slice G) -- dq.asset_freshness. Columns + types confirmed against the
+  real CREATE TABLE DDL in quality/src/edu_quality/trino_loader.py (checked_at/max_loaded_at
+  are VARCHAR not TIMESTAMP, age_seconds is DOUBLE not BIGINT -- see H report).
+default_endpoint: null
+offset: 0
+cache_timeout: null
+sql: null
+params: null
+template_params: null
+filter_select_enabled: true
+fetch_values_predicate: null
+extra: null
+normalize_columns: false
+always_filter_main_dttm: false
+uuid: 79a6964a-1e23-5a80-9638-7f1127e188f2
+metrics:
+- metric_name: max_age_seconds
+  verbose_name: Max Age (s)
+  metric_type: null
+  expression: MAX(age_seconds)
+  description: null
+  d3format: null
+  currency: null
+  extra: '{}'
+  warning_text: null
+- metric_name: avg_age_seconds
+  verbose_name: Avg Age (s)
+  metric_type: null
+  expression: AVG(age_seconds)
+  description: null
+  d3format: null
+  currency: null
+  extra: '{}'
+  warning_text: null
+- metric_name: stale_count
+  verbose_name: Stale/Warn/Error Sources (count)
+  metric_type: null
+  expression: SUM(CASE WHEN status != 'pass' THEN 1 ELSE 0 END)
+  description: null
+  d3format: null
+  currency: null
+  extra: '{}'
+  warning_text: null
+columns:
+- column_name: invocation_id
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: VARCHAR
+  advanced_data_type: null
+  groupby: false
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+- column_name: checked_at
+  verbose_name: null
+  is_dttm: true
+  is_active: true
+  type: VARCHAR
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: null
+  description: >-
+    Physically VARCHAR (dbt manifest metadata.generated_at, an ISO-8601
+    string) per quality/src/edu_quality/artifacts.py -- is_dttm is still
+    true + python_date_format set so Superset parses it as temporal.
+  python_date_format: "%Y-%m-%dT%H:%M:%S.%fZ"
+  extra: '{}'
+- column_name: source_name
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: VARCHAR
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+- column_name: table_name
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: VARCHAR
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+- column_name: max_loaded_at
+  verbose_name: null
+  is_dttm: true
+  is_active: true
+  type: VARCHAR
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: null
+  description: >-
+    Physically VARCHAR (str(...) of the sources.json max_loaded_at value)
+    per quality/src/edu_quality/artifacts.py; NULL for runtime-error
+    freshness rows (no successful check to report a timestamp for).
+  python_date_format: "%Y-%m-%dT%H:%M:%S.%fZ"
+  extra: '{}'
+- column_name: age_seconds
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: DOUBLE
+  advanced_data_type: null
+  groupby: false
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+- column_name: status
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: VARCHAR
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+version: 1.0.0
+is_managed_externally: false
+external_url: null

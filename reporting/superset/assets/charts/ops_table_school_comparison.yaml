@@ -1,0 +1,18 @@
+slice_name: School Comparison
+description: Raw passthrough of rpt_school_attendance (join of gold.mart_metrics_attendance_school
+  + gold.dim_school), one row per school x academic_year -- no aggregation applied.
+certified_by: null
+certification_details: null
+viz_type: table
+params: '{"viz_type": "table", "query_mode": "raw", "all_columns": ["school_name", "academic_year",
+  "enrolled_count", "present_count", "absent_count", "attendance_rate", "chronic_absentee_rate",
+  "assessment_participation_rate", "avg_assessment_pct"], "groupby": [], "metrics": [], "adhoc_filters":
+  [], "row_limit": 200, "server_page_length": 25, "include_search": true, "table_timestamp_format":
+  "smart_date"}'
+query_context: null
+cache_timeout: null
+uuid: f668df2c-0268-5b8d-ab4b-1542c68799b1
+version: 1.0.0
+dataset_uuid: 1ecbb1c2-19f6-5275-8b3a-8ef33be40d0e
+is_managed_externally: false
+external_url: null

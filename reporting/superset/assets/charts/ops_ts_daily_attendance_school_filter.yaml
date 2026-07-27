@@ -1,0 +1,18 @@
+slice_name: Daily Attendance Trend
+description: Daily attendance rate from gold.agg_attendance_school_daily; intended to be scoped
+  by the dashboard's native School filter (school_id, sourced from gold.dim_school) -- see
+  README for the native filter caveat.
+certified_by: null
+certification_details: null
+viz_type: echarts_timeseries_line
+params: '{"viz_type": "echarts_timeseries_line", "metrics": ["attendance_rate"], "groupby":
+  [], "adhoc_filters": [], "x_axis": "attendance_date", "time_grain_sqla": "P1D", "x_axis_time_format":
+  "smart_date", "y_axis_format": ".1%", "show_legend": false, "rich_tooltip": true, "seriesType":
+  "line", "row_limit": 10000}'
+query_context: null
+cache_timeout: null
+uuid: bd7a6169-9431-5473-a2b1-c14ab83e8710
+version: 1.0.0
+dataset_uuid: a2722a12-f687-5c31-8f44-eac9790c41fc
+is_managed_externally: false
+external_url: null

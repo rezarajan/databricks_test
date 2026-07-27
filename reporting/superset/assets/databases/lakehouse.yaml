@@ -1,0 +1,16 @@
+database_name: Lakehouse
+sqlalchemy_uri: trino://dbt@trino:8080/lakehouse
+cache_timeout: null
+expose_in_sqllab: true
+allow_run_async: true
+allow_ctas: false
+allow_cvas: false
+allow_dml: false
+allow_file_upload: false
+impersonate_user: false
+extra: '{"metadata_params": {}, "engine_params": {}, "metadata_cache_timeout": {}, "schemas_allowed_for_csv_upload":
+  []}'
+uuid: a5bf93fa-fcb1-5a6c-a21c-b57bd146bbd4
+version: 1.0.0
+is_managed_externally: false
+external_url: null

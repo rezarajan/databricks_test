@@ -1,0 +1,181 @@
+table_name: mart_metrics_attendance_district
+schema: gold
+catalog: null
+database_uuid: a5bf93fa-fcb1-5a6c-a21c-b57bd146bbd4
+main_dttm_col: null
+description: Governed attendance + assessment metrics by district x academic_year (dbt gold.mart_metrics_attendance_district).
+default_endpoint: null
+offset: 0
+cache_timeout: null
+sql: null
+params: null
+template_params: null
+filter_select_enabled: true
+fetch_values_predicate: null
+extra: null
+normalize_columns: false
+always_filter_main_dttm: false
+uuid: 99967a85-837e-54fc-8f53-0df0c9677789
+metrics:
+- metric_name: enrolled_count
+  verbose_name: Enrolled Students
+  metric_type: null
+  expression: MAX(enrolled_count)
+  description: Alias of an already-materialized dbt column (grain is 1 row per key -- MAX
+    is a pass-through, not a recomputation).
+  d3format: null
+  currency: null
+  extra: '{}'
+  warning_text: null
+- metric_name: attendance_rate
+  verbose_name: Attendance Rate
+  metric_type: null
+  expression: MAX(attendance_rate)
+  description: Alias of an already-materialized dbt column (grain is 1 row per key -- MAX
+    is a pass-through, not a recomputation).
+  d3format: .1%
+  currency: null
+  extra: '{}'
+  warning_text: null
+- metric_name: chronic_absentee_rate
+  verbose_name: Chronic Absentee Rate
+  metric_type: null
+  expression: MAX(chronic_absentee_rate)
+  description: Alias of an already-materialized dbt column (grain is 1 row per key -- MAX
+    is a pass-through, not a recomputation).
+  d3format: .1%
+  currency: null
+  extra: '{}'
+  warning_text: null
+- metric_name: assessment_participation_rate
+  verbose_name: Assessment Participation Rate
+  metric_type: null
+  expression: MAX(assessment_participation_rate)
+  description: Alias of an already-materialized dbt column (grain is 1 row per key -- MAX
+    is a pass-through, not a recomputation).
+  d3format: .1%
+  currency: null
+  extra: '{}'
+  warning_text: null
+- metric_name: avg_assessment_pct
+  verbose_name: Avg Assessment %
+  metric_type: null
+  expression: MAX(avg_assessment_pct)
+  description: Alias of an already-materialized dbt column (grain is 1 row per key -- MAX
+    is a pass-through, not a recomputation).
+  d3format: .1%
+  currency: null
+  extra: '{}'
+  warning_text: null
+columns:
+- column_name: district_id
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: BIGINT
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+- column_name: academic_year
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: VARCHAR
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+- column_name: enrolled_count
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: BIGINT
+  advanced_data_type: null
+  groupby: false
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+- column_name: present_count
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: BIGINT
+  advanced_data_type: null
+  groupby: false
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+- column_name: absent_count
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: BIGINT
+  advanced_data_type: null
+  groupby: false
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+- column_name: attendance_rate
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: DOUBLE
+  advanced_data_type: null
+  groupby: false
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+- column_name: chronic_absentee_rate
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: DOUBLE
+  advanced_data_type: null
+  groupby: false
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+- column_name: assessment_participation_rate
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: DOUBLE
+  advanced_data_type: null
+  groupby: false
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+- column_name: avg_assessment_pct
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: DOUBLE
+  advanced_data_type: null
+  groupby: false
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+version: 1.0.0
+is_managed_externally: false
+external_url: null

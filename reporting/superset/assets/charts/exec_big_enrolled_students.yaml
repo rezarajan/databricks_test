@@ -1,0 +1,15 @@
+slice_name: Enrolled Students
+description: 'Headline: national enrolled_count, from gold.mart_metrics_overall.'
+certified_by: null
+certification_details: null
+viz_type: big_number_total
+params: '{"viz_type": "big_number_total", "metric": "enrolled_count", "adhoc_filters": [],
+  "header_font_size": 0.4, "subheader_font_size": 0.15, "subheader": "current academic year",
+  "y_axis_format": "SMART_NUMBER", "time_format": "smart_date", "extra_form_data": {}}'
+query_context: null
+cache_timeout: null
+uuid: 83c56319-536f-5731-9ff1-531579a90b7c
+version: 1.0.0
+dataset_uuid: c880d842-e781-534c-8e68-53d6b2fc6b4d
+is_managed_externally: false
+external_url: null

@@ -1,0 +1,17 @@
+slice_name: Source Freshness
+description: Latest bronze source freshness checks, from dq.asset_freshness (loaded by quality/,
+  slice G, from `dbt source freshness` sources.json). Table not yet built at H build time.
+certified_by: null
+certification_details: null
+viz_type: table
+params: '{"viz_type": "table", "query_mode": "raw", "all_columns": ["source_name", "table_name",
+  "max_loaded_at", "age_seconds", "status", "checked_at"], "groupby": [], "metrics": [], "adhoc_filters":
+  [], "row_limit": 200, "server_page_length": 25, "include_search": true, "table_timestamp_format":
+  "smart_date", "order_by_cols": ["[\"checked_at\", false]"]}'
+query_context: null
+cache_timeout: null
+uuid: 12ca5877-18d6-5297-b79d-ee10d09ea487
+version: 1.0.0
+dataset_uuid: 79a6964a-1e23-5a80-9638-7f1127e188f2
+is_managed_externally: false
+external_url: null

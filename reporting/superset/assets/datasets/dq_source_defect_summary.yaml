@@ -1,0 +1,113 @@
+table_name: dq_source_defect_summary
+schema: dq
+catalog: null
+database_uuid: a5bf93fa-fcb1-5a6c-a21c-b57bd146bbd4
+main_dttm_col: null
+description: 'Injected (ground truth) vs found DQ defect counts by defect_type x table_name
+  (dbt dq.dq_source_defect_summary). NOTE: physically lands in Trino schema `dq`, not `gold`
+  -- dbt_project.yml maps models/dq/ to +schema: dq; the brief''s phrase ''gold dq_source_defect_summary''
+  is read as ''governed/gold-layer-conceptually'', not literal schema.'
+default_endpoint: null
+offset: 0
+cache_timeout: null
+sql: null
+params: null
+template_params: null
+filter_select_enabled: true
+fetch_values_predicate: null
+extra: null
+normalize_columns: false
+always_filter_main_dttm: false
+uuid: 52bdf483-bcc9-5380-b8d4-9d670f31c00b
+metrics:
+- metric_name: injected_count
+  verbose_name: Injected (count)
+  metric_type: null
+  expression: SUM(injected_count)
+  description: null
+  d3format: null
+  currency: null
+  extra: '{}'
+  warning_text: null
+- metric_name: found_count
+  verbose_name: Found (count)
+  metric_type: null
+  expression: SUM(found_count)
+  description: null
+  d3format: null
+  currency: null
+  extra: '{}'
+  warning_text: null
+- metric_name: found_minus_injected
+  verbose_name: Found - Injected
+  metric_type: null
+  expression: SUM(found_minus_injected)
+  description: null
+  d3format: null
+  currency: null
+  extra: '{}'
+  warning_text: null
+columns:
+- column_name: defect_type
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: VARCHAR
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+- column_name: table_name
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: VARCHAR
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+- column_name: injected_count
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: BIGINT
+  advanced_data_type: null
+  groupby: false
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+- column_name: found_count
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: BIGINT
+  advanced_data_type: null
+  groupby: false
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+- column_name: found_minus_injected
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: BIGINT
+  advanced_data_type: null
+  groupby: false
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+version: 1.0.0
+is_managed_externally: false
+external_url: null

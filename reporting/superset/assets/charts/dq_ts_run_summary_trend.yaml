@@ -1,0 +1,17 @@
+slice_name: Run Summary Trend
+description: Passed/warned/failed dbt test counts per invocation over time, from dq.run_summary
+  (loaded by quality/, slice G).
+certified_by: null
+certification_details: null
+viz_type: echarts_timeseries_line
+params: '{"viz_type": "echarts_timeseries_line", "metrics": ["passed", "warned", "failed"],
+  "groupby": [], "adhoc_filters": [], "x_axis": "run_started_at", "time_grain_sqla": "P1D",
+  "x_axis_time_format": "smart_date", "show_legend": true, "rich_tooltip": true, "seriesType":
+  "line", "row_limit": 10000}'
+query_context: null
+cache_timeout: null
+uuid: 14da236e-472d-5356-b067-45d261e650f2
+version: 1.0.0
+dataset_uuid: 46259525-0b66-5d36-9e1f-aa1b59ae3ae9
+is_managed_externally: false
+external_url: null

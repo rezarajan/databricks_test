@@ -1,0 +1,18 @@
+slice_name: District Comparison
+description: Raw passthrough of rpt_district_attendance (join of gold.mart_metrics_attendance_district
+  + gold.dim_district), one row per district x academic_year -- no aggregation applied.
+certified_by: null
+certification_details: null
+viz_type: table
+params: '{"viz_type": "table", "query_mode": "raw", "all_columns": ["district_name", "region",
+  "academic_year", "enrolled_count", "present_count", "absent_count", "attendance_rate", "chronic_absentee_rate",
+  "assessment_participation_rate", "avg_assessment_pct"], "groupby": [], "metrics": [], "adhoc_filters":
+  [], "row_limit": 200, "server_page_length": 25, "include_search": true, "table_timestamp_format":
+  "smart_date"}'
+query_context: null
+cache_timeout: null
+uuid: 2d51e9fe-1503-5371-be10-b061619c588d
+version: 1.0.0
+dataset_uuid: 5b33cc71-5532-531c-bebc-2aef537c4219
+is_managed_externally: false
+external_url: null
