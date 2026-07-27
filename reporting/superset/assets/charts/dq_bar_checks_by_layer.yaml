@@ -1,12 +1,20 @@
 slice_name: Failing & Warning Checks by Layer
-description: Failed/warned dbt test counts by layer, from dq.check_results (loaded by quality/,
-  slice G). Table not yet built at H build time -- see README/report.
+description: Failed/warned dbt test counts by layer, from dq.check_results (loaded
+  by quality/, slice G). Table not yet built at H build time -- see README/report.
 certified_by: null
 certification_details: null
 viz_type: echarts_timeseries_bar
-params: '{"viz_type": "echarts_timeseries_bar", "metrics": ["failed_checks", "warned_checks"],
-  "groupby": ["layer"], "adhoc_filters": [], "row_limit": 50, "show_legend": true, "rich_tooltip":
-  true}'
+params:
+  viz_type: echarts_timeseries_bar
+  metrics:
+  - failed_checks
+  - warned_checks
+  groupby:
+  - layer
+  adhoc_filters: []
+  row_limit: 50
+  show_legend: true
+  rich_tooltip: true
 query_context: null
 cache_timeout: null
 uuid: cc499db4-b06b-5b76-b2d7-fa4658226bf9

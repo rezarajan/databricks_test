@@ -4,9 +4,18 @@ description: Attendance rate by grade_level, national, from gold.agg_attendance_
 certified_by: null
 certification_details: null
 viz_type: echarts_timeseries_bar
-params: '{"viz_type": "echarts_timeseries_bar", "metrics": ["attendance_rate"], "groupby":
-  ["grade_level"], "adhoc_filters": [], "row_limit": 20, "order_desc": false, "y_axis_format":
-  ".1%", "show_legend": false, "rich_tooltip": true}'
+params:
+  viz_type: echarts_timeseries_bar
+  metrics:
+  - attendance_rate
+  groupby:
+  - grade_level
+  adhoc_filters: []
+  row_limit: 20
+  order_desc: false
+  y_axis_format: .1%
+  show_legend: false
+  rich_tooltip: true
 query_context: null
 cache_timeout: null
 uuid: 793d2c2a-a38c-51c4-8369-85c09be3bb3c

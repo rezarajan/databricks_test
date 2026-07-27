@@ -1,12 +1,19 @@
 slice_name: National Attendance Rate
-description: 'Headline: national attendance_rate, from gold.mart_metrics_overall (1 row/academic_year;
-  MAX is a pass-through alias).'
+description: 'Headline: national attendance_rate, from gold.mart_metrics_overall (1
+  row/academic_year; MAX is a pass-through alias).'
 certified_by: null
 certification_details: null
 viz_type: big_number_total
-params: '{"viz_type": "big_number_total", "metric": "attendance_rate", "adhoc_filters": [],
-  "header_font_size": 0.4, "subheader_font_size": 0.15, "subheader": "current academic year",
-  "y_axis_format": ".1%", "time_format": "smart_date", "extra_form_data": {}}'
+params:
+  viz_type: big_number_total
+  metric: attendance_rate
+  adhoc_filters: []
+  header_font_size: 0.4
+  subheader_font_size: 0.15
+  subheader: current academic year
+  y_axis_format: .1%
+  time_format: smart_date
+  extra_form_data: {}
 query_context: null
 cache_timeout: null
 uuid: 2f471f94-5317-5c49-88d3-da6e07e5b289

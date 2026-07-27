@@ -4,10 +4,20 @@ description: Daily national attendance rate, rolled up across all districts from
 certified_by: null
 certification_details: null
 viz_type: echarts_timeseries_line
-params: '{"viz_type": "echarts_timeseries_line", "metrics": ["attendance_rate"], "groupby":
-  [], "adhoc_filters": [], "x_axis": "attendance_date", "time_grain_sqla": "P1D", "x_axis_time_format":
-  "smart_date", "y_axis_format": ".1%", "show_legend": false, "rich_tooltip": true, "seriesType":
-  "line", "row_limit": 10000}'
+params:
+  viz_type: echarts_timeseries_line
+  metrics:
+  - attendance_rate
+  groupby: []
+  adhoc_filters: []
+  x_axis: attendance_date
+  time_grain_sqla: P1D
+  x_axis_time_format: smart_date
+  y_axis_format: .1%
+  show_legend: false
+  rich_tooltip: true
+  seriesType: line
+  row_limit: 10000
 query_context: null
 cache_timeout: null
 uuid: 02b966be-2b4d-5e57-84bc-23a2e8ee71d5

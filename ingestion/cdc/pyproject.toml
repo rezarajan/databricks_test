@@ -9,7 +9,7 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "psycopg2-binary==2.9.9",
-    "pyiceberg[s3fs,pyarrow]==0.9.1",
+    "pyiceberg[s3fs,pyarrow]==0.10.0",
     "pyarrow==19.0.1",
 ]
 

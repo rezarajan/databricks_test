@@ -17,7 +17,7 @@ data:
     query.max-memory-per-node=900MB
   jvm.config: |
     -server
-    -Xmx1400m
+    -Xmx1600m
     -XX:+UseG1GC
     -XX:+ExplicitGCInvokesConcurrent
     -XX:+ExitOnOutOfMemoryError

@@ -19,7 +19,7 @@ education:
       user: dbt
       catalog: lakehouse
       schema: silver
-      threads: 4
+      threads: 2
       http_scheme: http
 
     # Azure target (documents the shape only -- not used locally, no

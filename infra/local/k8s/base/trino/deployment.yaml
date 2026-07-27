@@ -20,6 +20,12 @@ spec:
       containers:
         - name: trino
           image: trinodb/trino:476
+          env:
+            # Cap glibc malloc arenas: the JVM's RSS otherwise creeps well past
+            # heap via arena fragmentation and trips the cgroup OOM killer
+            # under sustained dbt build load.
+            - name: MALLOC_ARENA_MAX
+              value: "2"
           envFrom:
             - secretRef:
                 name: minio-credentials
@@ -39,7 +45,7 @@ spec:
               memory: 1024Mi
             limits:
               cpu: 1500m
-              memory: 1792Mi
+              memory: 3328Mi
           readinessProbe:
             httpGet:
               path: /v1/info

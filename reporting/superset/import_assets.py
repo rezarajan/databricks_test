@@ -88,8 +88,12 @@ class SupersetClient:
         }
 
     def import_assets(self, zip_bytes: bytes, overwrite: bool = True) -> requests.Response:
-        files = {"formData": ("assets.zip", zip_bytes, "application/zip")}
-        data = {"overwrite": "true" if overwrite else "false"}
+        # /api/v1/assets/import/ takes the zip in a field named `bundle`
+        # (`formData` is the field name for the per-type /import/ endpoints).
+        # The assets endpoint always overwrites; `overwrite` is accepted only
+        # by the per-type endpoints, so it is not sent here.
+        files = {"bundle": ("assets.zip", zip_bytes, "application/zip")}
+        data: dict[str, str] = {}
         return self.session.post(
             f"{self.base_url}/api/v1/assets/import/",
             headers=self._headers(),

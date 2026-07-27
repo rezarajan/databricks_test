@@ -6,6 +6,7 @@ import argparse
 import logging
 import sys
 
+from edu_cdc import netshim
 from edu_cdc.config import load_settings
 from edu_cdc.constants import TABLE_ALLOWLIST
 
@@ -123,6 +124,10 @@ def main(argv: list[str] | None = None) -> int:
         level=logging.DEBUG if args.verbose else logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
+
+    aliases = netshim.install()
+    if aliases:
+        logging.getLogger(__name__).debug("host alias shim active: %s", aliases)
 
     handlers = {
         "snapshot": _cmd_snapshot,

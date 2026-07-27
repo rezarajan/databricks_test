@@ -1,12 +1,20 @@
 slice_name: Failing & Warning Checks by Owner
-description: Failed/warned dbt test counts by owner, from dq.check_results (loaded by quality/,
-  slice G).
+description: Failed/warned dbt test counts by owner, from dq.check_results (loaded
+  by quality/, slice G).
 certified_by: null
 certification_details: null
 viz_type: echarts_timeseries_bar
-params: '{"viz_type": "echarts_timeseries_bar", "metrics": ["failed_checks", "warned_checks"],
-  "groupby": ["owner"], "adhoc_filters": [], "row_limit": 50, "show_legend": true, "rich_tooltip":
-  true}'
+params:
+  viz_type: echarts_timeseries_bar
+  metrics:
+  - failed_checks
+  - warned_checks
+  groupby:
+  - owner
+  adhoc_filters: []
+  row_limit: 50
+  show_legend: true
+  rich_tooltip: true
 query_context: null
 cache_timeout: null
 uuid: e831c4dc-ca53-5df1-a7c0-678cb847b303

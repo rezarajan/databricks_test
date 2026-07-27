@@ -3,9 +3,16 @@ description: 'Headline: national avg_assessment_pct, from gold.mart_metrics_over
 certified_by: null
 certification_details: null
 viz_type: big_number_total
-params: '{"viz_type": "big_number_total", "metric": "avg_assessment_pct", "adhoc_filters":
-  [], "header_font_size": 0.4, "subheader_font_size": 0.15, "subheader": "current academic
-  year", "y_axis_format": ".1%", "time_format": "smart_date", "extra_form_data": {}}'
+params:
+  viz_type: big_number_total
+  metric: avg_assessment_pct
+  adhoc_filters: []
+  header_font_size: 0.4
+  subheader_font_size: 0.15
+  subheader: current academic year
+  y_axis_format: .1%
+  time_format: smart_date
+  extra_form_data: {}
 query_context: null
 cache_timeout: null
 uuid: 3c2f3647-2b1a-5284-8015-2fa357c6ecc4

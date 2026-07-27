@@ -3,9 +3,16 @@ description: 'Headline: national assessment_participation_rate, from gold.mart_m
 certified_by: null
 certification_details: null
 viz_type: big_number_total
-params: '{"viz_type": "big_number_total", "metric": "assessment_participation_rate", "adhoc_filters":
-  [], "header_font_size": 0.4, "subheader_font_size": 0.15, "subheader": "current academic
-  year", "y_axis_format": ".1%", "time_format": "smart_date", "extra_form_data": {}}'
+params:
+  viz_type: big_number_total
+  metric: assessment_participation_rate
+  adhoc_filters: []
+  header_font_size: 0.4
+  subheader_font_size: 0.15
+  subheader: current academic year
+  y_axis_format: .1%
+  time_format: smart_date
+  extra_form_data: {}
 query_context: null
 cache_timeout: null
 uuid: 60918df1-acad-50ba-913c-062a3e924c81

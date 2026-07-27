@@ -1,12 +1,20 @@
 slice_name: Injected vs Found Defects
-description: Injected (ground truth) vs found DQ defect counts by defect_type, from dq.dq_source_defect_summary
-  (slice E).
+description: Injected (ground truth) vs found DQ defect counts by defect_type, from
+  dq.dq_source_defect_summary (slice E).
 certified_by: null
 certification_details: null
 viz_type: echarts_timeseries_bar
-params: '{"viz_type": "echarts_timeseries_bar", "metrics": ["injected_count", "found_count"],
-  "groupby": ["defect_type"], "adhoc_filters": [], "row_limit": 50, "show_legend": true, "rich_tooltip":
-  true}'
+params:
+  viz_type: echarts_timeseries_bar
+  metrics:
+  - injected_count
+  - found_count
+  groupby:
+  - defect_type
+  adhoc_filters: []
+  row_limit: 50
+  show_legend: true
+  rich_tooltip: true
 query_context: null
 cache_timeout: null
 uuid: 793e1ed2-120c-56f0-ba85-db70e0cc32b5
