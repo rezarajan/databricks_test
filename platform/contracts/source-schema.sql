@@ -107,6 +107,18 @@ CREATE TABLE sis.assessment_results (
     updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Ground-truth log of every deliberately injected data-quality defect.
+-- Written by datagen, ingested to bronze like any other table, and used by
+-- validation to prove defects are surfaced (never silently corrected).
+CREATE TABLE sis.dq_injected_defects (
+    defect_id   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    defect_type TEXT NOT NULL,   -- duplicate_record | missing_identifier | invalid_attendance_status | orphaned_fk | late_arriving | district_mismatch
+    table_name  TEXT NOT NULL,   -- e.g. 'sis.attendance_events'
+    record_pk   TEXT NOT NULL,   -- surrogate PK of the defective row, as text
+    note        TEXT,
+    injected_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- Duplicate-record DQ case: datagen inserts rows that duplicate natural keys
 -- (student_code, (student_id, attendance_date, class_id), etc.) as distinct
 -- surrogate-key rows. No unique constraints exist on natural keys on purpose.

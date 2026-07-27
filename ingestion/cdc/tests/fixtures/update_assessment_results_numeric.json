@@ -1,0 +1,20 @@
+{
+  "action": "U",
+  "xid": 504,
+  "timestamp": "2026-07-27 10:15:00+00",
+  "schema": "sis",
+  "table": "assessment_results",
+  "columns": [
+    {"name": "result_id", "type": "bigint", "value": 900},
+    {"name": "assessment_id", "type": "bigint", "value": 10},
+    {"name": "student_id", "type": "bigint", "value": 42},
+    {"name": "school_id", "type": "bigint", "value": 3},
+    {"name": "score", "type": "numeric(6,2)", "value": "88.50"},
+    {"name": "result_date", "type": "date", "value": "2026-06-01"},
+    {"name": "created_at", "type": "timestamp with time zone", "value": "2026-06-01 09:00:00+00"},
+    {"name": "updated_at", "type": "timestamp with time zone", "value": "2026-07-27 10:15:00+00"}
+  ],
+  "identity": [
+    {"name": "result_id", "type": "bigint", "value": 900}
+  ]
+}

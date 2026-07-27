@@ -1,0 +1,37 @@
+[project]
+name = "edu-cdc"
+version = "0.1.0"
+description = "CDC ingestion service: Postgres wal2json logical replication -> Iceberg bronze (edu data platform)"
+readme = "README.md"
+authors = [
+    { name = "Reza Rajan", email = "28660160+rezarajan@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "psycopg2-binary==2.9.9",
+    "pyiceberg[s3fs,pyarrow]==0.9.1",
+    "pyarrow==19.0.1",
+]
+
+[project.scripts]
+edu-cdc = "edu_cdc.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.11.26,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "ruff>=0.8.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

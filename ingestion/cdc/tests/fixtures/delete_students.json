@@ -1,0 +1,10 @@
+{
+  "action": "D",
+  "xid": 503,
+  "timestamp": "2026-07-27 10:10:00+00",
+  "schema": "sis",
+  "table": "students",
+  "identity": [
+    {"name": "student_id", "type": "bigint", "value": 42}
+  ]
+}
