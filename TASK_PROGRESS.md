@@ -1,0 +1,75 @@
+# TASK_PROGRESS
+
+Execution tracker for `instructions.md`. Any agent resuming work MUST read, in
+order: `instructions.md`, this file, `platform/contracts/*`. Update the status
+column and the log at the bottom after every completed step. Keep the repo
+runnable after each slice. Never mark a step `done` without evidence (command
+output, file paths) noted in the log.
+
+Status legend: `todo` · `wip` · `done` · `blocked`
+
+## Environment facts (verified 2026-07-27)
+
+* Host: Linux, 16 cores, ~8 GiB free RAM → local stack must be memory-frugal.
+* Available: git, docker 29, kind 0.31, helm, kubectl, just 1.55, uv 0.11, python 3.14.
+* Installed by us: OpenTofu 1.10.6 at `~/.local/bin/tofu`. dbt via uv per-project.
+* No Azure credentials in this environment → Azure IaC is authored and
+  `tofu validate`d (init -backend=false), not applied. Local kind stack is the
+  executable acceptance path.
+
+## Key decisions (full ADRs in docs/adr/)
+
+1. Local CDC = custom Python service using Postgres logical decoding
+   (wal2json) → PyIceberg appends to bronze via Lakekeeper REST. Airbyte is too
+   heavy for 8 GiB; the ingestion contract (platform/contracts) keeps it
+   swappable.
+2. Iceberg REST catalog = Lakekeeper; query engine = Trino; storage = MinIO.
+3. Metrics = dbt semantic-layer YAML definitions (governed, version-controlled)
+   PLUS materialized gold metric marts that Superset queries. Superset holds no
+   business logic.
+4. Quality = dbt tests (contracts, uniqueness, RI, accepted values, freshness,
+   volume) + `quality/` loader that persists run_results into `lakehouse.dq.*`
+   tables powering the DQ dashboard and OpenMetadata.
+5. Catalogue = OpenMetadata locally (Unity Catalog on Azure); lineage via
+   OpenMetadata dbt + Trino + Superset ingestion recipes.
+
+## Phase 0 — Foundation (owner: orchestrator)
+
+- [x] git init, directory skeleton
+- [x] platform/contracts/{source-schema.sql, platform-contract.md, cdc-envelope.md}
+- [x] Install OpenTofu 1.10.6
+- [x] TASK_PROGRESS.md (this file)
+- [x] CLAUDE.md + .claude/agents/* (Claude project setup)
+- [x] .gitignore, README stub, justfile skeleton
+- [x] Agent briefs written to docs/validation/agent-briefs/
+
+## Phase 1 — Parallel authoring (Sonnet sub-agents)
+
+| ID | Slice | Deliverables | Where | Status |
+|----|-------|--------------|-------|--------|
+| A | Azure OpenTofu | modules for RG, network+private endpoints+DNS, ADLS Gen2, Databricks ws, Unity Catalog (metastore, storage credential, external locations, catalogs), DBX SQL warehouse, identities/RBAC, Key Vault, ACR, Container Apps for Superset, PG Flexible Server, Redis, Log Analytics+diagnostics; env composition `envs/dev`; pinned providers; remote-state ready; `tofu fmt` + `tofu validate` clean | `infra/azure/` | todo |
+| B | Datagen | uv project; deterministic seeded generator (`--seed`, `--scale`) creating sis schema + history incl. ALL DQ defect cases (duplicates, null student_code, invalid status, orphans, late-arriving, district mismatch); incremental "day tick" mode `--tick` for CDC demo | `datagen/` | todo |
+| C | Local k8s | kind cluster config + kustomize/manifests for MinIO, Lakekeeper, Trino, Postgres source (wal_level=logical, wal2json), Postgres superset, Redis, Superset, OpenMetadata; resource limits sized for 8 GiB; k8s Secrets; NodePort/port-forward map per platform-contract.md | `infra/local/` | todo |
+| D | CDC ingestion | uv project; snapshot + wal2json streaming → bronze Iceberg (envelope per cdc-envelope.md); idempotent; table allowlist from contract; `ingest snapshot` / `ingest stream --once` CLIs | `ingestion/cdc/` | todo |
+| E | dbt project | dbt-core+dbt-trino; sources on bronze with freshness; silver staging (dedupe, type, flag DQ); gold dims/facts/aggs per instructions; semantic models+metrics; contracts+tests incl. DQ-surfacing tests (warn-level on injected defects); exposures for dashboards; docs | `transform/dbt/` | todo |
+| F | Docs | architecture.md, mermaid diagram, ADRs (tool choices, boundaries, portability), runbook, local→Azure migration notes, Azure cost guidance | `docs/` | todo |
+
+## Phase 2 — Integration (sequential, orchestrator + agents)
+
+- [ ] G: quality/ loader: parse dbt `run_results.json` + `manifest.json` → write `dq.check_results`, `dq.asset_freshness` via Trino; feeds DQ dashboard (`quality/`)
+- [ ] H: Superset assets-as-code: DB connection (Trino), datasets on gold+dq, 3 dashboards (Executive, Attendance Ops, Data Quality); import script via Superset API (`reporting/superset/`)
+- [ ] I: OpenMetadata ingestion recipes: Postgres source, Trino/lakehouse, dbt artifacts (descriptions/lineage/tests), Superset; ownership+domains+tags bootstrap (`catalog/`)
+- [ ] J: justfile final wiring + `scripts/validate.py` end-to-end acceptance check writing evidence to `docs/validation/VALIDATION.md`
+- [ ] K: Acceptance run on kind: seed → ingest → dbt build → tests → quality load → catalog sync → dashboards → record evidence
+- [ ] L: Final review pass: lint (tofu fmt/validate, ruff), README, cleanup
+
+## Resume instructions per slice
+
+Each slice has explicit instructions in `docs/validation/agent-briefs/<slice>.md`
+(written before the agent launches). If a slice is `wip` with no agent running,
+re-read its brief and continue from the repo state. Integration order for
+Phase 2: G → H/I (parallel) → J → K → L.
+
+## Log
+
+* 2026-07-27: Phase 0 in progress — contracts written, tofu installed.

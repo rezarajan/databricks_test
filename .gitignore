@@ -1,0 +1,35 @@
+# Secrets / local config
+.env
+*.tfvars
+!*.example.tfvars
+!envs/**/example.tfvars
+
+# OpenTofu / Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+.terraform.lock.hcl.backup
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# dbt
+transform/dbt/target/
+transform/dbt/dbt_packages/
+transform/dbt/logs/
+logs/
+
+# Node / misc
+node_modules/
+
+# Local artifacts
+.DS_Store
+*.log
+tmp/
+.kube-local/
