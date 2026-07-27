@@ -58,7 +58,7 @@ Status legend: `todo` · `wip` · `done` · `blocked`
 
 - [x] G: quality/ loader: parse dbt `run_results.json` + `manifest.json` → write `dq.check_results`, `dq.asset_freshness` via Trino; feeds DQ dashboard (`quality/`)
 - [x] H: Superset assets-as-code: DB connection (Trino), datasets on gold+dq, 3 dashboards (Executive, Attendance Ops, Data Quality); import script via Superset API (`reporting/superset/`)
-- [ ] I: OpenMetadata ingestion recipes: Postgres source, Trino/lakehouse, dbt artifacts (descriptions/lineage/tests), Superset; ownership+domains+tags bootstrap (`catalog/`)
+- [x] I: OpenMetadata ingestion recipes: Postgres source, Trino/lakehouse, dbt artifacts (descriptions/lineage/tests), Superset; ownership+domains+tags bootstrap (`catalog/`)
 - [ ] J: justfile final wiring + `scripts/validate.py` end-to-end acceptance check writing evidence to `docs/validation/VALIDATION.md`
 - [ ] K: Acceptance run on kind: seed → ingest → dbt build → tests → quality load → catalog sync → dashboards → record evidence
 - [ ] L: Final review pass: lint (tofu fmt/validate, ruff), README, cleanup
@@ -81,3 +81,4 @@ Phase 2: G → H/I (parallel) → J → K → L.
 * 2026-07-27: Slice G done — edu-quality loader (dq.check_results/asset_freshness/run_summary), 22 tests + ruff clean, parsing verified against real dbt manifest; live Trino write deferred to slice K. Report: agent-reports/G-quality-loader.md.
 * 2026-07-27: Slice H done — Superset bundle: 1 db, 16 datasets, 16 charts, 3 dashboards (37 YAML, all schema-validated + column-checked against dbt models); live import deferred to slice K. Report: agent-reports/H-superset.md.
 * 2026-07-27: Slice A done — 15 Azure modules + envs/dev; tofu fmt clean; validate: 14 PASS + 2 via-env (configuration_aliases modules validated through envs/dev, which passes); no hard-coded secrets. tofu plan/apply UNTESTED (no Azure creds). Report: agent-reports/A-azure-opentofu.md.
+* 2026-07-27: Slice I done — catalog/ uv project (openmetadata-ingestion 1.10.14.7): 4 recipes (postgres, trino+profiler, dbt, superset), bootstrap.py (domains/teams/tags/owners/PII), sync.sh; recipes parse via real MetadataWorkflow/ProfilerWorkflow builders; live sync deferred to slice K. Report: agent-reports/I-openmetadata.md.

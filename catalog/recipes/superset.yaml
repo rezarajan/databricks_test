@@ -1,0 +1,52 @@
+# OpenMetadata ingestion recipe -- Superset dashboard service ingestion
+# (reporting/superset/assets, slice H). Pulls dashboards/charts via Superset's
+# REST API and resolves dataset->chart->dashboard lineage against the
+# `lakehouse` Trino service already registered by trino-lakehouse.yaml, so
+# lineage chains all the way from gold tables through to dashboard charts
+# (see README.md for the attendance-rate example).
+#
+# Run this AFTER trino-lakehouse.yaml so the SQL lakehouse datasets Superset's
+# charts point at already exist as OM table entities to link lineage to.
+#
+# Env vars (see .env.example at repo root):
+#   SUPERSET_URL               default http://localhost:8088
+#   SUPERSET_ADMIN_USERNAME    default admin
+#   SUPERSET_ADMIN_PASSWORD    default admin_dev_password
+#   OPENMETADATA_URL           default http://localhost:8585
+#   OM_JWT_TOKEN                bot/service-account JWT (no default)
+
+source:
+  type: superset
+  serviceName: superset
+  serviceConnection:
+    config:
+      type: Superset
+      hostPort: ${SUPERSET_URL}
+      connection:
+        provider: db
+        username: ${SUPERSET_ADMIN_USERNAME}
+        password: ${SUPERSET_ADMIN_PASSWORD}
+  sourceConfig:
+    config:
+      type: DashboardMetadata
+      dashboardFilterPattern: {}
+      chartFilterPattern: {}
+      includeOwners: true
+      includeTags: true
+      includeDataModels: true
+      markDeletedDashboards: true
+      lineageInformation:
+        dbServicePrefixes:
+          - lakehouse
+
+sink:
+  type: metadata-rest
+  config: {}
+
+workflowConfig:
+  loggerLevel: INFO
+  openMetadataServerConfig:
+    hostPort: ${OPENMETADATA_URL}/api
+    authProvider: openmetadata
+    securityConfig:
+      jwtToken: ${OM_JWT_TOKEN}
