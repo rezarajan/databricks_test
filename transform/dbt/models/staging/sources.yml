@@ -2,7 +2,7 @@ version: 2
 
 sources:
   - name: bronze
-    description: >
+    description: >-
       Raw CDC landing zone (Iceberg, catalog `lakehouse`, schema `bronze`).
       Append-only: every row carries full source-column fidelity (invalid
       statuses, NULL identifiers, and duplicate natural keys are copied
@@ -50,7 +50,7 @@ sources:
             description: "Always 'sis.districts'."
 
       - name: schools
-        description: >
+        description: >-
           Raw CDC feed of `sis.schools`. `district_id` is the school's OWN
           claimed district and is deliberately NOT a real foreign key -- it
           may disagree with `school_district_map` (the district_mismatch DQ
@@ -64,7 +64,7 @@ sources:
           - name: school_name
             description: Display name of the school.
           - name: district_id
-            description: >
+            description: >-
               District claimed by the schools table itself; may disagree with
               `school_district_map` by design (district_mismatch DQ case).
           - name: school_type
@@ -79,7 +79,7 @@ sources:
           - name: _cdc_source_table
 
       - name: school_district_map
-        description: >
+        description: >-
           Raw CDC feed of `sis.school_district_map` -- a secondary
           administrative school-to-district mapping maintained independently
           of `schools.district_id`, deliberately allowed to disagree with it
@@ -99,7 +99,7 @@ sources:
           - name: _cdc_source_table
 
       - name: students
-        description: >
+        description: >-
           Raw CDC feed of `sis.students`. `student_code` is nullable on
           purpose (missing_identifier DQ case); no uniqueness constraint
           exists on it at source (duplicate_record DQ case).
@@ -168,7 +168,7 @@ sources:
           - name: _cdc_source_table
 
       - name: attendance_events
-        description: >
+        description: >-
           Raw CDC feed of `sis.attendance_events`. `status` includes
           intentionally invalid values (invalid_attendance_status DQ case);
           `recorded_at` may lag `attendance_date` by design (late_arriving DQ
@@ -221,7 +221,7 @@ sources:
           - name: _cdc_source_table
 
       - name: assessment_results
-        description: >
+        description: >-
           Raw CDC feed of `sis.assessment_results`. `score` NULL means the
           student was registered but did not sit the assessment (used for the
           assessment participation metric); orphaned student_id values are
@@ -248,7 +248,7 @@ sources:
           - name: _cdc_source_table
 
       - name: dq_injected_defects
-        description: >
+        description: >-
           Ground-truth log written by the datagen seeding process: every DQ
           defect it deliberately injected (defect_type, table_name,
           record_pk, note, injected_at). This is what
@@ -259,7 +259,7 @@ sources:
         freshness: null # ground-truth audit log, not an operational freshness concern
         columns:
           - name: defect_type
-            description: >
+            description: >-
               One of duplicate_record, missing_identifier,
               invalid_attendance_status, orphaned_fk, late_arriving,
               district_mismatch.

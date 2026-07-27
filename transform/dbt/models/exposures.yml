@@ -12,7 +12,7 @@ exposures:
     type: dashboard
     maturity: medium
     url: http://localhost:8088/superset/dashboard/executive-overview/
-    description: >
+    description: >-
       National attendance, enrolment, and assessment performance with trend
       indicators, for platform leadership. Queries governed gold marts only
       -- no metric math is defined in the dashboard itself.
@@ -33,7 +33,7 @@ exposures:
     type: dashboard
     maturity: medium
     url: http://localhost:8088/superset/dashboard/attendance-operations/
-    description: >
+    description: >-
       School/district attendance comparisons, attendance by grade/form,
       chronically absent student aggregates, and historical trends.
     depends_on:
@@ -54,7 +54,7 @@ exposures:
     type: dashboard
     maturity: medium
     url: http://localhost:8088/superset/dashboard/data-quality/
-    description: >
+    description: >-
       Failing checks, affected datasets, freshness, and injected-vs-found
       defect reconciliation, sourced from dq.dq_source_defect_summary and the
       quality/ loader's dq.check_results / dq.asset_freshness tables.

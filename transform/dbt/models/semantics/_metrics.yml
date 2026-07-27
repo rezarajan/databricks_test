@@ -8,7 +8,7 @@ version: 2
 metrics:
   - name: present_count
     label: Present Count
-    description: >
+    description: >-
       Total present-or-late attendance records (status_code = 'P' or 'L').
       Aggregable by school and by district via the school_id/district_id
       dimensions on sm_student_participation.
@@ -37,7 +37,7 @@ metrics:
   # list callers query directly, but required plumbing for the ratios below.
   - name: recorded_attendance_count
     label: Recorded Attendance Count
-    description: >
+    description: >-
       Valid, non-orphan, non-duplicate recorded attendance events -- the
       attendance_rate denominator.
     type: simple
@@ -68,7 +68,7 @@ metrics:
   # --- governed rate metrics --------------------------------------------
   - name: attendance_rate
     label: Attendance Rate
-    description: >
+    description: >-
       present_count / recorded_attendance_count. Matches
       macros.metric_attendance_rate used by every attendance mart.
     type: ratio
@@ -78,7 +78,7 @@ metrics:
 
   - name: chronic_absenteeism_rate
     label: Chronic Absenteeism Rate
-    description: >
+    description: >-
       Share of enrolled students with year-to-date attendance_rate below the
       chronic-absenteeism threshold (default 90%). Matches
       macros.metric_chronic_absentee_rate.
@@ -89,7 +89,7 @@ metrics:
 
   - name: assessment_participation_rate
     label: Assessment Participation Rate
-    description: >
+    description: >-
       assessment_participated_count / assessment_registered_count. Matches
       macros.metric_assessment_participation_rate.
     type: ratio
@@ -99,7 +99,7 @@ metrics:
 
   - name: average_assessment_result
     label: Average Assessment Result
-    description: >
+    description: >-
       Mean assessment score as a percentage of each assessment's max_score.
       Matches macros.metric_assessment_pct averaged across results.
     type: simple

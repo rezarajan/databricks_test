@@ -293,12 +293,25 @@ def sample_classes(conn: psycopg.Connection, academic_year: str, limit: int = 20
 def sample_students(conn: psycopg.Connection, limit: int = 500) -> list[dict]:
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT student_id, student_code, first_name, last_name "
+            # Full column set: rows sampled here are re-inserted verbatim by
+            # the duplicate-student defect path (tick.maybe_duplicate_student),
+            # which requires every column in TABLE_COLUMNS['students'].
+            "SELECT student_id, student_code, first_name, last_name, "
+            "date_of_birth, gender, created_at, updated_at "
             "FROM sis.students WHERE student_code IS NOT NULL "
             "ORDER BY student_id LIMIT %s",
             (limit,),
         )
-        cols = ["student_id", "student_code", "first_name", "last_name"]
+        cols = [
+            "student_id",
+            "student_code",
+            "first_name",
+            "last_name",
+            "date_of_birth",
+            "gender",
+            "created_at",
+            "updated_at",
+        ]
         return [dict(zip(cols, row, strict=True)) for row in cur.fetchall()]
 
 

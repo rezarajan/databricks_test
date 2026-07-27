@@ -28,7 +28,7 @@ models:
         data_tests: [not_null]
 
   - name: dim_school
-    description: >
+    description: >-
       One row per school. Grain -- school_id. Carries BOTH the school's own
       claimed district (district_id) and the district asserted by the most
       recent school_district_map row (mapped_district_id) so the
@@ -62,7 +62,7 @@ models:
                 severity: warn
       - name: mapped_district_id
         data_type: bigint
-        description: >
+        description: >-
           District asserted by the most recent sis.school_district_map row
           for this school; NULL if no mapping row exists.
         data_tests:
@@ -80,14 +80,14 @@ models:
         description: Date the school opened.
       - name: district_mismatch_flag
         data_type: boolean
-        description: >
+        description: >-
           true when district_id != mapped_district_id (district_mismatch DQ
           case). false (not flagged) when no mapping row exists to compare
           against.
         data_tests: [not_null]
 
   - name: dim_student
-    description: >
+    description: >-
       One row per student (keyed by surrogate student_id, matching CDC/fact
       grain). Duplicate/missing-identifier DQ flags are carried through, not
       collapsed.
@@ -158,7 +158,7 @@ models:
         data_tests: [not_null]
 
   - name: dim_date
-    description: >
+    description: >-
       Date spine, 2024-01-01 through 2027-12-31 inclusive. Grain -- date_day.
       Also serves as the dbt Semantic Layer's required time-spine model
       (models/semantics/*) via the time_spine config below.
@@ -255,7 +255,7 @@ models:
         data_tests: [not_null]
 
   - name: fct_attendance
-    description: >
+    description: >-
       One row per attendance event. Grain -- student_id x attendance_date x
       class_id. Only valid-status, non-orphan, non-duplicate events are
       included; excluded rows are counted (by defect_type) in
@@ -309,7 +309,7 @@ models:
           combination_of_columns: [student_id, attendance_date, class_id]
 
   - name: fct_assessment_result
-    description: >
+    description: >-
       One row per assessment result. Grain -- result_id. Orphaned student_id
       rows are kept and flagged (is_orphan_student), not dropped.
     meta:
@@ -374,7 +374,7 @@ models:
 
   # ---------------------------------------------------------- aggregates ---
   - name: agg_attendance_school_daily
-    description: >
+    description: >-
       Attendance aggregated to school x attendance_date, derived from
       fct_attendance.
     meta:
@@ -422,7 +422,7 @@ models:
           expression: "present_count + absent_count + excused_count = recorded_count"
 
   - name: agg_attendance_district_daily
-    description: >
+    description: >-
       Attendance aggregated to district x attendance_date, rolled up from
       agg_attendance_school_daily via dim_school.
     meta:
@@ -470,7 +470,7 @@ models:
           expression: "present_count + absent_count + excused_count = recorded_count"
 
   - name: agg_attendance_grade_daily
-    description: >
+    description: >-
       Attendance aggregated to grade_level x attendance_date (national, across
       all schools/districts), rolled up from fct_attendance via dim_class.
     meta:
@@ -561,7 +561,7 @@ models:
           expression: "participated_count <= registered_count"
 
   - name: mart_student_participation
-    description: >
+    description: >-
       Attendance rate and assessment participation rate per student per
       academic year (cross-domain participation mart). Grain -- student_id x
       academic_year. Feeds the three mart_metrics_* rollups.
@@ -584,7 +584,7 @@ models:
         data_tests: [not_null]
       - name: academic_year_start_date
         data_type: date
-        description: >
+        description: >-
           academic_year expressed as a date (Jan 1 of that year). Exists
           solely so the dbt Semantic Layer has a genuine time dimension
           (models/semantics/_semantic_models.yml); use academic_year for
@@ -643,7 +643,7 @@ models:
 
   # ----------------------------------------------------------- metrics -----
   - name: mart_metrics_attendance_school
-    description: >
+    description: >-
       Governed attendance + assessment metrics rolled up to school x
       academic_year, for Superset. All rate math comes from
       macros/metrics.sql (single definition point shared with
@@ -706,7 +706,7 @@ models:
           combination_of_columns: [school_id, academic_year]
 
   - name: mart_metrics_attendance_district
-    description: >
+    description: >-
       Governed attendance + assessment metrics rolled up to district x
       academic_year. See mart_metrics_attendance_school for the shared metric
       definitions and present_count/absent_count grain note.
@@ -763,7 +763,7 @@ models:
           combination_of_columns: [district_id, academic_year]
 
   - name: mart_metrics_overall
-    description: >
+    description: >-
       Governed attendance + assessment metrics rolled up to academic_year
       (national). See mart_metrics_attendance_school for the shared metric
       definitions and present_count/absent_count grain note.

@@ -13,7 +13,7 @@ version: 2
 
 semantic_models:
   - name: sm_student_participation
-    description: >
+    description: >-
       Student x academic-year participation facts (attendance + assessment)
       underlying the governed attendance and assessment metrics.
     model: ref('mart_student_participation')
@@ -48,7 +48,7 @@ semantic_models:
       - name: present_count
         agg: sum
         expr: present_count
-        description: >
+        description: >-
           Count of present-or-late attendance records (business rule:
           status_code = 'P' or 'L').
       - name: absent_count
@@ -58,7 +58,7 @@ semantic_models:
       - name: recorded_attendance_count
         agg: sum
         expr: recorded_count
-        description: >
+        description: >-
           Count of valid, non-orphan, non-duplicate attendance records for the
           period -- the attendance_rate denominator.
       - name: enrolled_student_count
@@ -68,7 +68,7 @@ semantic_models:
       - name: chronic_absentee_count
         agg: sum
         expr: "case when is_chronic_absentee then 1 else 0 end"
-        description: >
+        description: >-
           Students whose year-to-date attendance_rate is below the
           chronic-absenteeism threshold (default 90%).
       - name: assessment_registered_count

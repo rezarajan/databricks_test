@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: dq_source_defect_summary
-    description: >
+    description: >-
       Reconciles injected (ground truth, from datagen) vs found (silver/gold
       flags) DQ defect counts by defect_type/table_name. Powers the Data
       Quality Superset dashboard's "failing checks / affected datasets"
@@ -12,7 +12,7 @@ models:
       domain: platform-quality
     columns:
       - name: defect_type
-        description: >
+        description: >-
           One of duplicate_record, missing_identifier,
           invalid_attendance_status, orphaned_fk, late_arriving,
           district_mismatch.
@@ -27,7 +27,7 @@ models:
         description: Count the silver/gold DQ flags actually found for this defect_type/table_name.
         data_tests: [not_null]
       - name: found_minus_injected
-        description: >
+        description: >-
           found_count - injected_count. Zero means silver fully reconciles
           with the seeded ground truth; non-zero flags a gap worth
           investigating (under-detection or an unrelated real-world

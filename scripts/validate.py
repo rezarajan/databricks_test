@@ -341,6 +341,11 @@ class SupersetClient:
             f"{self.base_url}{path}", headers=self.headers(), timeout=20, **kwargs
         )
 
+    def post(self, path: str, **kwargs):
+        return self.session.post(
+            f"{self.base_url}{path}", headers=self.headers(), timeout=60, **kwargs
+        )
+
 
 # --------------------------------------------------------------------------
 # OpenMetadata helpers
@@ -740,7 +745,7 @@ def check_catalogue_populated() -> tuple[str, str]:
     try:
         r = requests.get(
             f"{OPENMETADATA_URL}/api/v1/tables",
-            params={"service": OM_LAKEHOUSE_SERVICE, "limit": 50, "fields": "owners,domain"},
+            params={"service": OM_LAKEHOUSE_SERVICE, "limit": 50, "fields": "owners,domains"},
             headers=om_headers(),
             timeout=10,
         )
@@ -755,7 +760,7 @@ def check_catalogue_populated() -> tuple[str, str]:
             f"OpenMetadata has 0 tables registered for service '{OM_LAKEHOUSE_SERVICE}' -- "
             "run `just catalog-sync`"
         )
-    owned_and_domained = [t for t in tables if t.get("owners") and t.get("domain")]
+    owned_and_domained = [t for t in tables if t.get("owners") and (t.get("domains") or t.get("domain"))]
     if not owned_and_domained:
         return FAIL(
             f"{len(tables)} lakehouse tables registered in OpenMetadata, but none has both "
@@ -785,8 +790,8 @@ def check_lineage_exposed() -> tuple[str, str]:
     fqn = f"{OM_LAKEHOUSE_SERVICE}.{OM_LAKEHOUSE_CATALOG}.gold.agg_attendance_school_daily"
     try:
         r = requests.get(
-            f"{OPENMETADATA_URL}/api/v1/lineage/getLineage",
-            params={"fqn": fqn, "type": "table", "upstreamDepth": 3, "downstreamDepth": 3},
+            f"{OPENMETADATA_URL}/api/v1/lineage/table/name/{fqn}",
+            params={"upstreamDepth": 3, "downstreamDepth": 3},
             headers=om_headers(),
             timeout=10,
         )
@@ -903,28 +908,66 @@ def check_dashboards_live() -> tuple[str, str]:
             failures.append(f"{title}: has 0 charts")
             continue
 
-        chart_ok = False
-        chart_err = None
-        for chart in charts:
-            chart_id = chart["id"]
+        # Imported charts carry `params` (the browser builds the query at
+        # render time) but no stored server-side query_context, so
+        # GET /chart/{id}/data 400s by design. Exercise the same execution
+        # path a dashboard render uses instead: POST /api/v1/chart/data
+        # against each chart's backing dataset and require real rows back
+        # (Superset -> SQLAlchemy -> Trino -> Iceberg gold/dq).
+        # Resolve the dashboard's backing datasets and run each through the
+        # same execution path a dashboard render uses (POST /api/v1/chart/data
+        # -> SQLAlchemy -> Trino -> Iceberg gold/dq). Imported charts carry
+        # `params` (the browser builds the query at render time) but no stored
+        # server-side query_context, so GET /chart/{id}/data 400s by design.
+        try:
+            r = client.get(f"/api/v1/dashboard/{dash_id}/datasets")
+            r.raise_for_status()
+            datasets = r.json().get("result", [])
+        except requests.RequestException as exc:
+            failures.append(f"{title}: GET /datasets failed: {exc}")
+            continue
+        if not datasets:
+            failures.append(f"{title}: has 0 datasets")
+            continue
+
+        ds_ok = None
+        ds_err = None
+        for ds in datasets:
             try:
-                r = client.get(f"/api/v1/chart/{chart_id}/data/")
+                r = client.get(f"/api/v1/dataset/{ds['id']}")
+                r.raise_for_status()
+                ds_cols = [
+                    c["column_name"] for c in r.json().get("result", {}).get("columns", [])
+                ]
+            except requests.RequestException as exc:
+                ds_err = f"dataset {ds.get('name')}: detail fetch failed: {exc}"
+                continue
+            if not ds_cols:
+                ds_err = f"dataset {ds.get('name')}: no columns"
+                continue
+            payload = {
+                "datasource": {"id": ds["id"], "type": "table"},
+                "queries": [{"columns": ds_cols[:1], "metrics": [], "row_limit": 1}],
+                "result_format": "json",
+                "result_type": "full",
+            }
+            try:
+                r = client.post("/api/v1/chart/data", json=payload)
                 if r.status_code == 200:
                     result = r.json().get("result", [{}])
                     if result and result[0].get("data"):
-                        chart_ok = True
+                        ds_ok = ds.get("name", ds["id"])
                         break
-                chart_err = f"HTTP {r.status_code}"
+                ds_err = f"dataset {ds.get('name')}: HTTP {r.status_code}: {r.text[:120]}"
             except requests.RequestException as exc:
-                chart_err = str(exc)
-        if chart_ok:
+                ds_err = f"dataset {ds.get('name')}: {exc}"
+        if ds_ok:
             lines.append(
-                f"{title}: >=1 chart's /data endpoint returned rows ({len(charts)} charts)"
+                f"{title}: dataset '{ds_ok}' returned rows via /api/v1/chart/data "
+                f"({len(charts)} charts, {len(datasets)} datasets)"
             )
         else:
-            failures.append(
-                f"{title}: no chart's /data endpoint returned rows (last error: {chart_err})"
-            )
+            failures.append(f"{title}: no dataset returned rows (last error: {ds_err})")
 
     if failures:
         return FAIL("\n".join(lines + ["", "FAILING:"] + failures))

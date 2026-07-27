@@ -30,7 +30,7 @@ spec:
             - name: discovery.type
               value: single-node
             - name: OPENSEARCH_JAVA_OPTS
-              value: "-Xms512m -Xmx512m"
+              value: "-Xms768m -Xmx768m"
             - name: plugins.security.disabled
               value: "true"
             - name: OPENSEARCH_INITIAL_ADMIN_PASSWORD
@@ -54,7 +54,7 @@ spec:
               memory: 512Mi
             limits:
               cpu: 1000m
-              memory: 768Mi
+              memory: 1536Mi
           readinessProbe:
             httpGet:
               path: /_cluster/health
