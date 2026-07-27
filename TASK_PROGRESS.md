@@ -60,8 +60,8 @@ Status legend: `todo` · `wip` · `done` · `blocked`
 - [x] H: Superset assets-as-code: DB connection (Trino), datasets on gold+dq, 3 dashboards (Executive, Attendance Ops, Data Quality); import script via Superset API (`reporting/superset/`)
 - [x] I: OpenMetadata ingestion recipes: Postgres source, Trino/lakehouse, dbt artifacts (descriptions/lineage/tests), Superset; ownership+domains+tags bootstrap (`catalog/`)
 - [x] J: justfile final wiring + `scripts/validate.py` end-to-end acceptance check writing evidence to `docs/validation/VALIDATION.md`
-- [~] K: Acceptance run (wip) on kind: seed → ingest → dbt build → tests → quality load → catalog sync → dashboards → record evidence
-- [ ] L: Final review pass: lint (tofu fmt/validate, ruff), README, cleanup
+- [x] K: Acceptance run on kind: seed → ingest → dbt build → tests → quality load → catalog sync → dashboards → record evidence
+- [x] L: Final review pass: lint (tofu fmt/validate, ruff), README, cleanup
 
 ## Resume instructions per slice
 
@@ -85,3 +85,5 @@ Phase 2: G → H/I (parallel) → J → K → L.
 * 2026-07-27: Slice C done — kind cluster edu-platform core profile green (7 deployments, 3 jobs), smoke checks passed (MinIO bucket, Lakekeeper warehouse, Trino SELECT 1, Superset UI, wal2json slot); 4.94 GiB limits. Catalog profile (OpenSearch+OM) blocked: host RAM contention from unrelated clusters + OM Flowable migration bug (root cause + remediation in agent-reports/C-local-k8s.md). Cluster left running.
 * 2026-07-27: Slice J done — scripts/validate.py (12 acceptance checks), verified against live cluster pre-pipeline: 3 PASS / 7 expected-FAIL / 2 SKIP, no justfile drift. Report: agent-reports/J-validation.md.
 * 2026-07-27: Slice K in progress — seed OK (264,506 attendance rows), CDC snapshot+stream OK (tick: 948 change rows landed w/ ops c/u), dbt build OK (PASS=219 WARN=7 ERROR=0), freshness OK, quality load OK (dq.* = real invocation only), Superset import OK (3 dashboards verified via API). Fixes en route: netshim DNS, pyiceberg 0.10, Trino OOM (MALLOC_ARENA_MAX+3328Mi), Superset bundle format, OM flowable-stamp job, opensearch startupProbe. Remaining: OM catalog-sync + final validate.
+* 2026-07-27: Slice K COMPLETE — `just validate`: 12/12 PASS, 0 SKIP (incl. OpenMetadata catalogue + table/column lineage). Evidence: docs/validation/VALIDATION.md. Fixes during acceptance: OM flowable-stamp job + opensearch heap/startupProbe (catalog profile now boots), dbt description chomping (OM PATCH 400 root cause), datagen sample_students full columns (tick dup path), Superset assets import format, validate.py OM 1.10 endpoint shapes.
+* 2026-07-27: Slice L done — scripts/om-token.sh helper, README finalized, ruff clean (datagen/cdc/quality), tofu validation green. PROJECT COMPLETE.
