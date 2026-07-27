@@ -1,0 +1,107 @@
+version: 2
+
+# Governed metric definitions (dbt Semantic Layer). Every simple/ratio metric
+# here maps 1:1 onto the macros in macros/metrics.sql that the gold marts use
+# to materialize the same numbers, so the semantic layer and the physical
+# mart_metrics_* tables can never disagree on the formula.
+
+metrics:
+  - name: present_count
+    label: Present Count
+    description: >
+      Total present-or-late attendance records (status_code = 'P' or 'L').
+      Aggregable by school and by district via the school_id/district_id
+      dimensions on sm_student_participation.
+    type: simple
+    type_params:
+      measure: present_count
+
+  - name: absent_count
+    label: Absent Count
+    description: Total unexcused-absent attendance records (status_code = 'A').
+    type: simple
+    type_params:
+      measure: absent_count
+
+  - name: enrolled_student_count
+    label: Enrolled Student Count
+    description: Distinct students enrolled in the period.
+    type: simple
+    type_params:
+      measure: enrolled_student_count
+
+  # --- helper simple metrics -------------------------------------------
+  # MetricFlow ratio metrics divide one METRIC by another metric (not a raw
+  # measure), so the denominators/numerators below wrap the underlying
+  # measures as their own simple metrics. Not part of the "governed metric"
+  # list callers query directly, but required plumbing for the ratios below.
+  - name: recorded_attendance_count
+    label: Recorded Attendance Count
+    description: >
+      Valid, non-orphan, non-duplicate recorded attendance events -- the
+      attendance_rate denominator.
+    type: simple
+    type_params:
+      measure: recorded_attendance_count
+
+  - name: chronic_absentee_count
+    label: Chronic Absentee Count
+    description: Students whose year-to-date attendance_rate is below the chronic-absenteeism threshold.
+    type: simple
+    type_params:
+      measure: chronic_absentee_count
+
+  - name: assessment_registered_count
+    label: Assessment Registered Count
+    description: Assessment registrations -- the assessment_participation_rate denominator.
+    type: simple
+    type_params:
+      measure: assessment_registered_count
+
+  - name: assessment_participated_count
+    label: Assessment Participated Count
+    description: Assessment sittings with a recorded score.
+    type: simple
+    type_params:
+      measure: assessment_participated_count
+
+  # --- governed rate metrics --------------------------------------------
+  - name: attendance_rate
+    label: Attendance Rate
+    description: >
+      present_count / recorded_attendance_count. Matches
+      macros.metric_attendance_rate used by every attendance mart.
+    type: ratio
+    type_params:
+      numerator: present_count
+      denominator: recorded_attendance_count
+
+  - name: chronic_absenteeism_rate
+    label: Chronic Absenteeism Rate
+    description: >
+      Share of enrolled students with year-to-date attendance_rate below the
+      chronic-absenteeism threshold (default 90%). Matches
+      macros.metric_chronic_absentee_rate.
+    type: ratio
+    type_params:
+      numerator: chronic_absentee_count
+      denominator: enrolled_student_count
+
+  - name: assessment_participation_rate
+    label: Assessment Participation Rate
+    description: >
+      assessment_participated_count / assessment_registered_count. Matches
+      macros.metric_assessment_participation_rate.
+    type: ratio
+    type_params:
+      numerator: assessment_participated_count
+      denominator: assessment_registered_count
+
+  - name: average_assessment_result
+    label: Average Assessment Result
+    description: >
+      Mean assessment score as a percentage of each assessment's max_score.
+      Matches macros.metric_assessment_pct averaged across results.
+    type: simple
+    type_params:
+      measure: avg_assessment_pct

@@ -1,0 +1,36 @@
+with source as (
+
+    select * from {{ source('bronze', 'schools') }}
+
+),
+
+ranked as (
+
+    select
+        *,
+        {{ cdc_rank(['school_id']) }} as _cdc_rn
+    from source
+
+),
+
+current_rows as (
+
+    select * from ranked
+    where {{ cdc_is_current() }}
+
+)
+
+select
+    cast(school_id as bigint) as school_id,
+    cast(school_code as varchar) as school_code,
+    cast(school_name as varchar) as school_name,
+    -- School's own claimed district; deliberately NOT reconciled here.
+    -- district_mismatch_flag (vs school_district_map) is computed in
+    -- gold.dim_school, never silently resolved in silver.
+    cast(district_id as bigint) as district_id,
+    cast(school_type as varchar) as school_type,
+    cast(opened_on as date) as opened_on,
+    cast(created_at as timestamp(6) with time zone) as created_at,
+    cast(updated_at as timestamp(6) with time zone) as updated_at,
+    _cdc_extracted_at as _cdc_loaded_at
+from current_rows

@@ -1,0 +1,68 @@
+version: 2
+
+# Superset dashboards, per platform/contracts/platform-contract.md (Superset
+# is reachable at http://localhost:8088 locally / Azure Container Apps on
+# Azure). URLs are the in-app dashboard permalinks assigned by
+# reporting/superset/import_assets.py; kept stable via the exported asset
+# YAML (asset UUIDs), not hand-configured in the Superset UI.
+
+exposures:
+  - name: executive_overview
+    label: Executive Overview
+    type: dashboard
+    maturity: medium
+    url: http://localhost:8088/superset/dashboard/executive-overview/
+    description: >
+      National attendance, enrolment, and assessment performance with trend
+      indicators, for platform leadership. Queries governed gold marts only
+      -- no metric math is defined in the dashboard itself.
+    depends_on:
+      - ref('mart_metrics_overall')
+      - ref('mart_metrics_attendance_school')
+      - ref('mart_metrics_attendance_district')
+      - ref('fct_enrollment')
+      - ref('fct_assessment_result')
+    owner:
+      name: Education Analytics
+      email: education-analytics@example.com
+    meta:
+      owner: education-analytics
+
+  - name: attendance_operations
+    label: Attendance Operations
+    type: dashboard
+    maturity: medium
+    url: http://localhost:8088/superset/dashboard/attendance-operations/
+    description: >
+      School/district attendance comparisons, attendance by grade/form,
+      chronically absent student aggregates, and historical trends.
+    depends_on:
+      - ref('agg_attendance_school_daily')
+      - ref('agg_attendance_district_daily')
+      - ref('agg_attendance_grade_daily')
+      - ref('mart_metrics_attendance_school')
+      - ref('mart_metrics_attendance_district')
+      - ref('mart_student_participation')
+    owner:
+      name: Education Analytics
+      email: education-analytics@example.com
+    meta:
+      owner: education-analytics
+
+  - name: data_quality
+    label: Data Quality
+    type: dashboard
+    maturity: medium
+    url: http://localhost:8088/superset/dashboard/data-quality/
+    description: >
+      Failing checks, affected datasets, freshness, and injected-vs-found
+      defect reconciliation, sourced from dq.dq_source_defect_summary and the
+      quality/ loader's dq.check_results / dq.asset_freshness tables.
+    depends_on:
+      - ref('dq_source_defect_summary')
+      - source('bronze', 'dq_injected_defects')
+    owner:
+      name: Education Analytics
+      email: education-analytics@example.com
+    meta:
+      owner: education-analytics

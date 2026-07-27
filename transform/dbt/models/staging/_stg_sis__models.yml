@@ -1,0 +1,278 @@
+version: 2
+
+models:
+  - name: stg_sis__districts
+    description: >
+      One row per district (schema `silver`). CDC-resolved to the latest
+      non-deleted state per `district_id`.
+    meta:
+      owner: data-platform
+    columns:
+      - name: district_id
+        description: Primary key.
+        data_tests:
+          - unique
+          - not_null
+      - name: district_code
+        description: Natural key, e.g. 'D-001'.
+      - name: district_name
+        description: Display name.
+      - name: region
+        description: One of North/South/East/West.
+
+  - name: stg_sis__schools
+    description: >
+      One row per school (schema `silver`). `district_id` is the school's own
+      claimed district, deliberately NOT reconciled against
+      `stg_sis__school_district_map` here -- see `dim_school.district_mismatch_flag`.
+    meta:
+      owner: data-platform
+    columns:
+      - name: school_id
+        description: Primary key.
+        data_tests:
+          - unique
+          - not_null
+      - name: school_code
+        description: Natural key, e.g. 'S-0001'.
+      - name: district_id
+        description: District claimed by the schools table itself.
+        data_tests:
+          - not_null
+      - name: school_type
+        description: One of primary/secondary/combined.
+        data_tests:
+          - accepted_values:
+              values: ['primary', 'secondary', 'combined']
+              config:
+                severity: warn
+
+  - name: stg_sis__school_district_map
+    description: >
+      Secondary administrative school-to-district mapping (schema `silver`).
+      Deliberately allowed to disagree with `stg_sis__schools.district_id`
+      (district_mismatch DQ case, surfaced in `dim_school`).
+    meta:
+      owner: data-platform
+    columns:
+      - name: school_id
+        description: Logical FK to stg_sis__schools; part of the composite natural key.
+        data_tests:
+          - not_null
+      - name: district_id
+        description: District asserted by this mapping.
+        data_tests:
+          - not_null
+      - name: valid_from
+        description: Effective date; part of the composite natural key.
+        data_tests:
+          - not_null
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [school_id, valid_from]
+
+  - name: stg_sis__students
+    description: >
+      One row per student (schema `silver`), CDC-resolved. Duplicate and
+      missing-identifier rows are FLAGGED, never dropped.
+    meta:
+      owner: data-platform
+    columns:
+      - name: student_id
+        description: Primary key (surrogate).
+        data_tests:
+          - unique
+          - not_null
+      - name: student_code
+        description: >
+          Natural key; nullable at source (missing_identifier DQ case) and
+          not unique at source (duplicate_record DQ case) -- both tests below
+          are expected to warn-fail on seeded data by design.
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+          - unique:
+              config:
+                severity: warn
+      - name: has_student_code
+        description: "false when student_code is NULL (missing_identifier DQ case)."
+        data_tests:
+          - not_null
+      - name: is_duplicate
+        description: >
+          true for every row after the first (ordered by student_id) sharing
+          a non-null student_code (duplicate_record DQ case).
+        data_tests:
+          - not_null
+
+  - name: stg_sis__classes
+    description: One row per class/section (schema `silver`), CDC-resolved.
+    meta:
+      owner: data-platform
+    columns:
+      - name: class_id
+        description: Primary key.
+        data_tests:
+          - unique
+          - not_null
+      - name: grade_level
+        description: Grade/form number, 1..13.
+        data_tests:
+          - not_null
+
+  - name: stg_sis__enrollments
+    description: One row per enrollment (schema `silver`), CDC-resolved.
+    meta:
+      owner: data-platform
+    columns:
+      - name: enrollment_id
+        description: Primary key.
+        data_tests:
+          - unique
+          - not_null
+      - name: student_id
+        description: Logical FK to stg_sis__students.
+        data_tests:
+          - relationships:
+              to: ref('stg_sis__students')
+              field: student_id
+      - name: status
+        description: One of active/withdrawn/transferred/graduated.
+        data_tests:
+          - accepted_values:
+              values: ['active', 'withdrawn', 'transferred', 'graduated']
+      - name: is_orphan_student
+        description: RI flag -- true when student_id has no matching stg_sis__students row.
+        data_tests:
+          - not_null
+
+  - name: stg_sis__attendance_events
+    description: >
+      One row per attendance event (schema `silver`), CDC-resolved. Invalid
+      statuses, orphaned student_id, duplicate natural keys, and
+      late-arriving records are FLAGGED, never dropped -- see column
+      descriptions and platform/contracts business-rule notes in the model SQL.
+    meta:
+      owner: data-platform
+    columns:
+      - name: attendance_id
+        description: Primary key.
+        data_tests:
+          - unique
+          - not_null
+      - name: student_id
+        description: Logical FK to stg_sis__students.
+        data_tests:
+          - relationships:
+              to: ref('stg_sis__students')
+              field: student_id
+              config:
+                severity: warn
+      - name: status_code
+        description: >
+          Renamed from source `status`. Valid values P/A/L/E; other values
+          (invalid_attendance_status DQ case) are injected on purpose.
+        data_tests:
+          - accepted_values:
+              values: ['P', 'A', 'L', 'E']
+              config:
+                severity: warn
+      - name: is_valid_status
+        description: true when status_code is one of P/A/L/E.
+        data_tests:
+          - not_null
+      - name: is_present
+        description: >
+          Business rule: true when status_code = 'P' (present) or 'L' (late
+          but attended). 'E' (excused) and 'A' (unexcused) are not counted
+          present.
+        data_tests:
+          - not_null
+      - name: is_late_arriving
+        description: true when recorded_at is more than 3 days after attendance_date.
+        data_tests:
+          - not_null
+      - name: is_duplicate
+        description: >
+          true for every row after the first (ordered by recorded_at desc,
+          attendance_id desc) sharing the natural key
+          (student_id, attendance_date, class_id).
+        data_tests:
+          - not_null
+      - name: is_orphan_student
+        description: RI flag -- true when student_id has no matching stg_sis__students row.
+        data_tests:
+          - not_null
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [student_id, attendance_date, class_id]
+          config:
+            severity: warn
+
+  - name: stg_sis__assessments
+    description: One row per assessment definition (schema `silver`), CDC-resolved.
+    meta:
+      owner: data-platform
+    columns:
+      - name: assessment_id
+        description: Primary key.
+        data_tests:
+          - unique
+          - not_null
+      - name: subject
+        data_tests:
+          - accepted_values:
+              values: ['mathematics', 'english', 'science']
+              config:
+                severity: warn
+      - name: max_score
+        data_tests:
+          - not_null
+
+  - name: stg_sis__assessment_results
+    description: >
+      One row per assessment result (schema `silver`), CDC-resolved. NULL
+      score = registered but did not sit (assessment participation metric).
+      Orphaned student_id is FLAGGED, never dropped.
+    meta:
+      owner: data-platform
+    columns:
+      - name: result_id
+        description: Primary key.
+        data_tests:
+          - unique
+          - not_null
+      - name: student_id
+        description: Logical FK to stg_sis__students.
+        data_tests:
+          - relationships:
+              to: ref('stg_sis__students')
+              field: student_id
+              config:
+                severity: warn
+      - name: is_orphan_student
+        description: RI flag -- true when student_id has no matching stg_sis__students row.
+        data_tests:
+          - not_null
+
+  - name: stg_sis__dq_injected_defects
+    description: >
+      Ground-truth log of every DQ defect datagen deliberately injected.
+      Read in full (append-only, no CDC state resolution) by
+      dq.dq_source_defect_summary. See platform/contracts and
+      docs/validation/agent-briefs/B-datagen.md for the defect catalogue.
+    meta:
+      owner: data-platform
+    columns:
+      - name: defect_type
+        description: >
+          One of duplicate_record, missing_identifier,
+          invalid_attendance_status, orphaned_fk, late_arriving,
+          district_mismatch.
+        data_tests:
+          - not_null
+      - name: table_name
+        description: The sis.* table the defect was injected into.
+        data_tests:
+          - not_null

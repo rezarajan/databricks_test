@@ -1,0 +1,3 @@
+# dbt-generated local artifacts not already covered by the root .gitignore.
+.user.yml
+partial_parse.msgpack

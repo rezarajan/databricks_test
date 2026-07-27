@@ -1,0 +1,85 @@
+version: 2
+
+# Governed semantic layer (dbt Semantic Layer / MetricFlow definitions).
+# Definitions only, per docs/validation/agent-briefs/E-dbt.md -- MetricFlow
+# queries are not required to run against Trino locally; `dbt parse` validates
+# the semantic_models/metrics YAML is well-formed and consistent.
+#
+# Built on mart_student_participation (student x academic_year), the finest
+# grain that carries every measure needed by every required metric, plus
+# school_id/district_id dimensions so attendance/chronic-absenteeism/
+# assessment metrics are aggregable by school and by district without a
+# multi-hop semantic-layer join.
+
+semantic_models:
+  - name: sm_student_participation
+    description: >
+      Student x academic-year participation facts (attendance + assessment)
+      underlying the governed attendance and assessment metrics.
+    model: ref('mart_student_participation')
+    defaults:
+      agg_time_dimension: academic_year_start_date
+    entities:
+      - name: student
+        type: primary
+        expr: student_id
+      - name: school
+        type: foreign
+        expr: school_id
+      - name: district
+        type: foreign
+        expr: district_id
+    dimensions:
+      - name: academic_year_start_date
+        type: time
+        type_params:
+          time_granularity: year
+        expr: academic_year_start_date
+      - name: academic_year
+        type: categorical
+        expr: academic_year
+      - name: school_id
+        type: categorical
+        expr: school_id
+      - name: district_id
+        type: categorical
+        expr: district_id
+    measures:
+      - name: present_count
+        agg: sum
+        expr: present_count
+        description: >
+          Count of present-or-late attendance records (business rule:
+          status_code = 'P' or 'L').
+      - name: absent_count
+        agg: sum
+        expr: absent_count
+        description: Count of unexcused-absent attendance records (status_code = 'A').
+      - name: recorded_attendance_count
+        agg: sum
+        expr: recorded_count
+        description: >
+          Count of valid, non-orphan, non-duplicate attendance records for the
+          period -- the attendance_rate denominator.
+      - name: enrolled_student_count
+        agg: count_distinct
+        expr: student_id
+        description: Distinct students enrolled in the period.
+      - name: chronic_absentee_count
+        agg: sum
+        expr: "case when is_chronic_absentee then 1 else 0 end"
+        description: >
+          Students whose year-to-date attendance_rate is below the
+          chronic-absenteeism threshold (default 90%).
+      - name: assessment_registered_count
+        agg: sum
+        expr: assessment_registered_count
+        description: Assessment registrations -- the assessment_participation_rate denominator.
+      - name: assessment_participated_count
+        agg: sum
+        expr: assessment_participated_count
+        description: Assessment sittings with a recorded score.
+      - name: avg_assessment_pct
+        agg: average
+        expr: avg_assessment_pct
+        description: Mean assessment score as a percentage of each assessment's max_score.

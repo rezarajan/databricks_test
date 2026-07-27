@@ -51,7 +51,7 @@ Status legend: `todo` · `wip` · `done` · `blocked`
 | B | Datagen | uv project; deterministic seeded generator (`--seed`, `--scale`) creating sis schema + history incl. ALL DQ defect cases (duplicates, null student_code, invalid status, orphans, late-arriving, district mismatch); incremental "day tick" mode `--tick` for CDC demo | `datagen/` | wip |
 | C | Local k8s | kind cluster config + kustomize/manifests for MinIO, Lakekeeper, Trino, Postgres source (wal_level=logical, wal2json), Postgres superset, Redis, Superset, OpenMetadata; resource limits sized for 8 GiB; k8s Secrets; NodePort/port-forward map per platform-contract.md | `infra/local/` | wip |
 | D | CDC ingestion | uv project; snapshot + wal2json streaming → bronze Iceberg (envelope per cdc-envelope.md); idempotent; table allowlist from contract; `ingest snapshot` / `ingest stream --once` CLIs | `ingestion/cdc/` | done |
-| E | dbt project | dbt-core+dbt-trino; sources on bronze with freshness; silver staging (dedupe, type, flag DQ); gold dims/facts/aggs per instructions; semantic models+metrics; contracts+tests incl. DQ-surfacing tests (warn-level on injected defects); exposures for dashboards; docs | `transform/dbt/` | wip |
+| E | dbt project | dbt-core+dbt-trino; sources on bronze with freshness; silver staging (dedupe, type, flag DQ); gold dims/facts/aggs per instructions; semantic models+metrics; contracts+tests incl. DQ-surfacing tests (warn-level on injected defects); exposures for dashboards; docs | `transform/dbt/` | done |
 | F | Docs | architecture.md, mermaid diagram, ADRs (tool choices, boundaries, portability), runbook, local→Azure migration notes, Azure cost guidance | `docs/` | done |
 
 ## Phase 2 — Integration (sequential, orchestrator + agents)
@@ -76,3 +76,4 @@ Phase 2: G → H/I (parallel) → J → K → L.
 * 2026-07-27: Slices A–F launched as parallel Sonnet background agents (briefs in docs/validation/agent-briefs/).
 * 2026-07-27: Slice F done — architecture.md, 2 mermaid diagrams, ADR 0001–0010, runbook, migration-azure, cost guidance (report: agent-reports/F-docs.md; diagrams hand-validated, not rendered).
 * 2026-07-27: Slice D done — edu-cdc snapshot/stream/status, 55 tests + live wal2json protocol verification (report: agent-reports/D). Orchestrator added sis.dq_injected_defects to source-schema.sql contract + CDC allowlist (10 tables); tests green. Iceberg-side smoke pending cluster (slice K).
+* 2026-07-27: Slice E done — dbt project 'education': 27 models (silver 10 / gold 16 / dq 1, gold contracts enforced), 10 bronze sources w/ freshness, 199 tests, 3 exposures, semantic model + 11 metrics; dbt deps+parse clean. dbt build deferred to slice K (Trino not yet up). Report: agent-reports/E-dbt.md.

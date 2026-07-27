@@ -1,0 +1,37 @@
+# profiles_dir=. -- this file lives IN the dbt project directory
+# (transform/dbt/) so `uv run dbt <cmd>` works with no extra flags via a
+# project-level .dbt/profiles.yml symlink alternative: we point DBT_PROFILES_DIR
+# at "." (see README / justfile). No credentials live here for the local
+# target: Trino on the local kind stack has no auth.
+
+education:
+  target: local
+  outputs:
+
+    # Local stack (platform/contracts/platform-contract.md): Trino query
+    # engine, `lakehouse` Iceberg catalog (Lakekeeper REST catalog), schemas
+    # bronze/silver/gold/dq. No authentication locally.
+    local:
+      type: trino
+      method: none
+      host: localhost
+      port: 8080
+      user: dbt
+      catalog: lakehouse
+      schema: silver
+      threads: 4
+      http_scheme: http
+
+    # Azure target (documents the shape only -- not used locally, no
+    # credentials here). Databricks SQL warehouse / Unity Catalog "lakehouse"
+    # catalog produced by infra/azure/. Real deployments source
+    # DBT_DATABRICKS_* from environment / Key Vault-backed CI secrets, never
+    # hard-coded.
+    # databricks:
+    #   type: databricks
+    #   catalog: lakehouse
+    #   schema: silver
+    #   host: "{{ env_var('DBT_DATABRICKS_HOST') }}"
+    #   http_path: "{{ env_var('DBT_DATABRICKS_HTTP_PATH') }}"
+    #   token: "{{ env_var('DBT_DATABRICKS_TOKEN') }}"
+    #   threads: 8

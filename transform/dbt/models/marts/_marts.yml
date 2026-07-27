@@ -1,0 +1,810 @@
+version: 2
+
+models:
+  # ---------------------------------------------------------------- dims ---
+  - name: dim_district
+    description: One row per district. Grain -- district_id.
+    meta:
+      owner: education-analytics
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: district_id
+        data_type: bigint
+        description: Primary key.
+        data_tests: [not_null, unique]
+      - name: district_code
+        data_type: varchar
+        description: Natural key, e.g. 'D-001'.
+        data_tests: [not_null]
+      - name: district_name
+        data_type: varchar
+        description: Display name.
+        data_tests: [not_null]
+      - name: region
+        data_type: varchar
+        description: One of North/South/East/West.
+        data_tests: [not_null]
+
+  - name: dim_school
+    description: >
+      One row per school. Grain -- school_id. Carries BOTH the school's own
+      claimed district (district_id) and the district asserted by the most
+      recent school_district_map row (mapped_district_id) so the
+      district_mismatch DQ case is visible rather than silently resolved.
+    meta:
+      owner: education-analytics
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: school_id
+        data_type: bigint
+        description: Primary key.
+        data_tests: [not_null, unique]
+      - name: school_code
+        data_type: varchar
+        description: Natural key, e.g. 'S-0001'.
+        data_tests: [not_null]
+      - name: school_name
+        data_type: varchar
+        description: Display name.
+        data_tests: [not_null]
+      - name: district_id
+        data_type: bigint
+        description: District claimed by sis.schools itself.
+        data_tests:
+          - relationships:
+              to: ref('dim_district')
+              field: district_id
+              config:
+                severity: warn
+      - name: mapped_district_id
+        data_type: bigint
+        description: >
+          District asserted by the most recent sis.school_district_map row
+          for this school; NULL if no mapping row exists.
+        data_tests:
+          - relationships:
+              to: ref('dim_district')
+              field: district_id
+              config:
+                severity: warn
+      - name: school_type
+        data_type: varchar
+        description: One of primary/secondary/combined.
+        data_tests: [not_null]
+      - name: opened_on
+        data_type: date
+        description: Date the school opened.
+      - name: district_mismatch_flag
+        data_type: boolean
+        description: >
+          true when district_id != mapped_district_id (district_mismatch DQ
+          case). false (not flagged) when no mapping row exists to compare
+          against.
+        data_tests: [not_null]
+
+  - name: dim_student
+    description: >
+      One row per student (keyed by surrogate student_id, matching CDC/fact
+      grain). Duplicate/missing-identifier DQ flags are carried through, not
+      collapsed.
+    meta:
+      owner: education-analytics
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: student_id
+        data_type: bigint
+        description: Primary key (surrogate).
+        data_tests: [not_null, unique]
+      - name: student_code
+        data_type: varchar
+        description: Natural key; NULL on purpose for some rows (missing_identifier DQ case).
+      - name: first_name
+        data_type: varchar
+        data_tests: [not_null]
+      - name: last_name
+        data_type: varchar
+        data_tests: [not_null]
+      - name: date_of_birth
+        data_type: date
+        data_tests: [not_null]
+      - name: gender
+        data_type: varchar
+        description: One of F/M/X.
+        data_tests: [not_null]
+      - name: has_student_code
+        data_type: boolean
+        description: false when student_code is NULL (missing_identifier DQ case).
+        data_tests: [not_null]
+      - name: is_duplicate
+        data_type: boolean
+        description: true when this row shares a non-null student_code with an earlier student_id (duplicate_record DQ case).
+        data_tests: [not_null]
+
+  - name: dim_class
+    description: One row per class/section. Grain -- class_id.
+    meta:
+      owner: education-analytics
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: class_id
+        data_type: bigint
+        description: Primary key.
+        data_tests: [not_null, unique]
+      - name: school_id
+        data_type: bigint
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_school')
+              field: school_id
+      - name: academic_year
+        data_type: varchar
+        description: Calendar-year-style label, e.g. '2025'.
+        data_tests: [not_null]
+      - name: grade_level
+        data_type: integer
+        description: Grade/form number, 1..13.
+        data_tests: [not_null]
+      - name: class_name
+        data_type: varchar
+        data_tests: [not_null]
+
+  - name: dim_date
+    description: >
+      Date spine, 2024-01-01 through 2027-12-31 inclusive. Grain -- date_day.
+      Also serves as the dbt Semantic Layer's required time-spine model
+      (models/semantics/*) via the time_spine config below.
+    meta:
+      owner: education-analytics
+    config:
+      contract:
+        enforced: true
+    time_spine:
+      standard_granularity_column: date_day
+    columns:
+      - name: date_day
+        data_type: date
+        description: Primary key.
+        granularity: day
+        data_tests: [not_null, unique]
+      - name: year_number
+        data_type: integer
+        data_tests: [not_null]
+      - name: quarter_number
+        data_type: integer
+        data_tests: [not_null]
+      - name: month_number
+        data_type: integer
+        data_tests: [not_null]
+      - name: day_of_month
+        data_type: integer
+        data_tests: [not_null]
+      - name: iso_day_of_week
+        data_type: integer
+        description: ISO day of week, 1 (Monday) .. 7 (Sunday).
+        data_tests: [not_null]
+      - name: academic_year
+        data_type: varchar
+        description: Calendar-year-style label matching sis.classes/assessments.academic_year.
+        data_tests: [not_null]
+      - name: is_school_day
+        data_type: boolean
+        description: true Mon-Fri (no holiday calendar in this reference implementation).
+        data_tests: [not_null]
+
+  # --------------------------------------------------------------- facts ---
+  - name: fct_enrollment
+    description: One row per enrollment. Grain -- enrollment_id.
+    meta:
+      owner: education-analytics
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: enrollment_id
+        data_type: bigint
+        description: Primary key.
+        data_tests: [not_null, unique]
+      - name: student_id
+        data_type: bigint
+        data_tests:
+          - relationships:
+              to: ref('dim_student')
+              field: student_id
+      - name: school_id
+        data_type: bigint
+        data_tests:
+          - relationships:
+              to: ref('dim_school')
+              field: school_id
+      - name: class_id
+        data_type: bigint
+        data_tests:
+          - relationships:
+              to: ref('dim_class')
+              field: class_id
+      - name: academic_year
+        data_type: varchar
+        data_tests: [not_null]
+      - name: enrolled_on
+        data_type: date
+        data_tests: [not_null]
+      - name: withdrawn_on
+        data_type: date
+        description: NULL while the enrollment is active.
+      - name: status
+        data_type: varchar
+        description: One of active/withdrawn/transferred/graduated.
+        data_tests:
+          - accepted_values:
+              values: ['active', 'withdrawn', 'transferred', 'graduated']
+      - name: is_active
+        data_type: boolean
+        data_tests: [not_null]
+      - name: is_orphan_student
+        data_type: boolean
+        description: RI flag -- true when student_id has no matching dim_student row.
+        data_tests: [not_null]
+
+  - name: fct_attendance
+    description: >
+      One row per attendance event. Grain -- student_id x attendance_date x
+      class_id. Only valid-status, non-orphan, non-duplicate events are
+      included; excluded rows are counted (by defect_type) in
+      dq.dq_source_defect_summary, not silently dropped from the platform.
+    meta:
+      owner: education-analytics
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: attendance_id
+        data_type: bigint
+        description: Primary key.
+        data_tests: [not_null, unique]
+      - name: student_id
+        data_type: bigint
+        data_tests:
+          - relationships:
+              to: ref('dim_student')
+              field: student_id
+      - name: school_id
+        data_type: bigint
+        data_tests:
+          - relationships:
+              to: ref('dim_school')
+              field: school_id
+      - name: class_id
+        data_type: bigint
+        data_tests:
+          - relationships:
+              to: ref('dim_class')
+              field: class_id
+      - name: attendance_date
+        data_type: date
+        data_tests: [not_null]
+      - name: status_code
+        data_type: varchar
+        description: One of P/A/L/E (already filtered to valid values at this grain).
+        data_tests:
+          - accepted_values:
+              values: ['P', 'A', 'L', 'E']
+      - name: is_present
+        data_type: boolean
+        description: "Business rule: true when status_code is 'P' or 'L'."
+        data_tests: [not_null]
+      - name: is_late_arriving
+        data_type: boolean
+        data_tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [student_id, attendance_date, class_id]
+
+  - name: fct_assessment_result
+    description: >
+      One row per assessment result. Grain -- result_id. Orphaned student_id
+      rows are kept and flagged (is_orphan_student), not dropped.
+    meta:
+      owner: education-analytics
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: result_id
+        data_type: bigint
+        description: Primary key.
+        data_tests: [not_null, unique]
+      - name: assessment_id
+        data_type: bigint
+        data_tests: [not_null]
+      - name: assessment_code
+        data_type: varchar
+      - name: subject
+        data_type: varchar
+        description: One of mathematics/english/science.
+      - name: academic_year
+        data_type: varchar
+      - name: term
+        data_type: integer
+      - name: student_id
+        data_type: bigint
+        data_tests:
+          - relationships:
+              to: ref('dim_student')
+              field: student_id
+              config:
+                severity: warn
+      - name: school_id
+        data_type: bigint
+        data_tests:
+          - relationships:
+              to: ref('dim_school')
+              field: school_id
+      - name: score
+        data_type: decimal(6,2)
+        description: NULL = registered but did not sit.
+      - name: max_score
+        data_type: decimal(6,2)
+      - name: score_pct
+        data_type: double
+        description: score / max_score; NULL when the student did not sit.
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+      - name: did_sit
+        data_type: boolean
+        data_tests: [not_null]
+      - name: is_orphan_student
+        data_type: boolean
+        description: RI flag -- true when student_id has no matching dim_student row.
+        data_tests: [not_null]
+      - name: result_date
+        data_type: date
+        data_tests: [not_null]
+
+  # ---------------------------------------------------------- aggregates ---
+  - name: agg_attendance_school_daily
+    description: >
+      Attendance aggregated to school x attendance_date, derived from
+      fct_attendance.
+    meta:
+      owner: education-analytics
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: school_id
+        data_type: bigint
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_school')
+              field: school_id
+      - name: attendance_date
+        data_type: date
+        data_tests: [not_null]
+      - name: present_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: absent_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: late_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: excused_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: recorded_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: attendance_rate
+        data_type: double
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [school_id, attendance_date]
+      - dbt_utils.expression_is_true:
+          expression: "present_count + absent_count + excused_count = recorded_count"
+
+  - name: agg_attendance_district_daily
+    description: >
+      Attendance aggregated to district x attendance_date, rolled up from
+      agg_attendance_school_daily via dim_school.
+    meta:
+      owner: education-analytics
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: district_id
+        data_type: bigint
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_district')
+              field: district_id
+      - name: attendance_date
+        data_type: date
+        data_tests: [not_null]
+      - name: present_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: absent_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: late_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: excused_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: recorded_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: attendance_rate
+        data_type: double
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [district_id, attendance_date]
+      - dbt_utils.expression_is_true:
+          expression: "present_count + absent_count + excused_count = recorded_count"
+
+  - name: agg_attendance_grade_daily
+    description: >
+      Attendance aggregated to grade_level x attendance_date (national, across
+      all schools/districts), rolled up from fct_attendance via dim_class.
+    meta:
+      owner: education-analytics
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: grade_level
+        data_type: integer
+        data_tests: [not_null]
+      - name: attendance_date
+        data_type: date
+        data_tests: [not_null]
+      - name: present_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: absent_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: late_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: excused_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: recorded_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: attendance_rate
+        data_type: double
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [grade_level, attendance_date]
+      - dbt_utils.expression_is_true:
+          expression: "present_count + absent_count + excused_count = recorded_count"
+
+  - name: agg_assessment_school
+    description: Assessment results aggregated to school x assessment.
+    meta:
+      owner: education-analytics
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: school_id
+        data_type: bigint
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_school')
+              field: school_id
+      - name: assessment_id
+        data_type: bigint
+        data_tests: [not_null]
+      - name: assessment_code
+        data_type: varchar
+      - name: subject
+        data_type: varchar
+      - name: academic_year
+        data_type: varchar
+      - name: term
+        data_type: integer
+      - name: registered_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: participated_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: assessment_participation_rate
+        data_type: double
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+      - name: avg_assessment_pct
+        data_type: double
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [school_id, assessment_id]
+      - dbt_utils.expression_is_true:
+          expression: "participated_count <= registered_count"
+
+  - name: mart_student_participation
+    description: >
+      Attendance rate and assessment participation rate per student per
+      academic year (cross-domain participation mart). Grain -- student_id x
+      academic_year. Feeds the three mart_metrics_* rollups.
+    meta:
+      owner: education-analytics
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: student_id
+        data_type: bigint
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_student')
+              field: student_id
+      - name: academic_year
+        data_type: varchar
+        description: Calendar-year-style label, e.g. '2025'.
+        data_tests: [not_null]
+      - name: academic_year_start_date
+        data_type: date
+        description: >
+          academic_year expressed as a date (Jan 1 of that year). Exists
+          solely so the dbt Semantic Layer has a genuine time dimension
+          (models/semantics/_semantic_models.yml); use academic_year for
+          display/filtering.
+        data_tests: [not_null]
+      - name: school_id
+        data_type: bigint
+        data_tests:
+          - relationships:
+              to: ref('dim_school')
+              field: school_id
+      - name: district_id
+        data_type: bigint
+        data_tests:
+          - relationships:
+              to: ref('dim_district')
+              field: district_id
+      - name: present_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: absent_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: recorded_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: attendance_rate
+        data_type: double
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+      - name: is_chronic_absentee
+        data_type: boolean
+        description: true when attendance_rate < var('chronic_absenteeism_threshold') (default 0.9).
+        data_tests: [not_null]
+      - name: assessment_registered_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: assessment_participated_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: assessment_participation_rate
+        data_type: double
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+      - name: avg_assessment_pct
+        data_type: double
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [student_id, academic_year]
+
+  # ----------------------------------------------------------- metrics -----
+  - name: mart_metrics_attendance_school
+    description: >
+      Governed attendance + assessment metrics rolled up to school x
+      academic_year, for Superset. All rate math comes from
+      macros/metrics.sql (single definition point shared with
+      mart_metrics_attendance_district / mart_metrics_overall).
+      present_count/absent_count are annual sums of attendance events (not a
+      point-in-time headcount), so they are not directly comparable in
+      magnitude to enrolled_count (a distinct-student count) -- the
+      present<=enrolled-style invariant is instead enforced, at the grain
+      where it is dimensionally valid, on agg_attendance_school_daily.
+    meta:
+      owner: education-analytics
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: school_id
+        data_type: bigint
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_school')
+              field: school_id
+      - name: academic_year
+        data_type: varchar
+        data_tests: [not_null]
+      - name: enrolled_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: present_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: absent_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: attendance_rate
+        data_type: double
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+      - name: chronic_absentee_rate
+        data_type: double
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+      - name: assessment_participation_rate
+        data_type: double
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+      - name: avg_assessment_pct
+        data_type: double
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [school_id, academic_year]
+
+  - name: mart_metrics_attendance_district
+    description: >
+      Governed attendance + assessment metrics rolled up to district x
+      academic_year. See mart_metrics_attendance_school for the shared metric
+      definitions and present_count/absent_count grain note.
+    meta:
+      owner: education-analytics
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: district_id
+        data_type: bigint
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_district')
+              field: district_id
+      - name: academic_year
+        data_type: varchar
+        data_tests: [not_null]
+      - name: enrolled_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: present_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: absent_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: attendance_rate
+        data_type: double
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+      - name: chronic_absentee_rate
+        data_type: double
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+      - name: assessment_participation_rate
+        data_type: double
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+      - name: avg_assessment_pct
+        data_type: double
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [district_id, academic_year]
+
+  - name: mart_metrics_overall
+    description: >
+      Governed attendance + assessment metrics rolled up to academic_year
+      (national). See mart_metrics_attendance_school for the shared metric
+      definitions and present_count/absent_count grain note.
+    meta:
+      owner: education-analytics
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: academic_year
+        data_type: varchar
+        data_tests: [not_null, unique]
+      - name: enrolled_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: present_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: absent_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: attendance_rate
+        data_type: double
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+      - name: chronic_absentee_rate
+        data_type: double
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+      - name: assessment_participation_rate
+        data_type: double
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+      - name: avg_assessment_pct
+        data_type: double

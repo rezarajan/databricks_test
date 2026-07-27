@@ -1,0 +1,43 @@
+name: 'education'
+version: '1.0.0'
+config-version: 2
+
+profile: 'education'
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+seed-paths: ["seeds"]
+snapshot-paths: ["snapshots"]
+test-paths: ["tests"]
+analysis-paths: ["analyses"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+# Trino/Iceberg notes:
+# - The `lakehouse` catalog is a Trino Iceberg connector; every table created in
+#   it defaults to Iceberg table format (`table_type = 'ICEBERG'`), so models do
+#   not need to set that property individually.
+# - `generate_schema_name` (macros/get_custom_schema.sql) is overridden so the
+#   schema a model lands in is EXACTLY its `+schema` config (silver/gold/dq),
+#   never prefixed with the target's default schema.
+vars:
+  # Business-rule constants shared across staging + mart SQL, kept in one
+  # place per the "single definition point" standard for metric/business logic.
+  attendance_valid_status_codes: ['P', 'A', 'L', 'E']
+  attendance_present_status_codes: ['P', 'L']
+  attendance_late_arrival_days: 3
+  chronic_absenteeism_threshold: 0.9
+  date_spine_start: '2024-01-01'
+  date_spine_end: '2028-01-01' # exclusive upper bound -> spine covers through 2027-12-31
+
+models:
+  education:
+    +materialized: table
+    staging:
+      +schema: silver
+    marts:
+      +schema: gold
+    dq:
+      +schema: dq
