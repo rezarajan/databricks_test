@@ -1,0 +1,31 @@
+{
+  "metadata": {
+    "dbt_schema_version": "https://schemas.getdbt.com/dbt/sources/v3.json",
+    "dbt_version": "1.9.10",
+    "generated_at": "2026-07-27T12:05:00Z",
+    "invocation_id": "test-invocation-0001"
+  },
+  "elapsed_time": 1.5,
+  "results": [
+    {
+      "unique_id": "source.education.bronze.students",
+      "max_loaded_at": "2026-07-27T11:00:00Z",
+      "snapshotted_at": "2026-07-27T12:00:00Z",
+      "max_loaded_at_time_ago_in_s": 3600.0,
+      "status": "pass",
+      "criteria": {
+        "warn_after": {"count": 24, "period": "hour"},
+        "error_after": {"count": 72, "period": "hour"}
+      },
+      "adapter_response": {},
+      "timing": [],
+      "thread_id": "Thread-1",
+      "execution_time": 0.4
+    },
+    {
+      "unique_id": "source.education.bronze.enrollments",
+      "error": "connection reset",
+      "status": "runtime error"
+    }
+  ]
+}

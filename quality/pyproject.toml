@@ -1,0 +1,35 @@
+[project]
+name = "edu-quality"
+version = "0.1.0"
+description = "Loads dbt run-results/manifest/source-freshness artifacts into the lakehouse.dq quality schema via Trino."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "trino==0.338.0",
+]
+
+[project.optional-dependencies]
+pyarrow = ["pyarrow==19.0.1"]
+
+[project.scripts]
+edu-quality = "edu_quality.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.11.26,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "ruff>=0.8.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

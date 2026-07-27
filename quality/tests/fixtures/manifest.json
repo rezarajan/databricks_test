@@ -1,0 +1,117 @@
+{
+  "metadata": {
+    "dbt_schema_version": "https://schemas.getdbt.com/dbt/manifest/v12.json",
+    "dbt_version": "1.9.10",
+    "generated_at": "2026-07-27T12:00:00Z",
+    "invocation_id": "test-invocation-0001",
+    "project_name": "education",
+    "adapter_type": "trino"
+  },
+  "nodes": {
+    "model.education.stg_sis__students": {
+      "database": "lakehouse",
+      "schema": "silver",
+      "name": "stg_sis__students",
+      "resource_type": "model",
+      "unique_id": "model.education.stg_sis__students",
+      "config": {"materialized": "table", "meta": {"owner": "data-platform"}},
+      "meta": {"owner": "data-platform"}
+    },
+    "model.education.dim_student": {
+      "database": "lakehouse",
+      "schema": "gold",
+      "name": "dim_student",
+      "resource_type": "model",
+      "unique_id": "model.education.dim_student",
+      "config": {"materialized": "table", "meta": {"owner": "education-analytics"}},
+      "meta": {"owner": "education-analytics"}
+    },
+    "model.education.fct_enrollment": {
+      "database": "lakehouse",
+      "schema": "gold",
+      "name": "fct_enrollment",
+      "resource_type": "model",
+      "unique_id": "model.education.fct_enrollment",
+      "config": {"materialized": "table", "meta": {"owner": "education-analytics"}},
+      "meta": {"owner": "education-analytics"}
+    },
+    "model.education.dq_source_defect_summary": {
+      "database": "lakehouse",
+      "schema": "dq",
+      "name": "dq_source_defect_summary",
+      "resource_type": "model",
+      "unique_id": "model.education.dq_source_defect_summary",
+      "config": {
+        "materialized": "table",
+        "meta": {"owner": "data-platform", "domain": "platform-quality"}
+      },
+      "meta": {"owner": "data-platform", "domain": "platform-quality"}
+    },
+    "test.education.unique_stg_sis__students_student_id.abc123": {
+      "database": "lakehouse",
+      "schema": "dbt_test__audit",
+      "name": "unique_stg_sis__students_student_id",
+      "resource_type": "test",
+      "unique_id": "test.education.unique_stg_sis__students_student_id.abc123",
+      "column_name": "student_id",
+      "config": {"materialized": "test", "severity": "ERROR", "meta": {}},
+      "meta": {},
+      "depends_on": {"nodes": ["model.education.stg_sis__students"]}
+    },
+    "test.education.not_null_stg_sis__students_student_code.def456": {
+      "database": "lakehouse",
+      "schema": "dbt_test__audit",
+      "name": "not_null_stg_sis__students_student_code",
+      "resource_type": "test",
+      "unique_id": "test.education.not_null_stg_sis__students_student_code.def456",
+      "column_name": "student_code",
+      "config": {"materialized": "test", "severity": "warn", "meta": {}},
+      "meta": {},
+      "depends_on": {"nodes": ["model.education.stg_sis__students"]}
+    },
+    "test.education.relationships_fct_enrollment_student_id.ghi789": {
+      "database": "lakehouse",
+      "schema": "dbt_test__audit",
+      "name": "relationships_fct_enrollment_student_id__student_id__ref_dim_student_",
+      "resource_type": "test",
+      "unique_id": "test.education.relationships_fct_enrollment_student_id.ghi789",
+      "column_name": "student_id",
+      "config": {"materialized": "test", "severity": "ERROR", "meta": {}},
+      "meta": {},
+      "depends_on": {
+        "nodes": ["model.education.dim_student", "model.education.fct_enrollment"]
+      }
+    },
+    "test.education.not_null_bronze_students_student_id.jkl012": {
+      "database": "lakehouse",
+      "schema": "dbt_test__audit",
+      "name": "not_null_bronze_students_student_id",
+      "resource_type": "test",
+      "unique_id": "test.education.not_null_bronze_students_student_id.jkl012",
+      "column_name": "student_id",
+      "config": {"materialized": "test", "severity": "ERROR", "meta": {}},
+      "meta": {},
+      "depends_on": {"nodes": ["source.education.bronze.students"]}
+    }
+  },
+  "sources": {
+    "source.education.bronze.students": {
+      "database": "lakehouse",
+      "schema": "bronze",
+      "name": "students",
+      "resource_type": "source",
+      "unique_id": "source.education.bronze.students",
+      "source_name": "bronze",
+      "meta": {"owner": "data-platform"}
+    },
+    "source.education.bronze.enrollments": {
+      "database": "lakehouse",
+      "schema": "bronze",
+      "name": "enrollments",
+      "resource_type": "source",
+      "unique_id": "source.education.bronze.enrollments",
+      "source_name": "bronze",
+      "meta": {"owner": "data-platform"}
+    }
+  }
+}

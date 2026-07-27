@@ -1,0 +1,116 @@
+{
+  "metadata": {
+    "dbt_schema_version": "https://schemas.getdbt.com/dbt/run-results/v6.json",
+    "dbt_version": "1.9.10",
+    "generated_at": "2026-07-27T12:00:00Z",
+    "invocation_id": "test-invocation-0001"
+  },
+  "elapsed_time": 12.34,
+  "args": {},
+  "results": [
+    {
+      "unique_id": "model.education.stg_sis__students",
+      "status": "success",
+      "timing": [],
+      "thread_id": "Thread-1",
+      "execution_time": 1.23,
+      "message": null,
+      "adapter_response": {},
+      "failures": null,
+      "compiled": true,
+      "compiled_code": "",
+      "relation_name": "lakehouse.silver.stg_sis__students"
+    },
+    {
+      "unique_id": "model.education.dim_student",
+      "status": "success",
+      "timing": [],
+      "thread_id": "Thread-1",
+      "execution_time": 0.98,
+      "message": null,
+      "adapter_response": {},
+      "failures": null,
+      "compiled": true,
+      "compiled_code": "",
+      "relation_name": "lakehouse.gold.dim_student"
+    },
+    {
+      "unique_id": "model.education.fct_enrollment",
+      "status": "error",
+      "timing": [],
+      "thread_id": "Thread-2",
+      "execution_time": 0.51,
+      "message": "Runtime Error in model fct_enrollment",
+      "adapter_response": {},
+      "failures": null,
+      "compiled": false,
+      "compiled_code": "",
+      "relation_name": "lakehouse.gold.fct_enrollment"
+    },
+    {
+      "unique_id": "model.education.dq_source_defect_summary",
+      "status": "skipped",
+      "timing": [],
+      "thread_id": "Thread-2",
+      "execution_time": 0.0,
+      "message": "Skipped due to upstream error",
+      "adapter_response": {},
+      "failures": null,
+      "compiled": false,
+      "compiled_code": "",
+      "relation_name": "lakehouse.dq.dq_source_defect_summary"
+    },
+    {
+      "unique_id": "test.education.unique_stg_sis__students_student_id.abc123",
+      "status": "pass",
+      "timing": [],
+      "thread_id": "Thread-1",
+      "execution_time": 0.1,
+      "message": null,
+      "adapter_response": {},
+      "failures": 0,
+      "compiled": true,
+      "compiled_code": "",
+      "relation_name": null
+    },
+    {
+      "unique_id": "test.education.not_null_stg_sis__students_student_code.def456",
+      "status": "warn",
+      "timing": [],
+      "thread_id": "Thread-1",
+      "execution_time": 0.2,
+      "message": "5 records failed",
+      "adapter_response": {},
+      "failures": 5,
+      "compiled": true,
+      "compiled_code": "",
+      "relation_name": null
+    },
+    {
+      "unique_id": "test.education.relationships_fct_enrollment_student_id.ghi789",
+      "status": "fail",
+      "timing": [],
+      "thread_id": "Thread-2",
+      "execution_time": 0.3,
+      "message": "2 records failed",
+      "adapter_response": {},
+      "failures": 2,
+      "compiled": true,
+      "compiled_code": "",
+      "relation_name": null
+    },
+    {
+      "unique_id": "test.education.not_null_bronze_students_student_id.jkl012",
+      "status": "skipped",
+      "timing": [],
+      "thread_id": "Thread-2",
+      "execution_time": 0.0,
+      "message": null,
+      "adapter_response": {},
+      "failures": null,
+      "compiled": false,
+      "compiled_code": "",
+      "relation_name": null
+    }
+  ]
+}

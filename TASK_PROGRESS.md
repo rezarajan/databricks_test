@@ -56,7 +56,7 @@ Status legend: `todo` · `wip` · `done` · `blocked`
 
 ## Phase 2 — Integration (sequential, orchestrator + agents)
 
-- [ ] G: quality/ loader: parse dbt `run_results.json` + `manifest.json` → write `dq.check_results`, `dq.asset_freshness` via Trino; feeds DQ dashboard (`quality/`)
+- [x] G: quality/ loader: parse dbt `run_results.json` + `manifest.json` → write `dq.check_results`, `dq.asset_freshness` via Trino; feeds DQ dashboard (`quality/`)
 - [ ] H: Superset assets-as-code: DB connection (Trino), datasets on gold+dq, 3 dashboards (Executive, Attendance Ops, Data Quality); import script via Superset API (`reporting/superset/`)
 - [ ] I: OpenMetadata ingestion recipes: Postgres source, Trino/lakehouse, dbt artifacts (descriptions/lineage/tests), Superset; ownership+domains+tags bootstrap (`catalog/`)
 - [ ] J: justfile final wiring + `scripts/validate.py` end-to-end acceptance check writing evidence to `docs/validation/VALIDATION.md`
@@ -78,3 +78,4 @@ Phase 2: G → H/I (parallel) → J → K → L.
 * 2026-07-27: Slice D done — edu-cdc snapshot/stream/status, 55 tests + live wal2json protocol verification (report: agent-reports/D). Orchestrator added sis.dq_injected_defects to source-schema.sql contract + CDC allowlist (10 tables); tests green. Iceberg-side smoke pending cluster (slice K).
 * 2026-07-27: Slice E done — dbt project 'education': 27 models (silver 10 / gold 16 / dq 1, gold contracts enforced), 10 bronze sources w/ freshness, 199 tests, 3 exposures, semantic model + 11 metrics; dbt deps+parse clean. dbt build deferred to slice K (Trino not yet up). Report: agent-reports/E-dbt.md.
 * 2026-07-27: Slice B done — edu-datagen seed/tick/summary; live-verified on throwaway Postgres (seed --drop, tick x3): 264,506 attendance rows, defect ground truth 5,482 rows across all 6 classes matching sis.dq_injected_defects exactly. 43 tests + ruff clean. Report: agent-reports/B-datagen.md.
+* 2026-07-27: Slice G done — edu-quality loader (dq.check_results/asset_freshness/run_summary), 22 tests + ruff clean, parsing verified against real dbt manifest; live Trino write deferred to slice K. Report: agent-reports/G-quality-loader.md.
