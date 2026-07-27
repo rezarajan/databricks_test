@@ -1,0 +1,55 @@
+# One-shot Job: corrects Flowable schema-version stamps after
+# `openmetadata-migrate` (upstream bug, OpenMetadata 1.10.14): the migration
+# creates Flowable's current-layout tables/indexes but stamps most engines at
+# 7.0.1.1, so the server's bundled Flowable 7.2 re-runs upgrade DDL on boot and
+# dies on "relation ... already exists". Aligning the stamps to the version the
+# migration actually laid down (7.2.0.2, matching the eventregistry stamp it
+# writes correctly) makes boot a no-op schema check.
+# Idempotent: the WHERE clause matches nothing once fixed. Waits for the
+# migrate Job to have created act_ge_property before patching.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: openmetadata-flowable-stamp
+spec:
+  backoffLimit: 6
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: openmetadata-flowable-stamp
+    spec:
+      enableServiceLinks: false
+      restartPolicy: OnFailure
+      containers:
+        - name: stamp
+          image: postgres:16
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -euo pipefail
+              export PGPASSWORD="${DB_USER_PASSWORD}"
+              psql_om() { psql -h "${DB_HOST}" -p "${DB_PORT}" -U "${DB_USER}" -d "${OM_DATABASE}" -v ON_ERROR_STOP=1 -tAc "$1"; }
+              echo "waiting for openmetadata-migrate to create act_ge_property in ${OM_DATABASE}..."
+              for i in $(seq 1 120); do
+                if [ "$(psql_om "SELECT to_regclass('public.act_ge_property') IS NOT NULL" || echo f)" = "t" ]; then
+                  break
+                fi
+                sleep 5
+              done
+              [ "$(psql_om "SELECT to_regclass('public.act_ge_property') IS NOT NULL")" = "t" ] || { echo "act_ge_property never appeared"; exit 1; }
+              fixed=$(psql_om "WITH u AS (UPDATE act_ge_property SET value_='7.2.0.2' WHERE value_='7.0.1.1' RETURNING 1) SELECT count(*) FROM u")
+              echo "stamps corrected: ${fixed}"
+              psql_om "SELECT name_ || '=' || value_ FROM act_ge_property WHERE name_ LIKE '%version%'"
+          envFrom:
+            - configMapRef:
+                name: openmetadata-env
+            - secretRef:
+                name: openmetadata-credentials
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi

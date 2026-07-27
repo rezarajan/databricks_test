@@ -4,5 +4,6 @@ resources:
   - secret.yaml
   - env-common.yaml
   - job-migrate.yaml
+  - job-flowable-stamp.yaml
   - deployment.yaml
   - service.yaml

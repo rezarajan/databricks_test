@@ -50,7 +50,7 @@ spec:
               mountPath: /usr/share/opensearch/data
           resources:
             requests:
-              cpu: 200m
+              cpu: 500m
               memory: 512Mi
             limits:
               cpu: 1000m
@@ -63,15 +63,21 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 12
-          livenessProbe:
-            # Generous budget: single-node OpenSearch JVM startup under memory
-            # pressure (small heap, host swapping) can take well over 2
-            # minutes; a tight liveness probe here causes a kill-during-boot
-            # restart loop that looks like a crash but is just slow startup.
+          startupProbe:
+            # Boot on a memory-pressured host has been observed to take 7+
+            # minutes; give startup a ~20 minute budget so liveness only
+            # applies once the node is actually up (a liveness kill mid-boot
+            # loops forever, each iteration slower than the last).
             httpGet:
               path: /_cluster/health
               port: 9200
-            initialDelaySeconds: 90
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 80
+          livenessProbe:
+            httpGet:
+              path: /_cluster/health
+              port: 9200
             periodSeconds: 20
             timeoutSeconds: 5
             failureThreshold: 15
