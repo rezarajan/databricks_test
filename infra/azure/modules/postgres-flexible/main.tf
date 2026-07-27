@@ -1,0 +1,85 @@
+# PostgreSQL Flexible Server backing Superset's metadata database. Public
+# network access is disabled; connectivity is exclusively through the shared
+# private-endpoints subnet. The administrator password is generated and
+# stored in Key Vault — never in state-visible plain variables.
+
+resource "random_password" "admin" {
+  length      = 24
+  special     = true
+  min_upper   = 2
+  min_lower   = 2
+  min_numeric = 2
+  min_special = 2
+  # Restrict to characters PostgreSQL flexible server accepts in passwords.
+  override_special = "!#$%&*()-_=+[]"
+}
+
+resource "azurerm_postgresql_flexible_server" "this" {
+  name                = var.name
+  resource_group_name = var.resource_group_name
+  location            = var.location
+
+  version    = var.postgres_version
+  sku_name   = var.sku_name
+  storage_mb = var.storage_mb
+
+  administrator_login    = var.administrator_login
+  administrator_password = random_password.admin.result
+
+  backup_retention_days        = var.backup_retention_days
+  geo_redundant_backup_enabled = var.geo_redundant_backup_enabled
+
+  public_network_access_enabled = false
+
+  tags = var.tags
+
+  lifecycle {
+    ignore_changes = [zone]
+  }
+}
+
+resource "azurerm_postgresql_flexible_server_database" "this" {
+  name      = var.database_name
+  server_id = azurerm_postgresql_flexible_server.this.id
+  charset   = "UTF8"
+  collation = "en_US.utf8"
+}
+
+resource "azurerm_private_endpoint" "this" {
+  name                = "pe-${var.name}"
+  resource_group_name = var.resource_group_name
+  location            = var.location
+  subnet_id           = var.subnet_id_private_endpoints
+  tags                = var.tags
+
+  private_service_connection {
+    name                           = "psc-${var.name}"
+    private_connection_resource_id = azurerm_postgresql_flexible_server.this.id
+    subresource_names              = ["postgresqlServer"]
+    is_manual_connection           = false
+  }
+
+  private_dns_zone_group {
+    name                 = "postgres"
+    private_dns_zone_ids = [var.private_dns_zone_id_postgres]
+  }
+}
+
+resource "azurerm_key_vault_secret" "admin_password" {
+  name         = "${var.name}-admin-password"
+  value        = random_password.admin.result
+  key_vault_id = var.key_vault_id
+
+  content_type = "text/plain"
+}
+
+module "diagnostics" {
+  count  = var.log_analytics_workspace_id != null ? 1 : 0
+  source = "../diagnostic-settings"
+
+  name                       = "diag-${var.name}"
+  target_resource_id         = azurerm_postgresql_flexible_server.this.id
+  log_analytics_workspace_id = var.log_analytics_workspace_id
+  log_category_groups        = ["allLogs"]
+  metric_categories          = ["AllMetrics"]
+}

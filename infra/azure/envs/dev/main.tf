@@ -1,0 +1,262 @@
+# Dev environment composition — wires every reusable module in
+# infra/azure/modules/ into one deployable Azure data platform.
+
+module "naming" {
+  source = "../../modules/naming"
+
+  project     = var.project
+  environment = var.environment
+  location    = var.location
+  instance    = var.instance
+  cost_center = var.cost_center
+  owner       = var.owner
+}
+
+module "resource_group" {
+  source = "../../modules/resource-group"
+
+  name     = module.naming.names["resource_group"]
+  location = var.location
+  tags     = module.naming.tags
+}
+
+module "log_analytics" {
+  source = "../../modules/log-analytics"
+
+  name                = module.naming.names["log_analytics"]
+  resource_group_name = module.resource_group.name
+  location            = var.location
+  tags                = module.naming.tags
+  retention_in_days   = var.log_retention_days
+}
+
+module "network" {
+  source = "../../modules/network"
+
+  names               = module.naming.names
+  tags                = module.naming.tags
+  resource_group_name = module.resource_group.name
+  location            = var.location
+  address_space       = var.vnet_address_space
+
+  log_analytics_workspace_id = module.log_analytics.id
+}
+
+module "storage" {
+  source = "../../modules/storage-adls"
+
+  name                = module.naming.names["storage_account"]
+  resource_group_name = module.resource_group.name
+  location            = var.location
+  tags                = module.naming.tags
+
+  subnet_id_private_endpoints = module.network.subnet_ids["private_endpoints"]
+  private_dns_zone_id_dfs     = module.network.private_dns_zone_ids["adls_dfs"]
+  private_dns_zone_id_blob    = module.network.private_dns_zone_ids["adls_blob"]
+
+  containers                 = var.storage_containers
+  account_replication_type   = var.storage_replication_type
+  log_analytics_workspace_id = module.log_analytics.id
+}
+
+module "key_vault" {
+  source = "../../modules/key-vault"
+
+  name                = module.naming.names["key_vault"]
+  resource_group_name = module.resource_group.name
+  location            = var.location
+  tags                = module.naming.tags
+  tenant_id           = data.azurerm_client_config.current.tenant_id
+
+  subnet_id_private_endpoints   = module.network.subnet_ids["private_endpoints"]
+  private_dns_zone_id_vaultcore = module.network.private_dns_zone_ids["keyvault"]
+
+  administrator_object_ids   = var.key_vault_administrator_object_ids
+  log_analytics_workspace_id = module.log_analytics.id
+}
+
+module "acr" {
+  source = "../../modules/acr"
+
+  name                = module.naming.names["acr"]
+  resource_group_name = module.resource_group.name
+  location            = var.location
+  tags                = module.naming.tags
+
+  sku                         = var.acr_sku
+  enable_private_endpoint     = var.acr_enable_private_endpoint
+  subnet_id_private_endpoints = module.network.subnet_ids["private_endpoints"]
+  private_dns_zone_id_acr     = module.network.private_dns_zone_ids["acr"]
+  log_analytics_workspace_id  = module.log_analytics.id
+}
+
+module "databricks_workspace" {
+  source = "../../modules/databricks-workspace"
+
+  name                = module.naming.names["databricks_workspace"]
+  resource_group_name = module.resource_group.name
+  location            = var.location
+  tags                = module.naming.tags
+
+  managed_resource_group_name = module.naming.names["databricks_managed_rg"]
+
+  vnet_id                           = module.network.vnet_id
+  public_subnet_name                = module.network.subnet_names["databricks_host"]
+  private_subnet_name               = module.network.subnet_names["databricks_container"]
+  public_subnet_nsg_association_id  = module.network.databricks_host_nsg_association_id
+  private_subnet_nsg_association_id = module.network.databricks_container_nsg_association_id
+
+  log_analytics_workspace_id = module.log_analytics.id
+}
+
+module "postgres" {
+  source = "../../modules/postgres-flexible"
+
+  name                = module.naming.names["postgres"]
+  resource_group_name = module.resource_group.name
+  location            = var.location
+  tags                = module.naming.tags
+
+  subnet_id_private_endpoints  = module.network.subnet_ids["private_endpoints"]
+  private_dns_zone_id_postgres = module.network.private_dns_zone_ids["postgres"]
+  key_vault_id                 = module.key_vault.id
+
+  sku_name                   = var.postgres_sku_name
+  log_analytics_workspace_id = module.log_analytics.id
+}
+
+module "redis" {
+  source = "../../modules/redis"
+
+  name                = module.naming.names["redis"]
+  resource_group_name = module.resource_group.name
+  location            = var.location
+  tags                = module.naming.tags
+
+  subnet_id_private_endpoints = module.network.subnet_ids["private_endpoints"]
+  private_dns_zone_id_redis   = module.network.private_dns_zone_ids["redis"]
+
+  sku_name                   = var.redis_sku_name
+  capacity                   = var.redis_capacity
+  log_analytics_workspace_id = module.log_analytics.id
+}
+
+module "unity_catalog" {
+  source = "../../modules/unity-catalog"
+
+  access_connector_name = module.naming.names["databricks_access_connector"]
+  resource_group_name   = module.resource_group.name
+  location              = var.location
+  tags                  = module.naming.tags
+
+  create_metastore       = var.uc_create_metastore
+  metastore_name         = var.uc_metastore_name != "" ? var.uc_metastore_name : "${module.naming.prefix}-metastore"
+  metastore_storage_root = "${module.storage.primary_dfs_endpoint}uc-metastore/"
+  metastore_region       = var.location
+  metastore_id           = var.uc_existing_metastore_id
+
+  workspace_id = module.databricks_workspace.workspace_numeric_id
+
+  external_locations = {
+    for c in var.storage_containers : c => "${module.storage.primary_dfs_endpoint}${c}/"
+  }
+
+  catalog_name   = module.naming.names["unity_catalog"]
+  schemas        = var.uc_schemas
+  catalog_grants = var.uc_catalog_grants
+
+  providers = {
+    databricks.account   = databricks.account
+    databricks.workspace = databricks.workspace
+  }
+}
+
+module "databricks_sql" {
+  source = "../../modules/databricks-sql"
+
+  name = module.naming.names["databricks_sql_warehouse"]
+  tags = module.naming.tags
+
+  cluster_size      = var.databricks_sql_cluster_size
+  enable_serverless = var.databricks_sql_serverless
+  auto_stop_mins    = var.databricks_sql_auto_stop_mins
+
+  providers = {
+    databricks.workspace = databricks.workspace
+  }
+
+  depends_on = [module.unity_catalog]
+}
+
+locals {
+  # Least-privilege RBAC: the Unity Catalog access connector reaches ADLS
+  # scoped to each individual container (not the whole storage account); the
+  # Superset workload identity gets only AcrPull + Key Vault Secrets User.
+  storage_role_assignments = [
+    for name, id in module.storage.container_ids : {
+      principal_id         = module.unity_catalog.access_connector_principal_id
+      role_definition_name = "Storage Blob Data Contributor"
+      scope                = id
+    }
+  ]
+
+  superset_role_assignments = [
+    {
+      principal_key        = "superset"
+      role_definition_name = "AcrPull"
+      scope                = module.acr.id
+    },
+    {
+      principal_key        = "superset"
+      role_definition_name = "Key Vault Secrets User"
+      scope                = module.key_vault.id
+    },
+  ]
+}
+
+module "identity" {
+  source = "../../modules/identity"
+
+  resource_group_name = module.resource_group.name
+  location            = var.location
+  tags                = module.naming.tags
+
+  identities = {
+    superset = module.naming.names["identity_superset"]
+  }
+
+  role_assignments = concat(local.storage_role_assignments, local.superset_role_assignments)
+}
+
+module "superset" {
+  source = "../../modules/superset-runtime"
+
+  name_environment = module.naming.names["container_apps_env"]
+  name_app         = module.naming.names["superset_app"]
+  name_init_job    = module.naming.names["superset_init_job"]
+
+  resource_group_name = module.resource_group.name
+  location            = var.location
+  tags                = module.naming.tags
+
+  subnet_id_apps             = module.network.subnet_ids["apps"]
+  log_analytics_workspace_id = module.log_analytics.id
+  ingress_external           = var.superset_ingress_external
+
+  image            = "${module.acr.login_server}/${var.superset_image_repository}:${var.superset_image_tag}"
+  acr_login_server = module.acr.login_server
+
+  user_assigned_identity_id = module.identity.identity_ids["superset"]
+  key_vault_id              = module.key_vault.id
+
+  postgres_host               = module.postgres.server_fqdn
+  postgres_db                 = module.postgres.database_name
+  postgres_user               = module.postgres.administrator_login
+  postgres_password_secret_id = module.postgres.admin_password_secret_id
+
+  redis_host = module.redis.hostname
+  redis_port = module.redis.ssl_port
+
+  min_replicas = var.superset_min_replicas
+  max_replicas = var.superset_max_replicas
+}

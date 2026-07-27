@@ -1,0 +1,241 @@
+# ---------------------------------------------------------------------------
+# Naming / identity
+# ---------------------------------------------------------------------------
+
+variable "project" {
+  description = "Short project slug."
+  type        = string
+  default     = "edu"
+}
+
+variable "environment" {
+  description = "Environment slug."
+  type        = string
+  default     = "dev"
+}
+
+variable "location" {
+  description = "Azure region."
+  type        = string
+  default     = "eastus2"
+}
+
+variable "instance" {
+  description = "Instance ordinal, for parallel deployments in the same env+location."
+  type        = string
+  default     = "01"
+}
+
+variable "cost_center" {
+  description = "Optional CostCenter tag value."
+  type        = string
+  default     = ""
+}
+
+variable "owner" {
+  description = "Owner tag value."
+  type        = string
+  default     = "data-platform"
+}
+
+# ---------------------------------------------------------------------------
+# Provider auth (left blank by default; offline validate never needs these)
+# ---------------------------------------------------------------------------
+
+variable "azure_subscription_id" {
+  description = "Azure subscription ID. Leave blank to use the az-cli-selected subscription (ARM_SUBSCRIPTION_ID env var also works)."
+  type        = string
+  default     = ""
+}
+
+variable "databricks_account_id" {
+  description = "Databricks account console UUID, required only for the unity-catalog module's metastore + metastore_assignment resources."
+  type        = string
+  default     = ""
+}
+
+# ---------------------------------------------------------------------------
+# Networking
+# ---------------------------------------------------------------------------
+
+variable "vnet_address_space" {
+  description = "VNet address space."
+  type        = list(string)
+  default     = ["10.20.0.0/16"]
+}
+
+# ---------------------------------------------------------------------------
+# Observability
+# ---------------------------------------------------------------------------
+
+variable "log_retention_days" {
+  description = "Log Analytics retention in days."
+  type        = number
+  default     = 30
+}
+
+# ---------------------------------------------------------------------------
+# Storage / lakehouse
+# ---------------------------------------------------------------------------
+
+variable "storage_containers" {
+  description = "ADLS Gen2 containers to create (must match platform/contracts/platform-contract.md layers plus uc-metastore)."
+  type        = list(string)
+  default     = ["bronze", "silver", "gold", "dq", "uc-metastore"]
+}
+
+variable "storage_replication_type" {
+  description = "Storage replication SKU. LRS is the cost-sensitive dev default; use ZRS/GZRS in production."
+  type        = string
+  default     = "LRS"
+}
+
+# ---------------------------------------------------------------------------
+# Key Vault
+# ---------------------------------------------------------------------------
+
+variable "key_vault_administrator_object_ids" {
+  description = "Azure AD object IDs granted Key Vault Administrator (break-glass access). Empty by default — add the deploying operator's object ID before apply."
+  type        = list(string)
+  default     = []
+}
+
+# ---------------------------------------------------------------------------
+# ACR
+# ---------------------------------------------------------------------------
+
+variable "acr_sku" {
+  description = "ACR SKU. Premium is required for the private endpoint below."
+  type        = string
+  default     = "Premium"
+}
+
+variable "acr_enable_private_endpoint" {
+  description = "Create a private endpoint for ACR."
+  type        = bool
+  default     = true
+}
+
+# ---------------------------------------------------------------------------
+# Unity Catalog
+# ---------------------------------------------------------------------------
+
+variable "uc_create_metastore" {
+  description = "Create a new Unity Catalog metastore for this region. Set false and provide uc_existing_metastore_id when a metastore already exists for the region (most orgs have one metastore per region)."
+  type        = bool
+  default     = true
+}
+
+variable "uc_metastore_name" {
+  description = "Metastore name. Defaults to \"<project>-<env>-<instance>-metastore\" when left blank."
+  type        = string
+  default     = ""
+}
+
+variable "uc_existing_metastore_id" {
+  description = "Existing metastore ID to attach to, required when uc_create_metastore = false."
+  type        = string
+  default     = null
+}
+
+variable "uc_schemas" {
+  description = "Schemas to create in the lakehouse catalog."
+  type        = list(string)
+  default     = ["bronze", "silver", "gold", "dq"]
+}
+
+variable "uc_catalog_grants" {
+  description = "Variable-driven principal -> privileges grants at the catalog level."
+  type = list(object({
+    principal  = string
+    privileges = list(string)
+  }))
+  default = [
+    {
+      principal  = "data-platform"
+      privileges = ["USE_CATALOG", "USE_SCHEMA", "SELECT", "MODIFY", "CREATE_TABLE"]
+    },
+  ]
+}
+
+# ---------------------------------------------------------------------------
+# Databricks SQL
+# ---------------------------------------------------------------------------
+
+variable "databricks_sql_cluster_size" {
+  description = "SQL warehouse t-shirt size."
+  type        = string
+  default     = "2X-Small"
+}
+
+variable "databricks_sql_serverless" {
+  description = "Use serverless SQL warehouses."
+  type        = bool
+  default     = true
+}
+
+variable "databricks_sql_auto_stop_mins" {
+  description = "Warehouse auto-stop idle minutes."
+  type        = number
+  default     = 10
+}
+
+# ---------------------------------------------------------------------------
+# Postgres (Superset metadata store)
+# ---------------------------------------------------------------------------
+
+variable "postgres_sku_name" {
+  description = "Postgres Flexible Server SKU."
+  type        = string
+  default     = "B_Standard_B1ms"
+}
+
+# ---------------------------------------------------------------------------
+# Redis
+# ---------------------------------------------------------------------------
+
+variable "redis_sku_name" {
+  description = "Redis SKU."
+  type        = string
+  default     = "Basic"
+}
+
+variable "redis_capacity" {
+  description = "Redis capacity within its family."
+  type        = number
+  default     = 0
+}
+
+# ---------------------------------------------------------------------------
+# Superset
+# ---------------------------------------------------------------------------
+
+variable "superset_image_repository" {
+  description = "ACR repository (without registry host) Superset images are pushed to."
+  type        = string
+  default     = "superset"
+}
+
+variable "superset_image_tag" {
+  description = "Superset image tag."
+  type        = string
+  default     = "4.1.1"
+}
+
+variable "superset_ingress_external" {
+  description = "Expose Superset externally. false keeps ingress internal to the VNet."
+  type        = bool
+  default     = false
+}
+
+variable "superset_min_replicas" {
+  description = "Minimum Superset web replicas."
+  type        = number
+  default     = 1
+}
+
+variable "superset_max_replicas" {
+  description = "Maximum Superset web replicas."
+  type        = number
+  default     = 2
+}

@@ -1,0 +1,83 @@
+variable "name" {
+  description = "PostgreSQL Flexible Server name."
+  type        = string
+}
+
+variable "resource_group_name" {
+  description = "Resource group to deploy into."
+  type        = string
+}
+
+variable "location" {
+  description = "Azure region."
+  type        = string
+}
+
+variable "tags" {
+  description = "Tags to apply."
+  type        = map(string)
+  default     = {}
+}
+
+variable "subnet_id_private_endpoints" {
+  description = "Subnet ID the private endpoint is attached to."
+  type        = string
+}
+
+variable "private_dns_zone_id_postgres" {
+  description = "Private DNS zone ID for privatelink.postgres.database.azure.com."
+  type        = string
+}
+
+variable "key_vault_id" {
+  description = "Key Vault ID the generated administrator password is stored in."
+  type        = string
+}
+
+variable "administrator_login" {
+  description = "Administrator login name."
+  type        = string
+  default     = "supersetadmin"
+}
+
+variable "postgres_version" {
+  description = "PostgreSQL major version."
+  type        = string
+  default     = "16"
+}
+
+variable "sku_name" {
+  description = "Flexible server compute SKU. B_Standard_B1ms is the smallest burstable tier (dev default)."
+  type        = string
+  default     = "B_Standard_B1ms"
+}
+
+variable "storage_mb" {
+  description = "Provisioned storage in MB."
+  type        = number
+  default     = 32768
+}
+
+variable "backup_retention_days" {
+  description = "Backup retention in days."
+  type        = number
+  default     = 7
+}
+
+variable "geo_redundant_backup_enabled" {
+  description = "Enable geo-redundant backups (raise for production)."
+  type        = bool
+  default     = false
+}
+
+variable "database_name" {
+  description = "Application database name created on the server."
+  type        = string
+  default     = "superset"
+}
+
+variable "log_analytics_workspace_id" {
+  description = "Log Analytics workspace ID for diagnostics. Set to null to skip diagnostics."
+  type        = string
+  default     = null
+}

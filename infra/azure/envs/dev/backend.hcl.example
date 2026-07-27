@@ -1,0 +1,11 @@
+# Copy to backend.hcl (gitignored) and fill in real values, then:
+#   tofu init -backend-config=backend.hcl
+#
+# Bootstrap the storage account/container itself out-of-band (or with a tiny
+# separate one-off `tofu` config using local state) before pointing this env
+# at it — a backend can't create its own storage.
+
+resource_group_name  = "rg-tofustate-edu"
+storage_account_name = "sttofustateedu001"
+container_name       = "tfstate"
+key                  = "edu-dev.tfstate"
