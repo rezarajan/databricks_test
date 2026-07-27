@@ -1,0 +1,70 @@
+# Operational SIS source database. debezium/postgres:16 ships Debezium's own
+# `decoderbufs` plugin but NOT wal2json (verified against the image directly),
+# so we use a locally-built derivative (image/Dockerfile) that adds it via the
+# same PGDG apt repo the base image trusts. Required for logical-decoding
+# based CDC (ingestion/cdc), which is built around wal2json's JSON envelope.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres-source
+  labels:
+    app.kubernetes.io/name: postgres-source
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: postgres-source
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgres-source
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: postgres
+          image: edu-postgres-source:local
+          imagePullPolicy: IfNotPresent
+          args:
+            - "-c"
+            - "wal_level=logical"
+            - "-c"
+            - "max_wal_senders=10"
+            - "-c"
+            - "max_replication_slots=10"
+            - "-c"
+            - "max_connections=100"
+          envFrom:
+            - secretRef:
+                name: postgres-source-credentials
+          ports:
+            - name: postgres
+              containerPort: 5432
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+              subPath: pgdata
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 384Mi
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "sis", "-d", "sis"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "sis", "-d", "sis"]
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: postgres-source-data

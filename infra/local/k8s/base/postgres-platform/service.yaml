@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-platform
+  labels:
+    app.kubernetes.io/name: postgres-platform
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: postgres-platform
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432

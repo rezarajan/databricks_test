@@ -1,0 +1,63 @@
+# Shared Postgres instance backing Superset, Lakekeeper, and OpenMetadata
+# metadata storage. Separate from postgres-source (the SIS operational DB).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres-platform
+  labels:
+    app.kubernetes.io/name: postgres-platform
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: postgres-platform
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgres-platform
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: postgres
+          image: postgres:16
+          envFrom:
+            - secretRef:
+                name: postgres-platform-credentials
+          ports:
+            - name: postgres
+              containerPort: 5432
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+              subPath: pgdata
+            - name: initdb
+              mountPath: /docker-entrypoint-initdb.d
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres"]
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: postgres-platform-data
+        - name: initdb
+          configMap:
+            name: postgres-platform-initdb
+            defaultMode: 0755

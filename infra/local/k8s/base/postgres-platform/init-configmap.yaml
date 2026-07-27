@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-platform-initdb
+data:
+  01-create-app-databases.sh: |
+    #!/bin/bash
+    # Creates one role + database per platform application. Runs once, only
+    # when the data directory is empty (standard postgres image behaviour).
+    set -euo pipefail
+
+    psql_admin() {
+      psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" -c "$1"
+    }
+
+    psql_admin "CREATE USER superset WITH PASSWORD '${SUPERSET_DB_PASSWORD}';"
+    psql_admin "CREATE DATABASE superset OWNER superset;"
+
+    psql_admin "CREATE USER lakekeeper WITH PASSWORD '${LAKEKEEPER_DB_PASSWORD}';"
+    psql_admin "CREATE DATABASE lakekeeper OWNER lakekeeper;"
+
+    psql_admin "CREATE USER openmetadata WITH PASSWORD '${OPENMETADATA_DB_PASSWORD}';"
+    psql_admin "CREATE DATABASE openmetadata OWNER openmetadata;"

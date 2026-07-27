@@ -1,0 +1,39 @@
+# Shared env (non-secret) for the migrate Job and the server Deployment, kept
+# in one place so they can't drift apart.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: openmetadata-env
+data:
+  OPENMETADATA_CLUSTER_NAME: openmetadata
+  SERVER_PORT: "8585"
+  SERVER_ADMIN_PORT: "8586"
+  AUTHORIZER_CLASS_NAME: org.openmetadata.service.security.DefaultAuthorizer
+  AUTHORIZER_REQUEST_FILTER: org.openmetadata.service.security.JwtFilter
+  AUTHORIZER_ADMIN_PRINCIPALS: "[admin]"
+  AUTHENTICATION_PROVIDER: basic
+  AUTHENTICATION_PUBLIC_KEYS: "[http://openmetadata:8585/api/v1/system/config/jwks]"
+  AUTHENTICATION_AUTHORITY: https://accounts.google.com
+  AUTHENTICATION_CLIENT_ID: ""
+  AUTHENTICATION_CALLBACK_URL: ""
+  DB_DRIVER_CLASS: org.postgresql.Driver
+  DB_SCHEME: postgresql
+  DB_PARAMS: "allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC"
+  DB_USE_SSL: "false"
+  DB_HOST: postgres-platform
+  DB_PORT: "5432"
+  OM_DATABASE: openmetadata
+  ELASTICSEARCH_HOST: opensearch
+  ELASTICSEARCH_PORT: "9200"
+  ELASTICSEARCH_SCHEME: http
+  SEARCH_TYPE: opensearch
+  ELASTICSEARCH_CLUSTER_ALIAS: openmetadata
+  PIPELINE_SERVICE_CLIENT_ENDPOINT: "http://openmetadata:8585/api"
+  SERVER_HOST_API_URL: "http://openmetadata:8585/api"
+  PIPELINE_SERVICE_CLIENT_VERIFY_SSL: "no-ssl"
+  # No ingestion/Airflow container in this local stack (RAM budget). The
+  # pipeline-service client defaults to the Airflow REST client and will show
+  # as unhealthy in system status; this does not block catalog, search,
+  # ownership, or lineage APIs used by the rest of the platform.
+  SECRET_MANAGER: db
+  OPENMETADATA_HEAP_OPTS: "-Xmx1g -Xms1g"

@@ -1,0 +1,68 @@
+# Lakekeeper: Iceberg REST catalog, backed by postgres-platform/lakekeeper.
+# Authentication/authorization are left at OSS defaults (no OIDC provider
+# configured => open, no-auth) which is correct and intentional for local dev.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lakekeeper
+  labels:
+    app.kubernetes.io/name: lakekeeper
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: lakekeeper
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: lakekeeper
+    spec:
+      enableServiceLinks: false
+      initContainers:
+        - name: migrate
+          image: quay.io/lakekeeper/catalog:v0.9.5
+          args: ["migrate"]
+          envFrom:
+            - secretRef:
+                name: lakekeeper-credentials
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+      containers:
+        - name: lakekeeper
+          image: quay.io/lakekeeper/catalog:v0.9.5
+          args: ["serve"]
+          envFrom:
+            - secretRef:
+                name: lakekeeper-credentials
+          env:
+            - name: LAKEKEEPER__BASE_URI
+              value: http://lakekeeper:8181
+          ports:
+            - name: http
+              containerPort: 8181
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            exec:
+              command: ["/home/nonroot/lakekeeper", "healthcheck", "-s"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            exec:
+              command: ["/home/nonroot/lakekeeper", "healthcheck", "-s"]
+            initialDelaySeconds: 15
+            periodSeconds: 15
+            timeoutSeconds: 5

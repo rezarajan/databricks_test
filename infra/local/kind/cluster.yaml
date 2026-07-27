@@ -1,0 +1,45 @@
+# kind cluster for the local education data platform.
+# Single node (control-plane doubles as worker) — sized for an 8 GiB host.
+# extraPortMappings expose fixed low NodePorts on localhost; the API server's
+# service-node-port-range is widened (kubeadm patch below) so Services can
+# request these exact NodePort values instead of the kind default
+# (30000-32767).
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: edu-platform
+nodes:
+  - role: control-plane
+    kubeadmConfigPatches:
+      - |
+        kind: ClusterConfiguration
+        apiServer:
+          extraArgs:
+            service-node-port-range: "3000-32767"
+    extraPortMappings:
+      # MinIO S3 API / console
+      - containerPort: 9000
+        hostPort: 9000
+        protocol: TCP
+      - containerPort: 9001
+        hostPort: 9001
+        protocol: TCP
+      # Lakekeeper (Iceberg REST catalog)
+      - containerPort: 8181
+        hostPort: 8181
+        protocol: TCP
+      # Trino
+      - containerPort: 8080
+        hostPort: 8080
+        protocol: TCP
+      # Superset
+      - containerPort: 8088
+        hostPort: 8088
+        protocol: TCP
+      # OpenMetadata (catalog profile)
+      - containerPort: 8585
+        hostPort: 8585
+        protocol: TCP
+      # Postgres source (SIS, for external CDC/psql access)
+      - containerPort: 5433
+        hostPort: 5433
+        protocol: TCP
