@@ -1,0 +1,66 @@
+%% Education data platform — layered architecture (local + Azure component mapping)
+%% Rendered copy embedded in docs/architecture.md; this file is the standalone source.
+flowchart TB
+    subgraph SRC["Source systems"]
+        SIS[("PostgreSQL: sis schema<br/>districts / schools / students /<br/>enrollments / attendance / assessments")]
+    end
+
+    subgraph ING["Ingestion — substitution boundary"]
+        direction LR
+        CDCLOCAL["Local: edu-cdc<br/>(wal2json logical decoding)"]
+        CDCAZ["Azure: Lakeflow Connect<br/>or Airbyte OSS"]
+    end
+
+    subgraph LAKE["Lakehouse — Apache Iceberg on object storage"]
+        direction TB
+        BRONZE[("bronze.*<br/>append-only, full source fidelity,<br/>CDC envelope columns")]
+        SILVER[("silver.*<br/>conformed, typed, deduplicated,<br/>DQ-flagged (defects never dropped)")]
+        GOLD[("gold.*<br/>dims, facts, aggregates,<br/>governed metric marts")]
+    end
+
+    subgraph XFORM["Transformation — dbt Core"]
+        DBT["dbt models, contracts, tests,<br/>semantic metrics, exposures<br/>(dbt-trino local / dbt-databricks Azure)"]
+    end
+
+    subgraph QUALITY["Data quality"]
+        DQLOAD["quality/ loader<br/>(parses dbt run_results + manifest)"]
+        DQSCHEMA[("dq.*<br/>check_results, asset_freshness")]
+    end
+
+    subgraph GOV["Governance & catalogue overlay"]
+        CATLOCAL["Local: OpenMetadata<br/>(+ OpenSearch index)"]
+        CATAZ["Azure: Unity Catalog"]
+    end
+
+    subgraph BI["Reporting"]
+        SS["Apache Superset<br/>dashboards on gold + dq only"]
+    end
+
+    SIS --> CDCLOCAL
+    SIS --> CDCAZ
+    CDCLOCAL --> BRONZE
+    CDCAZ --> BRONZE
+    BRONZE --> DBT
+    DBT --> SILVER
+    DBT --> GOLD
+    DBT --> DQLOAD
+    DQLOAD --> DQSCHEMA
+    GOLD --> SS
+    DQSCHEMA --> SS
+
+    BRONZE -. registered/described .-> CATLOCAL
+    SILVER -. registered/described .-> CATLOCAL
+    GOLD -. registered/described .-> CATLOCAL
+    DQSCHEMA -. registered/described .-> CATLOCAL
+    SS -. registered .-> CATLOCAL
+
+    BRONZE -. registered/described .-> CATAZ
+    SILVER -. registered/described .-> CATAZ
+    GOLD -. registered/described .-> CATAZ
+    DQSCHEMA -. registered/described .-> CATAZ
+    SS -. registered .-> CATAZ
+
+    classDef local fill:#eef,stroke:#446;
+    classDef azure fill:#efe,stroke:#464;
+    class CDCLOCAL,CATLOCAL local;
+    class CDCAZ,CATAZ azure;

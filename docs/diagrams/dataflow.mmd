@@ -1,0 +1,12 @@
+%% Worked lineage example: attendance status, source column to dashboard metric.
+%% Grounded in platform/contracts/cdc-envelope.md (bronze is verbatim, no renames)
+%% and the F-dbt brief (rename + derived flags happen in the silver staging model).
+flowchart LR
+    A["source<br/>sis.attendance_events.status<br/>(PostgreSQL text: P / A / L / E<br/>+ deliberately invalid values)"]
+    B["bronze<br/>bronze.attendance_events.status<br/>(Iceberg, verbatim copy<br/>+ _cdc_op/_cdc_lsn/_cdc_extracted_at/_cdc_source_table)"]
+    C["silver<br/>stg_sis__attendance_events<br/>.status_code (typed + renamed)<br/>.is_present (derived: status_code in P,L)"]
+    D["gold<br/>agg_attendance_school_daily<br/>.present_count (daily aggregate)"]
+    E["metric<br/>mart_metrics_attendance_school<br/>.attendance_rate (macros/metrics.sql)"]
+    F["Superset<br/>Attendance Operations dashboard"]
+
+    A --> B --> C --> D --> E --> F
