@@ -292,7 +292,7 @@ Two details worth flagging:
 * `lifecycle_rules` defaults to tiering bronze to cool after 30 days — cost
   control baked into the default, not left as an exercise.
 
-**`key-vault`** uses `enable_rbac_authorization = true` (RBAC, not legacy access
+**`key-vault`** uses `rbac_authorization_enabled = true` (RBAC, not legacy access
 policies) with `purge_protection_enabled` and
 `network_acls { default_action = "Deny" }`.
 `key_vault_administrator_object_ids` defaults to `[]` — deliberately empty, so
