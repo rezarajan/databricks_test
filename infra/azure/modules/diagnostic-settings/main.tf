@@ -23,10 +23,10 @@ resource "azurerm_monitor_diagnostic_setting" "this" {
     }
   }
 
-  dynamic "metric" {
+  dynamic "enabled_metric" {
     for_each = var.metric_categories
     content {
-      category = metric.value
+      category = enabled_metric.value
     }
   }
 }

@@ -42,7 +42,9 @@ variable "private_dns_zone_id_blob" {
 variable "containers" {
   description = "ADLS Gen2 filesystem (container) names to create."
   type        = list(string)
-  default     = ["bronze", "silver", "gold", "dq", "uc-metastore"]
+  # "dq-quality" (not "dq"): Azure storage container names must be 3-63 chars.
+  # The data-quality *schema* stays "dq" (UC/Iceberg allow 2-char names).
+  default = ["bronze", "silver", "gold", "dq-quality", "uc-metastore"]
 }
 
 variable "account_tier" {
@@ -55,12 +57,6 @@ variable "account_replication_type" {
   description = "Replication SKU. LRS is the cost-sensitive dev default; use ZRS/GZRS for production."
   type        = string
   default     = "LRS"
-}
-
-variable "enable_versioning" {
-  description = "Enable blob versioning (recommended for bronze fidelity/audit)."
-  type        = bool
-  default     = true
 }
 
 variable "lifecycle_rules" {
@@ -87,4 +83,10 @@ variable "log_analytics_workspace_id" {
   description = "Log Analytics workspace ID for diagnostics. Set to null to skip diagnostics."
   type        = string
   default     = null
+}
+
+variable "enable_diagnostics" {
+  description = "Create the diagnostic setting. Gated on this static bool (not on log_analytics_workspace_id being non-null) so count is known at plan time even when the workspace id is computed."
+  type        = bool
+  default     = false
 }

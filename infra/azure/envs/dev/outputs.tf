@@ -1,6 +1,6 @@
 output "resource_group_name" {
   description = "Resource group name."
-  value       = module.resource_group.name
+  value       = local.resource_group_name
 }
 
 output "storage_account_name" {

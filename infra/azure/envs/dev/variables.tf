@@ -26,6 +26,18 @@ variable "instance" {
   default     = "01"
 }
 
+variable "create_resource_group" {
+  description = "Create the resource group. Set false to deploy into a pre-existing RG (e.g. when the operator has Contributor scoped to that RG only and cannot create RGs)."
+  type        = bool
+  default     = true
+}
+
+variable "existing_resource_group_name" {
+  description = "Name of the pre-existing resource group to deploy into when create_resource_group = false."
+  type        = string
+  default     = ""
+}
+
 variable "cost_center" {
   description = "Optional CostCenter tag value."
   type        = string
@@ -79,9 +91,9 @@ variable "log_retention_days" {
 # ---------------------------------------------------------------------------
 
 variable "storage_containers" {
-  description = "ADLS Gen2 containers to create (must match platform/contracts/platform-contract.md layers plus uc-metastore)."
+  description = "ADLS Gen2 containers to create (mirrors platform/contracts/platform-contract.md layers plus uc-metastore). The data-quality layer's container is 'dq-quality' because Azure container names need >=3 chars; its UC schema is still 'dq'."
   type        = list(string)
-  default     = ["bronze", "silver", "gold", "dq", "uc-metastore"]
+  default     = ["bronze", "silver", "gold", "dq-quality", "uc-metastore"]
 }
 
 variable "storage_replication_type" {
@@ -217,9 +229,9 @@ variable "superset_image_repository" {
 }
 
 variable "superset_image_tag" {
-  description = "Superset image tag."
+  description = "Superset image tag. Matches the base Superset version in infra/local/k8s/base/superset/image/Dockerfile so local and Azure run the same build."
   type        = string
-  default     = "4.1.1"
+  default     = "4.1.2"
 }
 
 variable "superset_ingress_external" {

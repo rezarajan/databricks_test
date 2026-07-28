@@ -71,3 +71,9 @@ variable "log_analytics_workspace_id" {
   type        = string
   default     = null
 }
+
+variable "enable_diagnostics" {
+  description = "Create the diagnostic setting. Gated on this static bool (not on log_analytics_workspace_id being non-null) so count is known at plan time even when the workspace id is computed."
+  type        = bool
+  default     = false
+}

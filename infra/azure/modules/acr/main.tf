@@ -33,7 +33,7 @@ resource "azurerm_private_endpoint" "this" {
 }
 
 module "diagnostics" {
-  count  = var.log_analytics_workspace_id != null ? 1 : 0
+  count  = var.enable_diagnostics ? 1 : 0
   source = "../diagnostic-settings"
 
   name                       = "diag-${var.name}"

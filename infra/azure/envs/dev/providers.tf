@@ -29,6 +29,11 @@ terraform {
 }
 
 provider "azurerm" {
+  # Resource providers are assumed pre-registered on the target subscription;
+  # auto-registration needs subscription-scope rights a least-privilege
+  # operator won't have (surfaces as a 403 during provider startup otherwise).
+  resource_provider_registrations = "none"
+
   features {
     key_vault {
       purge_soft_delete_on_destroy    = false

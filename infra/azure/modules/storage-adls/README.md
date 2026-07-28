@@ -21,10 +21,9 @@ the default posture.
 | subnet_id_private_endpoints | string | — | PE subnet |
 | private_dns_zone_id_dfs | string | — | `privatelink.dfs.core.windows.net` zone ID |
 | private_dns_zone_id_blob | string | — | `privatelink.blob.core.windows.net` zone ID |
-| containers | list(string) | bronze/silver/gold/dq/uc-metastore | Containers to create |
+| containers | list(string) | bronze/silver/gold/dq-quality/uc-metastore | Containers to create |
 | account_tier | string | "Standard" | Performance tier |
 | account_replication_type | string | "LRS" | Replication (raise to ZRS/GZRS for prod) |
-| enable_versioning | bool | true | Blob versioning |
 | lifecycle_rules | list(object) | bronze → cool@30d/archive@90d | Lifecycle management policy rules |
 | log_analytics_workspace_id | string | null | Enables diagnostics when set |
 

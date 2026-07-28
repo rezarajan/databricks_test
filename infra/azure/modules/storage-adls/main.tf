@@ -17,7 +17,11 @@ resource "azurerm_storage_account" "this" {
   allow_nested_items_to_be_public = false
 
   blob_properties {
-    versioning_enabled = var.enable_versioning
+    # Blob versioning is incompatible with hierarchical namespace (ADLS Gen2),
+    # which this module always enables — Azure rejects versioning_enabled = true
+    # when is_hns_enabled = true. ADLS relies on soft-delete (below) instead.
+    # see: https://learn.microsoft.com/en-us/azure/storage/blobs/versioning-overview#how-blob-versioning-works
+    versioning_enabled = false
 
     delete_retention_policy {
       days = 14
@@ -109,7 +113,7 @@ resource "azurerm_private_endpoint" "blob" {
 // Storage-account-level diagnostic categories (StorageRead/Write/Delete) only
 // exist on the blobServices sub-resource, not the account itself.
 module "diagnostics_blob" {
-  count  = var.log_analytics_workspace_id != null ? 1 : 0
+  count  = var.enable_diagnostics ? 1 : 0
   source = "../diagnostic-settings"
 
   name                       = "diag-${var.name}-blob"

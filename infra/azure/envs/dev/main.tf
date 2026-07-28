@@ -12,7 +12,11 @@ module "naming" {
   owner       = var.owner
 }
 
+# Create the resource group, or deploy into a pre-existing one. RG-scoped
+# credentials (Contributor on an existing RG only) can't create a subscription-
+# level RG, so set create_resource_group = false + existing_resource_group_name.
 module "resource_group" {
+  count  = var.create_resource_group ? 1 : 0
   source = "../../modules/resource-group"
 
   name     = module.naming.names["resource_group"]
@@ -20,11 +24,20 @@ module "resource_group" {
   tags     = module.naming.tags
 }
 
+data "azurerm_resource_group" "existing" {
+  count = var.create_resource_group ? 0 : 1
+  name  = var.existing_resource_group_name
+}
+
+locals {
+  resource_group_name = var.create_resource_group ? module.resource_group[0].name : data.azurerm_resource_group.existing[0].name
+}
+
 module "log_analytics" {
   source = "../../modules/log-analytics"
 
   name                = module.naming.names["log_analytics"]
-  resource_group_name = module.resource_group.name
+  resource_group_name = local.resource_group_name
   location            = var.location
   tags                = module.naming.tags
   retention_in_days   = var.log_retention_days
@@ -35,18 +48,19 @@ module "network" {
 
   names               = module.naming.names
   tags                = module.naming.tags
-  resource_group_name = module.resource_group.name
+  resource_group_name = local.resource_group_name
   location            = var.location
   address_space       = var.vnet_address_space
 
   log_analytics_workspace_id = module.log_analytics.id
+  enable_diagnostics         = true
 }
 
 module "storage" {
   source = "../../modules/storage-adls"
 
   name                = module.naming.names["storage_account"]
-  resource_group_name = module.resource_group.name
+  resource_group_name = local.resource_group_name
   location            = var.location
   tags                = module.naming.tags
 
@@ -57,13 +71,14 @@ module "storage" {
   containers                 = var.storage_containers
   account_replication_type   = var.storage_replication_type
   log_analytics_workspace_id = module.log_analytics.id
+  enable_diagnostics         = true
 }
 
 module "key_vault" {
   source = "../../modules/key-vault"
 
   name                = module.naming.names["key_vault"]
-  resource_group_name = module.resource_group.name
+  resource_group_name = local.resource_group_name
   location            = var.location
   tags                = module.naming.tags
   tenant_id           = data.azurerm_client_config.current.tenant_id
@@ -73,13 +88,14 @@ module "key_vault" {
 
   administrator_object_ids   = var.key_vault_administrator_object_ids
   log_analytics_workspace_id = module.log_analytics.id
+  enable_diagnostics         = true
 }
 
 module "acr" {
   source = "../../modules/acr"
 
   name                = module.naming.names["acr"]
-  resource_group_name = module.resource_group.name
+  resource_group_name = local.resource_group_name
   location            = var.location
   tags                = module.naming.tags
 
@@ -88,13 +104,14 @@ module "acr" {
   subnet_id_private_endpoints = module.network.subnet_ids["private_endpoints"]
   private_dns_zone_id_acr     = module.network.private_dns_zone_ids["acr"]
   log_analytics_workspace_id  = module.log_analytics.id
+  enable_diagnostics          = true
 }
 
 module "databricks_workspace" {
   source = "../../modules/databricks-workspace"
 
   name                = module.naming.names["databricks_workspace"]
-  resource_group_name = module.resource_group.name
+  resource_group_name = local.resource_group_name
   location            = var.location
   tags                = module.naming.tags
 
@@ -107,13 +124,14 @@ module "databricks_workspace" {
   private_subnet_nsg_association_id = module.network.databricks_container_nsg_association_id
 
   log_analytics_workspace_id = module.log_analytics.id
+  enable_diagnostics         = true
 }
 
 module "postgres" {
   source = "../../modules/postgres-flexible"
 
   name                = module.naming.names["postgres"]
-  resource_group_name = module.resource_group.name
+  resource_group_name = local.resource_group_name
   location            = var.location
   tags                = module.naming.tags
 
@@ -123,13 +141,14 @@ module "postgres" {
 
   sku_name                   = var.postgres_sku_name
   log_analytics_workspace_id = module.log_analytics.id
+  enable_diagnostics         = true
 }
 
 module "redis" {
   source = "../../modules/redis"
 
   name                = module.naming.names["redis"]
-  resource_group_name = module.resource_group.name
+  resource_group_name = local.resource_group_name
   location            = var.location
   tags                = module.naming.tags
 
@@ -139,13 +158,14 @@ module "redis" {
   sku_name                   = var.redis_sku_name
   capacity                   = var.redis_capacity
   log_analytics_workspace_id = module.log_analytics.id
+  enable_diagnostics         = true
 }
 
 module "unity_catalog" {
   source = "../../modules/unity-catalog"
 
   access_connector_name = module.naming.names["databricks_access_connector"]
-  resource_group_name   = module.resource_group.name
+  resource_group_name   = local.resource_group_name
   location              = var.location
   tags                  = module.naming.tags
 
@@ -217,7 +237,7 @@ locals {
 module "identity" {
   source = "../../modules/identity"
 
-  resource_group_name = module.resource_group.name
+  resource_group_name = local.resource_group_name
   location            = var.location
   tags                = module.naming.tags
 
@@ -235,7 +255,7 @@ module "superset" {
   name_app         = module.naming.names["superset_app"]
   name_init_job    = module.naming.names["superset_init_job"]
 
-  resource_group_name = module.resource_group.name
+  resource_group_name = local.resource_group_name
   location            = var.location
   tags                = module.naming.tags
 

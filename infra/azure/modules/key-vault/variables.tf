@@ -57,6 +57,12 @@ variable "log_analytics_workspace_id" {
   default     = null
 }
 
+variable "enable_diagnostics" {
+  description = "Create the diagnostic setting. Gated on this static bool (not on log_analytics_workspace_id being non-null) so count is known at plan time even when the workspace id is computed."
+  type        = bool
+  default     = false
+}
+
 variable "administrator_object_ids" {
   description = "Object IDs granted the built-in 'Key Vault Administrator' RBAC role at vault scope (break-glass/bootstrap access). Application access should use narrower roles (Secrets User, Secrets Officer) via the identity module."
   type        = list(string)

@@ -166,7 +166,7 @@ resource "azurerm_private_dns_zone_virtual_network_link" "this" {
 # ---------------------------------------------------------------------------
 
 module "diagnostics_vnet" {
-  count  = var.log_analytics_workspace_id != null ? 1 : 0
+  count  = var.enable_diagnostics ? 1 : 0
   source = "../diagnostic-settings"
 
   name                       = "diag-${var.names["vnet"]}"
