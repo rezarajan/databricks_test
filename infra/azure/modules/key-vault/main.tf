@@ -8,11 +8,19 @@ resource "azurerm_key_vault" "this" {
   rbac_authorization_enabled    = true
   purge_protection_enabled      = true
   soft_delete_retention_days    = var.soft_delete_retention_days
-  public_network_access_enabled = false
+  public_network_access_enabled = var.public_network_access_enabled
 
   network_acls {
-    default_action = "Deny"
+    # NOTE: ip_rules and a "Deny" default are only honored when public access is
+    # ENABLED (Selected-networks mode); with public access Disabled the vault is
+    # private-endpoint-only and this whole block is moot. For a from-outside
+    # bootstrap that writes the generated secrets, the caller sets
+    # public_network_access_enabled = true plus either default_action = "Allow"
+    # (any Entra-authenticated caller; simplest when the operator IP is dynamic)
+    # or "Deny" + ip_rules (a known, stable operator IP). Re-lock afterwards.
+    default_action = var.network_acls_default_action
     bypass         = "AzureServices"
+    ip_rules       = var.network_acls_ip_rules
   }
 
   tags = var.tags

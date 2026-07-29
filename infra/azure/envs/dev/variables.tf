@@ -66,6 +66,12 @@ variable "databricks_account_id" {
   default     = ""
 }
 
+variable "databricks_workspace_url" {
+  description = "Workspace URL for the databricks.workspace provider. Leave \"\" during Phase 1 (substrate + workspace); set it to the created workspace's URL (tofu output databricks_workspace_url) before Phase 2 (Unity Catalog + SQL). Driving this from a variable rather than the workspace module output keeps the provider config known at plan/import time."
+  type        = string
+  default     = ""
+}
+
 # ---------------------------------------------------------------------------
 # Networking
 # ---------------------------------------------------------------------------
@@ -112,6 +118,18 @@ variable "key_vault_administrator_object_ids" {
   default     = []
 }
 
+variable "key_vault_bootstrap_open" {
+  description = "TEMPORARY bootstrap escape hatch: open the Key Vault public endpoint (still Entra-RBAC-gated) so an operator outside the VNet can write the generated secrets during apply. Reliable when the operator IP is dynamic. Set back to false to re-lock to private-endpoint-only once the platform is up / a VNet-internal runner exists."
+  type        = bool
+  default     = false
+}
+
+variable "key_vault_bootstrap_ip_rules" {
+  description = "Optional: restrict the bootstrap public endpoint to specific IPs/CIDRs (used only when key_vault_bootstrap_open = true; leave empty to allow any Entra-authenticated caller)."
+  type        = list(string)
+  default     = []
+}
+
 # ---------------------------------------------------------------------------
 # ACR
 # ---------------------------------------------------------------------------
@@ -126,6 +144,12 @@ variable "acr_enable_private_endpoint" {
   description = "Create a private endpoint for ACR."
   type        = bool
   default     = true
+}
+
+variable "acr_bootstrap_open" {
+  description = "TEMPORARY: open the ACR public endpoint (keeping the private endpoint) so the initial Superset image can be pushed from outside the VNet. Still Entra-RBAC-gated. Re-lock to false once the image is pushed / a VNet-internal runner exists."
+  type        = bool
+  default     = false
 }
 
 # ---------------------------------------------------------------------------

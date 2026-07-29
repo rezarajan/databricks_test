@@ -50,14 +50,18 @@ provider "azurerm" {
 data "azurerm_client_config" "current" {}
 
 # Workspace-scoped Databricks auth (storage credential, external locations,
-# catalog, schemas, grants, SQL warehouse). Host is only known once the
-# workspace exists, hence the module dependency. Auth defaults to Azure
-# CLI/managed-identity (no PATs); set ARM_* / DATABRICKS_* env vars per
-# https://registry.terraform.io/providers/databricks/databricks/latest/docs#authentication
-# for the identity actually running `tofu apply`.
+# catalog, schemas, grants, SQL warehouse). The host is driven by a VARIABLE,
+# not the workspace module output, on purpose: wiring it to the computed
+# workspace_url makes the provider config "unknown until apply", which breaks
+# every whole-graph operation (import, un-targeted plan) during the Phase 1
+# substrate bring-up — even for azurerm-only resources. Two-phase flow: leave
+# databricks_workspace_url = "" for Phase 1 (substrate + workspace), then set it
+# to the workspace URL (tofu output databricks_workspace_url) before Phase 2
+# (Unity Catalog + SQL). Auth defaults to Azure CLI/managed-identity (no PATs);
+# set ARM_* / DATABRICKS_* env vars for the identity running `tofu apply`.
 provider "databricks" {
   alias = "workspace"
-  host  = module.databricks_workspace.workspace_url
+  host  = var.databricks_workspace_url != "" ? var.databricks_workspace_url : null
 }
 
 # Account-scoped Databricks auth, needed only for the metastore + metastore

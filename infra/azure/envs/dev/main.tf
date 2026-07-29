@@ -86,9 +86,12 @@ module "key_vault" {
   subnet_id_private_endpoints   = module.network.subnet_ids["private_endpoints"]
   private_dns_zone_id_vaultcore = module.network.private_dns_zone_ids["keyvault"]
 
-  administrator_object_ids   = var.key_vault_administrator_object_ids
-  log_analytics_workspace_id = module.log_analytics.id
-  enable_diagnostics         = true
+  administrator_object_ids      = var.key_vault_administrator_object_ids
+  public_network_access_enabled = var.key_vault_bootstrap_open
+  network_acls_default_action   = var.key_vault_bootstrap_open ? "Allow" : "Deny"
+  network_acls_ip_rules         = var.key_vault_bootstrap_ip_rules
+  log_analytics_workspace_id    = module.log_analytics.id
+  enable_diagnostics            = true
 }
 
 module "acr" {
@@ -101,6 +104,7 @@ module "acr" {
 
   sku                         = var.acr_sku
   enable_private_endpoint     = var.acr_enable_private_endpoint
+  bootstrap_public_access     = var.acr_bootstrap_open
   subnet_id_private_endpoints = module.network.subnet_ids["private_endpoints"]
   private_dns_zone_id_acr     = module.network.private_dns_zone_ids["acr"]
   log_analytics_workspace_id  = module.log_analytics.id

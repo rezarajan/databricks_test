@@ -24,6 +24,24 @@ variable "tenant_id" {
   type        = string
 }
 
+variable "public_network_access_enabled" {
+  description = "Enable the Key Vault public endpoint. Default false = private-endpoint-only. Set true (with network_acls_default_action) only for a from-outside-the-VNet bootstrap; re-lock to false afterwards."
+  type        = bool
+  default     = false
+}
+
+variable "network_acls_default_action" {
+  description = "network_acls default action: \"Deny\" (private-only, or Selected-networks with ip_rules) or \"Allow\" (open public endpoint, still Entra-RBAC-gated) for bootstrap when the operator IP is dynamic."
+  type        = string
+  default     = "Deny"
+}
+
+variable "network_acls_ip_rules" {
+  description = "Public IPs/CIDRs allowed through the Key Vault firewall (data plane), honored only when public access is enabled and default_action = Deny. Empty = none."
+  type        = list(string)
+  default     = []
+}
+
 variable "subnet_id_private_endpoints" {
   description = "Subnet ID the private endpoint is attached to."
   type        = string

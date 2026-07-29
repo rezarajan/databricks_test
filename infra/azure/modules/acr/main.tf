@@ -4,8 +4,12 @@ resource "azurerm_container_registry" "this" {
   location            = var.location
   sku                 = var.sku
 
-  admin_enabled                 = false
-  public_network_access_enabled = !var.enable_private_endpoint
+  admin_enabled = false
+  # Public endpoint is off whenever a private endpoint is used, EXCEPT during a
+  # from-outside bootstrap image push (bootstrap_public_access = true), which
+  # opens the public endpoint without removing the private endpoint. Push is
+  # still Entra-RBAC-gated (admin disabled). Re-lock afterwards.
+  public_network_access_enabled = var.bootstrap_public_access || !var.enable_private_endpoint
 
   tags = var.tags
 }

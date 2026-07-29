@@ -30,6 +30,12 @@ variable "sku" {
   }
 }
 
+variable "bootstrap_public_access" {
+  description = "TEMPORARY bootstrap escape hatch: open the ACR public endpoint (keeping the private endpoint) so an operator outside the VNet can push the initial image. Still Entra-RBAC-gated. Set back to false to re-lock to private-endpoint-only."
+  type        = bool
+  default     = false
+}
+
 variable "enable_private_endpoint" {
   description = "Create a private endpoint for the registry (requires sku = Premium)."
   type        = bool
