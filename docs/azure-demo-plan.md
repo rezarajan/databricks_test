@@ -1,0 +1,122 @@
+# Azure demo build plan — cloud-native, serverless, Lakeflow-orchestrated
+
+Plan to make the deployed Azure platform run an end-to-end education-reporting
+demo. Read `docs/azure-lessons-learned.md` first (traps), and
+`docs/azure-deploy-unblock.md` for how the base platform was deployed.
+
+## Principles (non-negotiable, per stakeholder)
+
+- **Serverless** compute (serverless SQL warehouse + serverless pipelines/jobs).
+- **All workflows orchestrated in the cloud via Databricks Lakeflow** — nothing
+  runs on an operator laptop.
+- **Developers work entirely inside the workspace** — the repo is a Databricks
+  Git folder; edit/run notebooks + jobs there.
+
+## Architecture
+
+```
+Azure DevOps repo ──(Entra SP, OIDC federated)──▶ Databricks Git folder
+                                                        │
+Databricks workspace (serverless):                      │
+  Lakeflow Job "edu-pipeline" (service principal run-as):
+    1. seed        datagen → Azure Postgres `sis` (+ publication/slot)
+    2. ingest      Lakeflow Connect Postgres CDC: sis.* → lakehouse.bronze.*
+    3. dbt          native dbt task → lakehouse.silver.* / gold.* (+ 11 metrics)
+    4. quality      dq artifacts → lakehouse.dq.*
+  Serverless SQL warehouse
+          │
+Superset (Container Apps) ──▶ serverless SQL ──▶ 3 dashboards
+```
+
+## Decisions (locked 2026-07-29)
+
+- **A = open ADLS** (RBAC-gated; NCC is the prod alternative).
+- **B = faithful** ingestion: Azure Postgres `sis` source + **Lakeflow Connect
+  Postgres CDC** → bronze. Connector is a docs-gated preview but **verified
+  available** on this account.
+- **C = Azure DevOps** repo (remote `devops`, already pushed), accessed by
+  Databricks via **Microsoft Entra service principal (OIDC federated
+  credentials), no PAT**.
+- **D = service principal** as the job runner (and the Git identity).
+- Warehouse stays **serverless** → ADLS + Postgres are opened (bootstrap) so
+  serverless compute can reach them.
+
+## Current state
+
+Base platform deployed + converged (see the other docs). **Phase 1 authored**
+(open-ADLS + open-Postgres toggles, PG logical replication, `sis` database).
+Everything below Phase 1 is not yet built.
+
+## Phases
+
+### Phase 1 — infra enablers (authored; apply)
+`storage-adls` gets `bootstrap_public_access`; `postgres-flexible` gets
+`enable_logical_replication` (wal_level=logical + max_worker_processes=16, **server
+restart**), an `extra_databases=["sis"]` source DB, and `bootstrap_public_access`
++ Azure-services firewall. Composition/tfvars set `adls_bootstrap_open=true`,
+`postgres_bootstrap_open=true`.
+```sh
+tofu apply -var-file=dev.tfvars -target=module.storage -target=module.postgres
+```
+
+### Phase 2 — service principal + Entra Git + repo folder
+- **`databricks_service_principal`** (job runner + Git identity). Grant it UC
+  privileges (USE CATALOG/SCHEMA, CREATE, MODIFY on `lakehouse`) and job/pipeline
+  ownership.
+- **Entra federated credential** on the SP's Entra app pointing at the Databricks
+  OIDC issuer, so the SP accesses Azure DevOps token-lessly. Follow
+  [Authorize a Microsoft Entra SP to access Git folders](https://learn.microsoft.com/en-us/azure/databricks/repos/automate-with-ms-entra)
+  and [Git folders via Terraform](https://learn.microsoft.com/en-us/azure/databricks/repos/automate-with-terraform).
+  PATs are intentionally NOT used (Azure DevOps can't issue PATs to SPs).
+- **`databricks_git_credential`** (git_provider `azureDevOpsServices`, SP identity)
+  + **`databricks_repo`** (Git folder) pointing at the `devops` repo URL.
+- Prereq on the SP: **Basic+ access** in the Azure DevOps org.
+
+### Phase 3 — Lakeflow Connect ingestion (sis → bronze)
+- **`databricks_connection`** type `POSTGRESQL` (options: host/port/user/password/
+  trustServerCertificate — NOT `database`), creds from Key Vault.
+- **Gateway pipeline** (`databricks_pipeline` with `gateway_definition`,
+  continuous) — extracts CDC to a UC staging volume.
+- **Ingestion pipeline** (`databricks_pipeline` with `ingestion_definition`,
+  `source_type=POSTGRESQL`) mapping `sis.*` → `lakehouse.bronze.*`, with
+  `slot_config { slot_name, publication_name }`.
+- Reference: [PostgreSQL ingestion pipeline](https://learn.microsoft.com/en-us/azure/databricks/ingestion/lakeflow-connect/postgresql-pipeline)
+  and the [lakeflow-connect-terraform](https://github.com/databricks-solutions/lakeflow-connect-terraform/) example repo.
+
+### Phase 4 — seed + transform + quality, chained in one Lakeflow Job
+- **Seed task** — runs datagen (notebook/wheel from the Git folder) against the
+  `sis` DB, sets tables to replica identity DEFAULT/FULL, and creates the
+  **publication + replication slot** the connector references.
+- **dbt task** — native Databricks `dbt` task against the serverless warehouse,
+  project from the Git folder; enable the (currently commented) `databricks`
+  profile in `transform/dbt/profiles.yml` and supply `DBT_DATABRICKS_HOST/
+  HTTP_PATH/TOKEN` (SP/warehouse).
+- **quality task** — the quality loader adapted to write `dq.*` via the warehouse
+  (add a Databricks connection path; today it's Trino-only).
+- Wire seed → (gateway/ingestion running) → dbt → quality as a **`databricks_job`**,
+  run-as the SP, serverless.
+
+### Phase 5 — Superset → serverless SQL
+Replace the Trino connection asset (`reporting/superset/assets/databases/
+lakehouse.yaml`, currently `trino://dbt@trino:8080`) with a **Databricks SQL**
+connection (host/http_path/token to the serverless warehouse); re-import assets.
+Superset runs in the `apps` subnet and reaches the workspace URL outbound.
+
+### Phase 6 — run + verify
+Trigger the Lakeflow Job; confirm `bronze → silver → gold → dq` populate and the
+3 dashboards (Executive Overview, Attendance Ops, Data Quality) render.
+
+## Open prerequisites
+
+- Repo pushed to Azure DevOps `devops` ✅ (done).
+- The job-runner SP needs **Basic+ access in the Azure DevOps org** (external).
+- Confirm the serverless warehouse can read ADLS once `adls_bootstrap_open` is
+  applied (first query is the test).
+
+## Production follow-ups (not in the demo)
+
+- Re-lock ADLS/Postgres/KV/ACR to private-only via a **jump host / in-VNet CI
+  runner** + NCC (Bastion was ruled too costly for dev).
+- Wire Azure Redis into Superset (access key → KV → `REDIS_PASSWORD`; on
+  SimpleCache today).
+- Clean the stray `rg-permcheck-deleteme` RG.

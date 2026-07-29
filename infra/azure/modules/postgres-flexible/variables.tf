@@ -76,6 +76,24 @@ variable "database_name" {
   default     = "superset"
 }
 
+variable "extra_databases" {
+  description = "Additional databases to create (e.g. a CDC source DB like 'sis')."
+  type        = list(string)
+  default     = []
+}
+
+variable "enable_logical_replication" {
+  description = "Set wal_level=logical + max_worker_processes=16 for CDC (Lakeflow Connect). Requires a server restart on apply."
+  type        = bool
+  default     = false
+}
+
+variable "bootstrap_public_access" {
+  description = "TEMPORARY: open the Postgres public endpoint (password + TLS, Azure-services firewall) so serverless Databricks (Lakeflow Connect gateway) can reach it. Default false = private-endpoint-only. Re-lock for prod (NCC)."
+  type        = bool
+  default     = false
+}
+
 variable "log_analytics_workspace_id" {
   description = "Log Analytics workspace ID for diagnostics. Set to null to skip diagnostics."
   type        = string

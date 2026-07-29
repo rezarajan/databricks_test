@@ -70,6 +70,7 @@ module "storage" {
 
   containers                 = var.storage_containers
   account_replication_type   = var.storage_replication_type
+  bootstrap_public_access    = var.adls_bootstrap_open
   log_analytics_workspace_id = module.log_analytics.id
   enable_diagnostics         = true
 }
@@ -144,6 +145,9 @@ module "postgres" {
   key_vault_id                 = module.key_vault.id
 
   sku_name                   = var.postgres_sku_name
+  extra_databases            = ["sis"]
+  enable_logical_replication = true
+  bootstrap_public_access    = var.postgres_bootstrap_open
   log_analytics_workspace_id = module.log_analytics.id
   enable_diagnostics         = true
 }

@@ -12,8 +12,11 @@ resource "azurerm_storage_account" "this" {
   account_replication_type = var.account_replication_type
   is_hns_enabled           = true # ADLS Gen2
 
-  min_tls_version                 = "TLS1_2"
-  public_network_access_enabled   = false
+  min_tls_version = "TLS1_2"
+  # Private-endpoint-only by default. bootstrap_public_access opens the public
+  # endpoint (still Entra-RBAC-gated via the UC access connector) so serverless
+  # Databricks compute can reach the lakehouse. Re-lock to false for prod (NCC).
+  public_network_access_enabled   = var.bootstrap_public_access
   allow_nested_items_to_be_public = false
 
   blob_properties {

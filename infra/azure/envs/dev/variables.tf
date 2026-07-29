@@ -152,6 +152,18 @@ variable "acr_bootstrap_open" {
   default     = false
 }
 
+variable "adls_bootstrap_open" {
+  description = "TEMPORARY: open the ADLS public endpoint (Entra-RBAC-gated) so serverless Databricks compute can reach the lakehouse. Re-lock for prod (NCC)."
+  type        = bool
+  default     = false
+}
+
+variable "postgres_bootstrap_open" {
+  description = "TEMPORARY: open the Postgres public endpoint (password+TLS, Azure-services firewall) so serverless Databricks (Lakeflow Connect gateway) can reach the CDC source. Re-lock for prod (NCC)."
+  type        = bool
+  default     = false
+}
+
 # ---------------------------------------------------------------------------
 # Unity Catalog
 # ---------------------------------------------------------------------------

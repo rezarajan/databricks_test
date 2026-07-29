@@ -29,7 +29,10 @@ resource "azurerm_postgresql_flexible_server" "this" {
   backup_retention_days        = var.backup_retention_days
   geo_redundant_backup_enabled = var.geo_redundant_backup_enabled
 
-  public_network_access_enabled = false
+  # Private-endpoint-only by default. bootstrap_public_access opens the public
+  # endpoint (password + TLS) so serverless Databricks (Lakeflow Connect gateway)
+  # can reach it for CDC. Re-lock for prod (NCC).
+  public_network_access_enabled = var.bootstrap_public_access
 
   tags = var.tags
 
@@ -38,8 +41,42 @@ resource "azurerm_postgresql_flexible_server" "this" {
   }
 }
 
+# Logical replication (CDC source for Lakeflow Connect). Static params → the
+# azurerm provider restarts the server to apply. Gated so other uses are unaffected.
+resource "azurerm_postgresql_flexible_server_configuration" "wal_level" {
+  count     = var.enable_logical_replication ? 1 : 0
+  name      = "wal_level"
+  server_id = azurerm_postgresql_flexible_server.this.id
+  value     = "logical"
+}
+
+resource "azurerm_postgresql_flexible_server_configuration" "max_worker_processes" {
+  count     = var.enable_logical_replication ? 1 : 0
+  name      = "max_worker_processes"
+  server_id = azurerm_postgresql_flexible_server.this.id
+  value     = "16"
+}
+
+# Allow Azure-internal traffic (incl. Databricks serverless) when bootstrapped open.
+resource "azurerm_postgresql_flexible_server_firewall_rule" "azure_services" {
+  count            = var.bootstrap_public_access ? 1 : 0
+  name             = "allow-azure-services"
+  server_id        = azurerm_postgresql_flexible_server.this.id
+  start_ip_address = "0.0.0.0"
+  end_ip_address   = "0.0.0.0"
+}
+
 resource "azurerm_postgresql_flexible_server_database" "this" {
   name      = var.database_name
+  server_id = azurerm_postgresql_flexible_server.this.id
+  charset   = "UTF8"
+  collation = "en_US.utf8"
+}
+
+# Additional databases (e.g. the SIS CDC source).
+resource "azurerm_postgresql_flexible_server_database" "extra" {
+  for_each  = toset(var.extra_databases)
+  name      = each.value
   server_id = azurerm_postgresql_flexible_server.this.id
   charset   = "UTF8"
   collation = "en_US.utf8"
