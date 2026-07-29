@@ -37,9 +37,8 @@ locals {
 resource "databricks_metastore_assignment" "this" {
   provider = databricks.account
 
-  metastore_id         = local.metastore_id
-  workspace_id         = var.workspace_id
-  default_catalog_name = var.catalog_name
+  metastore_id = local.metastore_id
+  workspace_id = var.workspace_id
 }
 
 resource "databricks_storage_credential" "this" {
@@ -87,6 +86,17 @@ resource "databricks_schema" "this" {
   catalog_name = databricks_catalog.this.name
   name         = each.value
   comment      = "${each.value} layer schema."
+}
+
+# Workspace default catalog (replaces the deprecated
+# databricks_metastore_assignment.default_catalog_name).
+resource "databricks_default_namespace_setting" "this" {
+  count    = var.set_default_catalog ? 1 : 0
+  provider = databricks.workspace
+
+  namespace {
+    value = databricks_catalog.this.name
+  }
 }
 
 resource "databricks_grants" "catalog" {

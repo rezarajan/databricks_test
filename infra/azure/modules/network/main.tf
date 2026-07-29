@@ -62,8 +62,15 @@ resource "azurerm_subnet" "databricks_host" {
   delegation {
     name = "databricks-host-delegation"
     service_delegation {
-      name    = "Microsoft.Databricks/workspaces"
-      actions = ["Microsoft.Network/virtualNetworks/subnets/join/action"]
+      name = "Microsoft.Databricks/workspaces"
+      # Azure Databricks VNet injection requires all three delegation actions;
+      # declaring only join/action leaves a perpetual diff as Azure adds the
+      # prepare/unprepare ones at workspace-create time.
+      actions = [
+        "Microsoft.Network/virtualNetworks/subnets/join/action",
+        "Microsoft.Network/virtualNetworks/subnets/prepareNetworkPolicies/action",
+        "Microsoft.Network/virtualNetworks/subnets/unprepareNetworkPolicies/action",
+      ]
     }
   }
 }
@@ -77,8 +84,15 @@ resource "azurerm_subnet" "databricks_container" {
   delegation {
     name = "databricks-container-delegation"
     service_delegation {
-      name    = "Microsoft.Databricks/workspaces"
-      actions = ["Microsoft.Network/virtualNetworks/subnets/join/action"]
+      name = "Microsoft.Databricks/workspaces"
+      # Azure Databricks VNet injection requires all three delegation actions;
+      # declaring only join/action leaves a perpetual diff as Azure adds the
+      # prepare/unprepare ones at workspace-create time.
+      actions = [
+        "Microsoft.Network/virtualNetworks/subnets/join/action",
+        "Microsoft.Network/virtualNetworks/subnets/prepareNetworkPolicies/action",
+        "Microsoft.Network/virtualNetworks/subnets/unprepareNetworkPolicies/action",
+      ]
     }
   }
 }

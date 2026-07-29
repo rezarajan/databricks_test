@@ -72,6 +72,12 @@ variable "catalog_storage_root" {
   default     = ""
 }
 
+variable "set_default_catalog" {
+  description = "Set this workspace's default catalog to the created catalog via databricks_default_namespace_setting (the non-deprecated replacement for metastore_assignment.default_catalog_name)."
+  type        = bool
+  default     = true
+}
+
 variable "catalog_name" {
   description = "Unity Catalog catalog name."
   type        = string
