@@ -63,6 +63,7 @@ resource "databricks_external_location" "this" {
   url             = each.value
   credential_name = databricks_storage_credential.this.id
   comment         = "External location for ADLS container '${each.key}'."
+  skip_validation = var.skip_external_location_validation
 }
 
 resource "databricks_catalog" "this" {
@@ -70,6 +71,11 @@ resource "databricks_catalog" "this" {
 
   name    = var.catalog_name
   comment = "Governed lakehouse catalog: bronze/silver/gold/dq schemas over ADLS Gen2 via Unity Catalog."
+
+  # Explicit managed storage location (within an external location we own). The
+  # attached metastore uses Databricks Default Storage with no customer root, so
+  # a catalog created without a location fails; give it a dedicated ADLS path.
+  storage_root = var.catalog_storage_root != "" ? var.catalog_storage_root : null
 
   depends_on = [databricks_external_location.this]
 }

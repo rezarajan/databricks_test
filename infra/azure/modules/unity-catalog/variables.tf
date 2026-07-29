@@ -60,6 +60,18 @@ variable "external_locations" {
   default     = {}
 }
 
+variable "skip_external_location_validation" {
+  description = "Skip the create-time access validation for external locations. Needed when the ADLS is private-endpoint-only and the Databricks control plane can't reach it to validate (access is real from VNet compute via the connector's RBAC)."
+  type        = bool
+  default     = false
+}
+
+variable "catalog_storage_root" {
+  description = "Managed storage location (abfss URL, within an owned external location) for the catalog. Required when the metastore has no storage root (Default Storage); leave \"\" to inherit the metastore root."
+  type        = string
+  default     = ""
+}
+
 variable "catalog_name" {
   description = "Unity Catalog catalog name."
   type        = string

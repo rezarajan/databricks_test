@@ -173,21 +173,31 @@ module "unity_catalog" {
   location              = var.location
   tags                  = module.naming.tags
 
-  create_metastore       = var.uc_create_metastore
-  metastore_name         = var.uc_metastore_name != "" ? var.uc_metastore_name : "${module.naming.prefix}-metastore"
-  metastore_storage_root = "${module.storage.primary_dfs_endpoint}uc-metastore/"
+  create_metastore = var.uc_create_metastore
+  metastore_name   = var.uc_metastore_name != "" ? var.uc_metastore_name : "${module.naming.prefix}-metastore"
+  # Unity Catalog uses the ADLS Gen2 abfss:// scheme (container as authority),
+  # not the raw https:// dfs endpoint.
+  metastore_storage_root = "abfss://uc-metastore@${module.storage.name}.dfs.core.windows.net/"
   metastore_region       = var.location
   metastore_id           = var.uc_existing_metastore_id
 
   workspace_id = module.databricks_workspace.workspace_numeric_id
 
   external_locations = {
-    for c in var.storage_containers : c => "${module.storage.primary_dfs_endpoint}${c}/"
+    for c in var.storage_containers : c => "abfss://${c}@${module.storage.name}.dfs.core.windows.net/"
   }
 
-  catalog_name   = module.naming.names["unity_catalog"]
-  schemas        = var.uc_schemas
-  catalog_grants = var.uc_catalog_grants
+  # The ADLS is private-endpoint-only, so the Databricks control plane can't
+  # reach it to validate at create time; access is real via the connector's
+  # RBAC from VNet compute. Skip the create-time validation.
+  skip_external_location_validation = true
+
+  catalog_name = module.naming.names["unity_catalog"]
+  # Dedicated managed root within the uc-metastore external location (the
+  # attached metastore has no storage root of its own).
+  catalog_storage_root = "abfss://uc-metastore@${module.storage.name}.dfs.core.windows.net/lakehouse-managed/"
+  schemas              = var.uc_schemas
+  catalog_grants       = var.uc_catalog_grants
 
   providers = {
     databricks.account   = databricks.account
