@@ -28,19 +28,28 @@ resource "databricks_connection" "sis_postgres" {
 }
 
 # Gateway: continuous pipeline that extracts snapshot + CDC to a staging volume.
+# Runs on a CLASSIC cluster — because the workspace is VNet-injected, this cluster
+# lands in our VNet and reaches the PRIVATE Postgres + ADLS via the existing
+# private endpoints (no public exposure). Serverless can't reach the private PG.
 resource "databricks_pipeline" "sis_gateway" {
   provider   = databricks.workspace
   name       = "edu-sis-gateway"
   catalog    = "lakehouse"
   schema     = "bronze"
   continuous = true
-  serverless = true
+  serverless = false
 
   gateway_definition {
     connection_name         = databricks_connection.sis_postgres.name
     gateway_storage_catalog = "lakehouse"
     gateway_storage_schema  = "bronze"
     gateway_storage_name    = "edu_sis_gateway_staging"
+  }
+
+  cluster {
+    label        = "default"
+    node_type_id = "Standard_F4s"
+    num_workers  = 1
   }
 }
 
