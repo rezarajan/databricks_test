@@ -147,6 +147,21 @@ items below contradicted the first thing we assumed.
 - **Image tag hygiene.** The Azure tag (`4.1.1`) didn't match the Dockerfile base
   (`4.1.2`); bump the tag on any image change so Container Apps pulls it.
 
+## Automation discipline
+
+- **Don't accept a UI walkthrough as the only path — find the IaC one.** The
+  Databricks `automate-with-ms-entra` doc describes a manual copy-paste Entra
+  federation handshake for Git; it looked un-automatable. But
+  `automate-with-terraform` shows the fully-IaC path:
+  `databricks_git_credential { git_provider = "azureDevOpsServicesAad" }`
+  (Entra-backed, no PAT, no UI) applied via a `databricks` provider authed *as
+  the SP*, plus the `azuread` and `azuredevops` providers for the app/SP and org
+  membership. Rule: the entire stack must rebuild from `terraform apply` — if a
+  step looks manual, dig for the API/provider resource before conceding.
+- **Provider blocks can't reference resource-created secrets** → legitimately-IaC
+  flows sometimes need two `apply`s (create SP+secret → configure the SP-authed
+  provider). That's still full automation (CI runs both), not a manual step.
+
 ## Tooling & workflow
 
 - **Terraform Registry pages are JS shells** for WebFetch (empty content). Fetch

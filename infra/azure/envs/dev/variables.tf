@@ -66,6 +66,31 @@ variable "databricks_account_id" {
   default     = ""
 }
 
+variable "azure_devops_org_url" {
+  description = "Azure DevOps organization URL for the runner SP + Git folder."
+  type        = string
+  default     = "https://dev.azure.com/moett"
+}
+
+variable "azure_devops_repo_url" {
+  description = "HTTPS URL of the Azure DevOps repo the Databricks Git folder tracks."
+  type        = string
+  default     = "https://dev.azure.com/moett/Reza/_git/dataplatform"
+}
+
+variable "runner_client_id" {
+  description = "Phase 2 apply 2: the runner SP's Entra client id (from apply 1 output `runner_client_id`). Empty disables the SP-authed Git resources."
+  type        = string
+  default     = ""
+}
+
+variable "runner_client_secret" {
+  description = "Phase 2 apply 2: the runner SP's client secret (from apply 1 output `runner_client_secret`). Empty disables the SP-authed Git resources."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
 variable "databricks_workspace_url" {
   description = "Workspace URL for the databricks.workspace provider. Leave \"\" during Phase 1 (substrate + workspace); set it to the created workspace's URL (tofu output databricks_workspace_url) before Phase 2 (Unity Catalog + SQL). Driving this from a variable rather than the workspace module output keeps the provider config known at plan/import time."
   type        = string

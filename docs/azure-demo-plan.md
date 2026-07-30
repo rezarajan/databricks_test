@@ -59,18 +59,33 @@ restart**), an `extra_databases=["sis"]` source DB, and `bootstrap_public_access
 tofu apply -var-file=dev.tfvars -target=module.storage -target=module.postgres
 ```
 
-### Phase 2 — service principal + Entra Git + repo folder
-- **`databricks_service_principal`** (job runner + Git identity). Grant it UC
-  privileges (USE CATALOG/SCHEMA, CREATE, MODIFY on `lakehouse`) and job/pipeline
-  ownership.
-- **Entra federated credential** on the SP's Entra app pointing at the Databricks
-  OIDC issuer, so the SP accesses Azure DevOps token-lessly. Follow
-  [Authorize a Microsoft Entra SP to access Git folders](https://learn.microsoft.com/en-us/azure/databricks/repos/automate-with-ms-entra)
-  and [Git folders via Terraform](https://learn.microsoft.com/en-us/azure/databricks/repos/automate-with-terraform).
-  PATs are intentionally NOT used (Azure DevOps can't issue PATs to SPs).
-- **`databricks_git_credential`** (git_provider `azureDevOpsServices`, SP identity)
-  + **`databricks_repo`** (Git folder) pointing at the `devops` repo URL.
-- Prereq on the SP: **Basic+ access** in the Azure DevOps org.
+### Phase 2 — service principal + Entra Git + repo folder (FULLY IaC, no UI)
+Everything here is Terraform — no manual portal handshake. Three providers:
+- **`azuread`**: `azuread_application` + `azuread_service_principal` +
+  `azuread_application_password` (client secret → Key Vault). This is the
+  job-runner + Git identity.
+- **`azuredevops`**: `azuredevops_user_entitlement` to add the SP to the org
+  (Basic access) + repo permission — the "org membership" as code. (Provider
+  needs org-admin / Project Collection Administrator credentials.)
+- **`databricks`** authenticated *as the SP* (`azure_client_id/secret/tenant`):
+  ```hcl
+  resource "databricks_git_credential" "sp_ado" {
+    git_provider            = "azureDevOpsServicesAad"  # Entra-backed, no PAT, no UI
+    is_default_for_provider = true
+  }
+  resource "databricks_repo" "this" { url = var.ado_repo_url }
+  ```
+  The `azureDevOpsServicesAad` provider makes Databricks use the SP's own Entra
+  identity for Azure DevOps — no federated-credential copy-paste.
+- Also register the SP in Databricks (`databricks_service_principal`, Entra-managed
+  via `application_id`) + workspace assignment + UC grants (USE CATALOG/SCHEMA,
+  SELECT, MODIFY, CREATE_TABLE/SCHEMA on `lakehouse`).
+- **Structural note:** a provider block can't reference a resource-created secret,
+  so split into two applies (create SP+secret → configure the SP-authed git
+  credential + repo). Same pattern as the Databricks docs; fully automated in CI.
+
+Ref: [Manage Git folders with Terraform](https://learn.microsoft.com/en-us/azure/databricks/repos/automate-with-terraform)
+(`azureDevOpsServicesAad`).
 
 ### Phase 3 — Lakeflow Connect ingestion (sis → bronze)
 - **`databricks_connection`** type `POSTGRESQL` (options: host/port/user/password/
