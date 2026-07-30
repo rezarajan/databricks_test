@@ -87,6 +87,32 @@ Everything here is Terraform — no manual portal handshake. Three providers:
 Ref: [Manage Git folders with Terraform](https://learn.microsoft.com/en-us/azure/databricks/repos/automate-with-terraform)
 (`azureDevOpsServicesAad`).
 
+#### Phase 2 status + gotchas (applied 2026-07-29/30)
+Applied and in state: Entra app+SP (with `owners = [caller]` — the provider
+creates ownerless apps otherwise, which then 403 on SP/password creation),
+`azuread_application_password` → Key Vault, Databricks SP registration,
+workspace assignment, UC grants. Two `time_sleep`s handle AAD replication +
+AAD→Azure-DevOps sync races.
+
+**The one gated step: adding the runner SP to the Azure DevOps org.** This needs
+the org `Add Users` permission (Project Collection Administrator). Do NOT grant a
+*person* PCA. Canonical access design — pick one:
+
+- **Option B (dedicated automation SP, CI-managed):** a purpose-built, non-human
+  automation SP holds the org user-management right (PCA, or Member Entitlement
+  Management if the org delegates it); CI auths the `azuredevops` provider as it
+  via Entra OIDC federation, and it adds the runner SP from code. Elevated right
+  lives on a locked-down automation identity, never a human.
+- **Option C (identity-governed, separation of duties):** IT adds the runner SP
+  (and devs) to an Entra security group synced to the org via a group rule
+  (Basic + repo read); we DROP `azuredevops_service_principal_entitlement` and
+  just reference the SP. Our pipeline holds no org-admin rights at all.
+
+C is the cleaner posture if the org already does Entra-group→ADO governance;
+B keeps org membership self-managed by the pipeline. The admin request for both
+is drafted (see the team's `ado-admin-request` note). Also delete two ownerless
+orphan apps left by earlier failed runs.
+
 ### Phase 3 — Lakeflow Connect ingestion (sis → bronze)
 - **`databricks_connection`** type `POSTGRESQL` (options: host/port/user/password/
   trustServerCertificate — NOT `database`), creds from Key Vault.

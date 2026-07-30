@@ -7,8 +7,15 @@
 
 # --- Apply 1: identity & access ------------------------------------------------
 
+data "azuread_client_config" "current" {}
+
 resource "azuread_application" "runner" {
   display_name = "sp-${module.naming.prefix}-databricks-runner"
+  # Own the app as the calling principal. Without this the azuread provider
+  # creates an ownerless app, and creating its service principal + password then
+  # fails 403 ("backing application must be in the local tenant") because the
+  # caller's manage-owned-objects right doesn't apply. Works for a user or an SP.
+  owners = [data.azuread_client_config.current.object_id]
 }
 
 # Azure AD is eventually consistent: a freshly-created app isn't immediately
@@ -37,11 +44,20 @@ resource "azurerm_key_vault_secret" "runner_client_secret" {
   content_type = "text/plain"
 }
 
+# A newly-created Entra SP isn't immediately visible to Azure DevOps's view of
+# the tenant (surfaces as VS403283 "Could not add user at this time"). Wait for
+# the AAD -> Azure DevOps sync before adding the org entitlement.
+resource "time_sleep" "runner_sp_sync" {
+  depends_on      = [azuread_service_principal.runner]
+  create_duration = "90s"
+}
+
 # Add the runner SP to the Azure DevOps org (Basic) so it can access repos.
 resource "azuredevops_service_principal_entitlement" "runner" {
   origin_id            = azuread_service_principal.runner.object_id
   origin               = "aad"
   account_license_type = "express"
+  depends_on           = [time_sleep.runner_sp_sync]
 }
 
 # Register the SP in Databricks (Entra-managed) + workspace access + UC grants.
