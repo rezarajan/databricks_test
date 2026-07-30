@@ -10,11 +10,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import pyarrow as pa
 from pyiceberg.schema import Schema
 from pyiceberg.types import LongType, NestedField, StringType, TimestamptzType
 
 from edu_cdc.constants import ENVELOPE_COLUMNS, SIS_SCHEMA
-from edu_cdc.typemap import pg_type_to_iceberg
+from edu_cdc.typemap import pg_type_to_iceberg, pg_type_to_pyarrow
 
 _INTROSPECT_COLUMNS_SQL = """
     SELECT column_name, data_type, numeric_precision, numeric_scale, ordinal_position
@@ -84,3 +85,29 @@ def build_iceberg_schema(columns: list[SourceColumn]) -> Schema:
         field_id += 1
 
     return Schema(*fields)
+
+
+def build_arrow_schema(columns: list[SourceColumn]) -> pa.Schema:
+    """Build the bronze pyarrow schema: source columns (nullable) + envelope
+    columns (non-nullable), per cdc-envelope.md.
+
+    This mirrors `build_iceberg_schema` but returns a pyarrow `Schema`
+    directly (no pyiceberg/pyspark involved), for sinks -- namely
+    `sink_delta.SparkDeltaSink` -- that build/append pyarrow batches without
+    a round trip through a table-format-specific schema object.
+    """
+    fields: list[pa.Field] = []
+    for col in columns:
+        arrow_type = pg_type_to_pyarrow(col.data_type, col.numeric_precision, col.numeric_scale)
+        fields.append(pa.field(col.name, arrow_type, nullable=True))
+
+    envelope_types = {
+        "_cdc_op": pa.string(),
+        "_cdc_lsn": pa.int64(),
+        "_cdc_extracted_at": pa.timestamp("us", tz="UTC"),
+        "_cdc_source_table": pa.string(),
+    }
+    for name in ENVELOPE_COLUMNS:
+        fields.append(pa.field(name, envelope_types[name], nullable=False))
+
+    return pa.schema(fields)

@@ -25,10 +25,13 @@ resource "databricks_job" "seed" {
     notebook_task {
       notebook_path = databricks_notebook.seed_sis.path
       base_parameters = {
-        pg_host     = module.postgres.server_fqdn
-        pg_user     = module.postgres.administrator_login
-        pg_password = data.azurerm_key_vault_secret.pg_admin_for_cdc.value
-        pg_database = var.uc_sis_source_database
+        pg_host = module.postgres.server_fqdn
+        pg_user = module.postgres.administrator_login
+        # Password is NOT passed inline; the notebook reads it from the
+        # KV-backed secret scope (redacted). Only non-secret pointers travel here.
+        pg_secret_scope = databricks_secret_scope.kv.name
+        pg_secret_key   = databricks_secret.pg_admin_password.key
+        pg_database     = var.uc_sis_source_database
       }
     }
 

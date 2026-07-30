@@ -16,6 +16,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+import pyarrow as pa
 from pyiceberg.types import (
     BooleanType,
     DateType,
@@ -87,6 +88,83 @@ def pg_type_to_iceberg(
         return DecimalType(numeric_precision, numeric_scale)
 
     raise UnsupportedPgTypeError(f"no Iceberg type mapping for Postgres type {data_type!r}")
+
+
+def pg_type_to_pyarrow(
+    data_type: str,
+    numeric_precision: int | None = None,
+    numeric_scale: int | None = None,
+) -> pa.DataType:
+    """Map a Postgres `information_schema.columns.data_type` (+ numeric
+    precision/scale, when relevant) to the corresponding pyarrow type.
+
+    Mirrors `pg_type_to_iceberg`'s supported type set exactly (used to build
+    the arrow schema behind `schema.build_arrow_schema`, which the
+    Databricks/Delta sink appends against). Raises UnsupportedPgTypeError for
+    any type outside the documented map.
+    """
+    normalized = _normalize(data_type)
+
+    if normalized == _BIGINT:
+        return pa.int64()
+    if normalized == _INTEGER:
+        return pa.int32()
+    if normalized in _TEXT_TYPES:
+        return pa.string()
+    if normalized == _DATE:
+        return pa.date32()
+    if normalized == _TIMESTAMPTZ:
+        return pa.timestamp("us", tz="UTC")
+    if normalized == _BOOLEAN:
+        return pa.bool_()
+    if normalized == _NUMERIC:
+        if numeric_precision is None or numeric_scale is None:
+            raise UnsupportedPgTypeError(
+                f"numeric column requires precision and scale, got "
+                f"precision={numeric_precision!r} scale={numeric_scale!r}"
+            )
+        return pa.decimal128(numeric_precision, numeric_scale)
+
+    raise UnsupportedPgTypeError(f"no pyarrow type mapping for Postgres type {data_type!r}")
+
+
+def pg_type_to_spark_ddl(
+    data_type: str,
+    numeric_precision: int | None = None,
+    numeric_scale: int | None = None,
+) -> str:
+    """Map a Postgres `information_schema.columns.data_type` (+ numeric
+    precision/scale, when relevant) to a Spark SQL DDL type name.
+
+    Mirrors `pg_type_to_iceberg`'s supported type set exactly. Returns a
+    plain string (no pyspark import needed, so this is testable without a
+    Spark session); `sink_delta.SparkDeltaSink` translates the string into
+    actual `pyspark.sql.types` objects lazily. Raises UnsupportedPgTypeError
+    for any type outside the documented map.
+    """
+    normalized = _normalize(data_type)
+
+    if normalized == _BIGINT:
+        return "BIGINT"
+    if normalized == _INTEGER:
+        return "INT"
+    if normalized in _TEXT_TYPES:
+        return "STRING"
+    if normalized == _DATE:
+        return "DATE"
+    if normalized == _TIMESTAMPTZ:
+        return "TIMESTAMP"
+    if normalized == _BOOLEAN:
+        return "BOOLEAN"
+    if normalized == _NUMERIC:
+        if numeric_precision is None or numeric_scale is None:
+            raise UnsupportedPgTypeError(
+                f"numeric column requires precision and scale, got "
+                f"precision={numeric_precision!r} scale={numeric_scale!r}"
+            )
+        return f"DECIMAL({numeric_precision},{numeric_scale})"
+
+    raise UnsupportedPgTypeError(f"no Spark DDL type mapping for Postgres type {data_type!r}")
 
 
 # --- wal2json column-type-string parsing -----------------------------------

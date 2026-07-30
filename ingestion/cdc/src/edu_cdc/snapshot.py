@@ -12,7 +12,6 @@ from datetime import UTC, datetime
 import psycopg2
 import pyarrow as pa
 
-from edu_cdc.catalog import bronze_identifier, ensure_bronze_namespace, get_catalog
 from edu_cdc.config import Settings
 from edu_cdc.constants import (
     REPLICATION_SLOT_NAME,
@@ -22,7 +21,8 @@ from edu_cdc.constants import (
     source_table_name,
 )
 from edu_cdc.lsn import lsn_str_to_int
-from edu_cdc.schema import SourceColumn, build_iceberg_schema, introspect_table_columns
+from edu_cdc.schema import SourceColumn, introspect_table_columns
+from edu_cdc.sink import Sink
 
 logger = logging.getLogger(__name__)
 
@@ -85,15 +85,6 @@ def _resolve_tables(requested: list[str] | None) -> list[str]:
     return [t for t in TABLE_ALLOWLIST if t in requested_set]
 
 
-def _table_has_snapshot_rows(iceberg_table) -> bool:
-    from pyiceberg.expressions import EqualTo
-
-    scan = iceberg_table.scan(
-        row_filter=EqualTo("_cdc_op", "r"), selected_fields=("_cdc_op",), limit=1
-    )
-    return scan.to_arrow().num_rows > 0
-
-
 def _row_to_record(
     values: tuple, column_names: list[str], source_table: str, extracted_at: datetime
 ) -> dict:
@@ -105,11 +96,11 @@ def _row_to_record(
     return record
 
 
-def _bulk_copy(read_conn, table: str, columns: list[SourceColumn], iceberg_table) -> int:
+def _bulk_copy(read_conn, table: str, columns: list[SourceColumn], sink: Sink) -> int:
     column_names = [c.name for c in columns]
     col_list_sql = ", ".join(f'"{name}"' for name in column_names)
     source_table = source_table_name(table)
-    arrow_schema = iceberg_table.schema().as_arrow()
+    arrow_schema = sink.arrow_schema(table)
 
     total = 0
     with read_conn.cursor(name=f"edu_cdc_snapshot_{table}") as cur:
@@ -122,45 +113,48 @@ def _bulk_copy(read_conn, table: str, columns: list[SourceColumn], iceberg_table
             extracted_at = datetime.now(UTC)
             records = [_row_to_record(r, column_names, source_table, extracted_at) for r in rows]
             batch = pa.Table.from_pylist(records, schema=arrow_schema)
-            iceberg_table.append(batch)
+            sink.append(table, batch)
             total += len(records)
     read_conn.commit()
     return total
 
 
-def _snapshot_one_table(catalog, ctrl_conn, read_conn, table: str, force: bool) -> SnapshotResult:
-    identifier = bronze_identifier(table)
-    exists = catalog.table_exists(identifier)
+def _snapshot_one_table(
+    sink: Sink, ctrl_conn, read_conn, table: str, force: bool
+) -> SnapshotResult:
+    exists = sink.exists(table)
 
     if exists and force:
         logger.info("--force: dropping existing bronze.%s before re-snapshot", table)
-        catalog.drop_table(identifier)
+        sink.drop(table)
         exists = False
 
-    iceberg_table = None
-    if exists:
-        iceberg_table = catalog.load_table(identifier)
-        if _table_has_snapshot_rows(iceberg_table) and not force:
-            logger.info("skip %s: snapshot rows already present (rerun with --force)", table)
-            return SnapshotResult(table=table, skipped=True, rows_written=0)
+    if exists and sink.has_snapshot_rows(table) and not force:
+        logger.info("skip %s: snapshot rows already present (rerun with --force)", table)
+        return SnapshotResult(table=table, skipped=True, rows_written=0)
 
     columns = introspect_table_columns(ctrl_conn, table)
-    if iceberg_table is None:
-        iceberg_schema = build_iceberg_schema(columns)
-        iceberg_table = catalog.create_table(identifier, schema=iceberg_schema)
+    if not exists:
+        sink.create(table, columns)
 
-    rows_written = _bulk_copy(read_conn, table, columns, iceberg_table)
+    rows_written = _bulk_copy(read_conn, table, columns, sink)
     logger.info("snapshot %s: wrote %d rows", table, rows_written)
     return SnapshotResult(table=table, skipped=False, rows_written=rows_written)
 
 
 def run_snapshot(
-    settings: Settings, tables: list[str] | None = None, force: bool = False
+    settings: Settings,
+    tables: list[str] | None = None,
+    force: bool = False,
+    sink: Sink | None = None,
 ) -> list[SnapshotResult]:
     target_tables = _resolve_tables(tables)
 
-    catalog = get_catalog(settings.iceberg)
-    ensure_bronze_namespace(catalog)
+    if sink is None:
+        from edu_cdc.sink_iceberg import IcebergSink
+
+        sink = IcebergSink(settings.iceberg)
+    sink.ensure_ready()
 
     ctrl_conn = connect_postgres(settings)
     ctrl_conn.autocommit = True
@@ -172,7 +166,7 @@ def run_snapshot(
         read_conn.autocommit = False
         try:
             return [
-                _snapshot_one_table(catalog, ctrl_conn, read_conn, table, force)
+                _snapshot_one_table(sink, ctrl_conn, read_conn, table, force)
                 for table in target_tables
             ]
         finally:

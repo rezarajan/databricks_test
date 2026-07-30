@@ -26,6 +26,38 @@ bronze, sending replication feedback only after a batch is durably appended
 `status` reports per-table row counts by `_cdc_op`, max LSN, and replication
 slot lag.
 
+## Write sinks
+
+`snapshot.py`/`stream.py` write bronze rows through a `Sink` (see
+`src/edu_cdc/sink.py`: a small `Protocol` with `ensure_ready`, `exists`,
+`create`, `drop`, `arrow_schema`, `append`, `has_snapshot_rows`) rather than
+talking to a specific table format directly. The wal2json parsing, LSN
+handling, and at-least-once replication-feedback ordering are unchanged
+regardless of sink; only the write target changes.
+
+Two implementations exist:
+
+* `sink_iceberg.IcebergSink` -- the default. Writes `bronze.<table>` Iceberg
+  tables via the local Lakekeeper REST catalog, exactly as before this
+  refactor. The CLI (`edu-cdc snapshot`/`edu-cdc stream`) always uses this;
+  it never takes a sink argument, so local behavior is unchanged.
+* `sink_delta.SparkDeltaSink` -- for running `edu-cdc` as a continuous job on
+  Databricks. Writes `<catalog>.<schema>.<table>` Delta tables into Unity
+  Catalog via a `SparkSession` passed in by the caller. pyspark is provided
+  by the Databricks runtime and is deliberately **not** a dependency of this
+  project; every pyspark import in `sink_delta.py` is lazy (inside methods).
+
+`edu_cdc.schema.build_arrow_schema` and `edu_cdc.typemap.pg_type_to_spark_ddl`
+back the Delta sink's schema construction, mirroring
+`build_iceberg_schema`/`pg_type_to_iceberg`'s type coverage and
+nullability rules (source columns nullable, the 4 envelope columns from
+`platform/contracts/cdc-envelope.md` non-nullable).
+
+See `infra/azure/databricks/cdc_stream.py` for the Databricks entry notebook
+that wires `SparkDeltaSink` into `run_snapshot`/`run_stream` and runs the
+stream continuously (`once=False`, blocks forever) as the body of an
+always-on Databricks Job.
+
 ## Configuration
 
 All configuration is via environment variables (local-dev defaults shown);

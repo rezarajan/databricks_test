@@ -20,10 +20,10 @@ import psycopg2
 import pyarrow as pa
 from psycopg2.extras import LogicalReplicationConnection
 
-from edu_cdc.catalog import bronze_identifier, ensure_bronze_namespace, get_catalog
 from edu_cdc.config import Settings
 from edu_cdc.constants import REPLICATION_SLOT_NAME, SIS_SCHEMA, TABLE_ALLOWLIST, source_table_name
-from edu_cdc.schema import build_iceberg_schema, introspect_table_columns, source_column_names
+from edu_cdc.schema import introspect_table_columns, source_column_names
+from edu_cdc.sink import Sink
 from edu_cdc.wal2json import parse_wal2json_message, to_envelope_row
 
 logger = logging.getLogger(__name__)
@@ -50,13 +50,13 @@ class StreamStats:
 class _StreamState:
     """Mutable per-run state: buffered rows, table metadata, Iceberg handles."""
 
-    def __init__(self, catalog, ctrl_conn) -> None:
-        self.catalog = catalog
+    def __init__(self, sink: Sink, ctrl_conn) -> None:
+        self.sink = sink
         self.ctrl_conn = ctrl_conn
         self.buffers: dict[str, list[dict]] = {t: [] for t in TABLE_ALLOWLIST}
         self.pending_rows = 0
         self.max_lsn_seen: int | None = None
-        self._iceberg_tables: dict[str, object] = {}
+        self._ensured_tables: set[str] = set()
         self._column_names: dict[str, list[str]] = {}
         self.stats = StreamStats()
 
@@ -66,16 +66,13 @@ class _StreamState:
             self._column_names[table] = source_column_names(columns)
         return self._column_names[table]
 
-    def iceberg_table(self, table: str):
-        if table not in self._iceberg_tables:
-            identifier = bronze_identifier(table)
-            if self.catalog.table_exists(identifier):
-                self._iceberg_tables[table] = self.catalog.load_table(identifier)
-            else:
-                columns = introspect_table_columns(self.ctrl_conn, table)
-                schema = build_iceberg_schema(columns)
-                self._iceberg_tables[table] = self.catalog.create_table(identifier, schema=schema)
-        return self._iceberg_tables[table]
+    def _ensure_table(self, table: str) -> None:
+        if table in self._ensured_tables:
+            return
+        if not self.sink.exists(table):
+            columns = introspect_table_columns(self.ctrl_conn, table)
+            self.sink.create(table, columns)
+        self._ensured_tables.add(table)
 
     def buffer_row(self, table: str, row: dict) -> None:
         self.buffers[table].append(row)
@@ -85,10 +82,10 @@ class _StreamState:
         for table, rows in self.buffers.items():
             if not rows:
                 continue
-            iceberg_table = self.iceberg_table(table)
-            arrow_schema = iceberg_table.schema().as_arrow()
+            self._ensure_table(table)
+            arrow_schema = self.sink.arrow_schema(table)
             batch = pa.Table.from_pylist(rows, schema=arrow_schema)
-            iceberg_table.append(batch)
+            self.sink.append(table, batch)
             self.stats.record(table, len(rows))
             logger.info("stream: appended %d row(s) to bronze.%s", len(rows), table)
             self.buffers[table] = []
@@ -146,9 +143,17 @@ def _handle_message(state: _StreamState, msg) -> None:
         state.flush(msg.cursor)
 
 
-def run_stream(settings: Settings, once: bool = False, idle_timeout: float = 10.0) -> StreamStats:
-    catalog = get_catalog(settings.iceberg)
-    ensure_bronze_namespace(catalog)
+def run_stream(
+    settings: Settings,
+    once: bool = False,
+    idle_timeout: float = 10.0,
+    sink: Sink | None = None,
+) -> StreamStats:
+    if sink is None:
+        from edu_cdc.sink_iceberg import IcebergSink
+
+        sink = IcebergSink(settings.iceberg)
+    sink.ensure_ready()
 
     ctrl_conn = connect_postgres(settings)
     ctrl_conn.autocommit = True
@@ -162,7 +167,7 @@ def run_stream(settings: Settings, once: bool = False, idle_timeout: float = 10.
             decode=True,
         )
 
-        state = _StreamState(catalog, ctrl_conn)
+        state = _StreamState(sink, ctrl_conn)
         last_activity = time.monotonic()
         last_keepalive = time.monotonic()
 
