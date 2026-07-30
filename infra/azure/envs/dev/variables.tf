@@ -66,6 +66,12 @@ variable "databricks_account_id" {
   default     = ""
 }
 
+variable "uc_sis_source_database" {
+  description = "Postgres database name of the SIS CDC source (Lakeflow Connect source_catalog)."
+  type        = string
+  default     = "sis"
+}
+
 variable "git_repo_url" {
   description = "Public Git repo URL the Databricks Git folder tracks (demo uses the public GitHub mirror — no credential needed). Production reverts to a private Azure DevOps repo + Entra-federated SP access."
   type        = string
