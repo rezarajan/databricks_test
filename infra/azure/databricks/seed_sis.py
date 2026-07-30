@@ -2,11 +2,18 @@
 # Seed the Azure SIS Postgres (source OLTP) with deterministic demo data, then
 # set up logical-replication CDC (publication + slot) for Lakeflow Connect.
 # Runs in-workspace on a classic VNet-injected cluster so it reaches the PRIVATE
-# Postgres via the private endpoint. datagen is installed straight from the public
-# repo; PG credentials arrive as job parameters.
+# Postgres via the private endpoint. PG credentials arrive as job parameters.
+#
+# datagen resolves its DDL (platform/contracts/source-schema.sql) relative to the
+# REPO ROOT (parents[3] of its own file), so it needs a full repo checkout — an
+# editable install of a clone, not a pip install of just the datagen/ subdir.
 
 # COMMAND ----------
-# MAGIC %pip install "git+https://github.com/rezarajan/databricks_test.git#subdirectory=datagen" psycopg2-binary
+# MAGIC %sh
+# MAGIC rm -rf /tmp/edurepo && git clone --depth 1 https://github.com/rezarajan/databricks_test.git /tmp/edurepo
+
+# COMMAND ----------
+# MAGIC %pip install -e /tmp/edurepo/datagen psycopg2-binary
 
 # COMMAND ----------
 dbutils.library.restartPython()
@@ -32,11 +39,16 @@ env = {
 
 # COMMAND ----------
 # Generate + load the SIS data (deterministic; injects documented DQ defects).
+# Editable install keeps edu_datagen's __file__ inside /tmp/edurepo, so its
+# _REPO_ROOT resolves to the clone where platform/contracts/ exists.
 result = subprocess.run(["edu-datagen", "seed"], env=env, capture_output=True, text=True)
 print(result.stdout)
 print(result.stderr)
 if result.returncode != 0:
-    raise RuntimeError(f"edu-datagen seed failed (exit {result.returncode})")
+    raise RuntimeError(
+        f"edu-datagen seed failed (exit {result.returncode}):\n"
+        f"STDOUT:\n{result.stdout[-2500:]}\nSTDERR:\n{result.stderr[-2500:]}"
+    )
 
 # COMMAND ----------
 # Logical-replication CDC setup for Lakeflow Connect (publication + slot).
@@ -49,7 +61,6 @@ conn = psycopg2.connect(
 conn.autocommit = True
 cur = conn.cursor()
 
-# Full row images so updates/deletes replicate cleanly.
 cur.execute("SELECT tablename FROM pg_tables WHERE schemaname = 'sis'")
 for (tbl,) in cur.fetchall():
     cur.execute(f'ALTER TABLE sis."{tbl}" REPLICA IDENTITY FULL')
