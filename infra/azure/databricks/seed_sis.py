@@ -41,7 +41,7 @@ env = {
 # Generate + load the SIS data (deterministic; injects documented DQ defects).
 # Editable install keeps edu_datagen's __file__ inside /tmp/edurepo, so its
 # _REPO_ROOT resolves to the clone where platform/contracts/ exists.
-result = subprocess.run(["edu-datagen", "seed"], env=env, capture_output=True, text=True)
+result = subprocess.run(["edu-datagen", "seed", "--drop"], env=env, capture_output=True, text=True)
 print(result.stdout)
 print(result.stderr)
 if result.returncode != 0:
@@ -67,6 +67,10 @@ for (tbl,) in cur.fetchall():
 
 cur.execute("DROP PUBLICATION IF EXISTS databricks_publication")
 cur.execute("CREATE PUBLICATION databricks_publication FOR TABLES IN SCHEMA sis")
+
+# Logical replication slots require the REPLICATION attribute; grant it to the
+# admin (allowed on Azure Database for PostgreSQL Flexible Server).
+cur.execute(f'ALTER ROLE "{pg_user}" WITH REPLICATION')
 
 cur.execute("SELECT 1 FROM pg_replication_slots WHERE slot_name = 'databricks_slot'")
 if cur.fetchone() is None:
