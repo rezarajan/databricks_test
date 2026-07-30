@@ -59,8 +59,24 @@ restart**), an `extra_databases=["sis"]` source DB, and `bootstrap_public_access
 tofu apply -var-file=dev.tfvars -target=module.storage -target=module.postgres
 ```
 
-### Phase 2 — service principal + Entra Git + repo folder (FULLY IaC, no UI)
-Everything here is Terraform — no manual portal handshake. Three providers:
+### Phase 2 — job-runner service principal + Git folder
+
+**DEMO decision (2026-07-30): use a PUBLIC GitHub repo for the Git folder.**
+Databricks clones public repos anonymously, so this needs **no Git credential and
+no Azure DevOps org membership** — it bypasses the `Add Users`/PCA gate entirely.
+What's built for the demo:
+- `azuread_application`/`_service_principal`/`_application_password` (secret → KV):
+  the **job-runner** identity (runs Lakeflow jobs).
+- `databricks_service_principal` (Entra-managed) + workspace assignment + UC
+  grants on `lakehouse`.
+- `databricks_repo` → `var.git_repo_url` (public GitHub), **no credential**,
+  created via the workspace provider.
+Verified no credentials are committed (state/tfvars gitignored); only non-secret
+IDs appear in docs. **This is a demo shortcut** — see the production approach next.
+
+#### Production approach (do NOT ship the public-repo shortcut)
+Private Azure DevOps repo + the runner SP with **Entra-federated Git** — fully
+IaC, no PAT, no UI. Three providers:
 - **`azuread`**: `azuread_application` + `azuread_service_principal` +
   `azuread_application_password` (client secret → Key Vault). This is the
   job-runner + Git identity.

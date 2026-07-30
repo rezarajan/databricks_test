@@ -1,11 +1,12 @@
-# Phase 2 — job-runner service principal + Entra-federated Git access, fully as
-# code (no PAT, no UI). See docs/azure-demo-plan.md. Two applies:
-#   apply 1: create the identity/access below; then
-#   apply 2: feed outputs runner_client_id/secret back as tfvars and create the
-#            SP's Git credential + Git folder (gated on runner_client_secret).
-# The split exists because a provider block can't reference a resource output.
-
-# --- Apply 1: identity & access ------------------------------------------------
+# Phase 2 — job-runner service principal (runs the Lakeflow jobs) + a Databricks
+# Git folder tracking a PUBLIC repo. See docs/azure-demo-plan.md.
+#
+# DEMO SHORTCUT (2026-07-30): the Git folder uses a public repo, so NO Git
+# credential / Azure DevOps org membership is needed (Databricks clones public
+# repos anonymously). This bypasses the org `Add Users`/PCA gate. PRODUCTION must
+# revert to a private Azure DevOps repo + the runner SP with Entra-federated Git
+# access (Option B/C in the plan doc). The runner SP + UC grants are kept either
+# way — they run the pipeline and access Unity Catalog.
 
 data "azuread_client_config" "current" {}
 
@@ -44,22 +45,6 @@ resource "azurerm_key_vault_secret" "runner_client_secret" {
   content_type = "text/plain"
 }
 
-# A newly-created Entra SP isn't immediately visible to Azure DevOps's view of
-# the tenant (surfaces as VS403283 "Could not add user at this time"). Wait for
-# the AAD -> Azure DevOps sync before adding the org entitlement.
-resource "time_sleep" "runner_sp_sync" {
-  depends_on      = [azuread_service_principal.runner]
-  create_duration = "90s"
-}
-
-# Add the runner SP to the Azure DevOps org (Basic) so it can access repos.
-resource "azuredevops_service_principal_entitlement" "runner" {
-  origin_id            = azuread_service_principal.runner.object_id
-  origin               = "aad"
-  account_license_type = "express"
-  depends_on           = [time_sleep.runner_sp_sync]
-}
-
 # Register the SP in Databricks (Entra-managed) + workspace access + UC grants.
 resource "databricks_service_principal" "runner" {
   provider             = databricks.account
@@ -88,28 +73,22 @@ resource "databricks_grants" "runner_catalog" {
 }
 
 output "runner_client_id" {
-  description = "Runner SP client id — feed to apply 2 as runner_client_id."
+  description = "Runner SP Entra client id (for CI to auth as the SP when running jobs)."
   value       = azuread_application.runner.client_id
 }
 
 output "runner_client_secret" {
-  description = "Runner SP client secret — feed to apply 2 as runner_client_secret."
+  description = "Runner SP client secret (also stored in Key Vault); for CI job auth."
   value       = azuread_application_password.runner.value
   sensitive   = true
 }
 
-# --- Apply 2: the SP's own Git credential + Git folder (gated) -----------------
+# --- Git folder (public repo, no credential) ----------------------------------
 
-resource "databricks_git_credential" "runner_ado" {
-  count                   = var.runner_client_secret != "" ? 1 : 0
-  provider                = databricks.runner
-  git_provider            = "azureDevOpsServicesAad"
-  is_default_for_provider = true
-}
-
+# Databricks clones a PUBLIC repo anonymously — no databricks_git_credential and
+# no Azure DevOps org membership required (the demo shortcut). Created via the
+# workspace provider. Production: private repo + Entra-federated SP Git access.
 resource "databricks_repo" "edu" {
-  count      = var.runner_client_secret != "" ? 1 : 0
-  provider   = databricks.runner
-  url        = var.azure_devops_repo_url
-  depends_on = [databricks_git_credential.runner_ado]
+  provider = databricks.workspace
+  url      = var.git_repo_url
 }

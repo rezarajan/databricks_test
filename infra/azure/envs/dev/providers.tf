@@ -18,10 +18,6 @@ terraform {
       source  = "hashicorp/azuread"
       version = "~> 3.0"
     }
-    azuredevops = {
-      source  = "microsoft/azuredevops"
-      version = "~> 1.5"
-    }
     time = {
       source  = "hashicorp/time"
       version = "~> 0.12"
@@ -84,23 +80,9 @@ provider "databricks" {
   account_id = var.databricks_account_id != "" ? var.databricks_account_id : null
 }
 
-# Databricks authenticated AS the runner service principal, used ONLY to create
-# the SP's own Git credential + Git folder (Phase 2, apply 2). Its client secret
-# is produced by apply 1 (azuread_application_password → Key Vault) and fed back
-# as a variable, because a provider block can't reference a resource output.
-provider "databricks" {
-  alias               = "runner"
-  host                = var.databricks_workspace_url != "" ? var.databricks_workspace_url : null
-  azure_client_id     = var.runner_client_id != "" ? var.runner_client_id : null
-  azure_client_secret = var.runner_client_secret != "" ? var.runner_client_secret : null
-  azure_tenant_id     = data.azurerm_client_config.current.tenant_id
-}
-
-# Microsoft Entra (for the runner app registration + service principal).
+# Microsoft Entra (for the runner app registration + service principal that runs
+# the Lakeflow jobs). Note: the Databricks Git folder uses a PUBLIC GitHub repo
+# (demo shortcut), so no SP-authed databricks provider / azuredevops provider /
+# federated Git credential is needed. Production reverts to a private Azure
+# DevOps repo + Entra-federated SP Git access (see docs/azure-demo-plan.md).
 provider "azuread" {}
-
-# Azure DevOps org (to add the runner SP to the org as code). Authenticates via
-# the az-CLI Entra session of the operator (Project Collection Administrator).
-provider "azuredevops" {
-  org_service_url = var.azure_devops_org_url
-}
