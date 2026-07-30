@@ -16,10 +16,27 @@ apply/verify/teardown itself.
 | Need | Why | Check / request |
 |---|---|---|
 | **Contributor at subscription scope** | The composition creates a *new* resource group `edu-dev-eus2-01`; you currently have Contributor on `resourceGroups/Databricks` only. | `az role assignment list --assignee b6a74db3-d833-4122-91e7-306278ebfdde --all -o table` |
-| **User Access Administrator** (subscription) | The L6 `identity` module creates `azurerm_role_assignment`s (UC connector → Storage Blob Data Contributor per container; Superset UAMI → AcrPull + KV Secrets User). Contributor alone cannot write role assignments. | Request alongside Contributor. |
+| **User Access Administrator** (subscription) | The L6 `identity` module creates `azurerm_role_assignment`s (UC connector → Storage Blob Data Contributor per container **+ Storage Blob Delegator at the storage-account scope**; Superset UAMI → AcrPull + KV Secrets User). Contributor alone cannot write role assignments. | Request alongside Contributor. |
+| **Storage Blob Delegator** for the UC access connector, at **storage-account** scope | UC credential vending mints a *user-delegation SAS* so VNet compute can write **managed tables**; that needs the account-level `generateUserDelegationKey` action, which the connector's per-container `Storage Blob Data Contributor` grants cannot authorize. Symptom: first managed-table write fails `PERMISSION_DENIED: Request for user delegation key is not authorized`. Declared in code (`main.tf` `storage_role_assignments`); needs an identity with role-assignment rights to apply. | See the plain-language request below; `az role assignment create` in `/tmp/storage-delegator-ask.md`. |
 | **(Phase 2 only) Databricks account ID** | `unity_catalog` metastore + assignment run against `accounts.azuredatabricks.net`. **Not needed for Phase 1.** On Azure the Databricks account is auto-bound to the Entra tenant and only becomes real once the first workspace exists — so this UUID is *discoverable only after Phase 1 creates the workspace.* Then: workspace → Manage account → **Account ID**. | Leave `databricks_account_id = ""` for Phase 1; fill it in before Phase 2. |
 | **(Phase 2 only) Databricks account admin** | Creating/assigning a metastore is an account-admin operation. The first account admin is bootstrapped from an **Entra Global Administrator**. | After Phase 1, an Entra Global Admin logs into the account console, self-grants/confirms account admin (and can delegate), then runs Phase 2 or grants the applying identity. |
 | **(Phase 2 only) Metastore-per-region check for `eastus2`** | Azure allows exactly **one** metastore per region; `uc_create_metastore = true` fails if one exists. | In the account console → Catalog/Metastores, or `databricks metastores list` (account CLI). If one exists: set `uc_create_metastore = false` + `uc_existing_metastore_id`. Greenfield tenant → likely none → keep `true`. |
+
+**Plain-language request for the storage role (no abbreviations):** Grant the
+Unity Catalog access connector managed identity named `dbac-edu-dev-eus-01` the
+role named Storage Blob Delegator, scoped to the storage account named
+`stedudeveus01`, so that this managed identity can generate user delegation keys,
+which the Unity Catalog credential-vending mechanism requires in order to write
+managed tables from compute running inside the virtual network.
+
+**Automatability note:** every role assignment in this environment — including
+the Storage Blob Delegator grant above — is already declared in Terraform, so
+the entire stack applies from code end to end *provided the applying identity
+holds the User Access Administrator role on the resource group (or subscription)*.
+The interactive operator holds only Contributor plus Key Vault Administrator, so
+role assignments must be performed by a continuous-integration or platform
+identity that has User Access Administrator; there is no manual step in the code,
+only this one permission on whichever identity runs the apply.
 
 The RP-registration 403 we hit is already handled in code
 (`resource_provider_registrations = "none"` in `providers.tf`) — assumes the
@@ -158,6 +175,7 @@ this run, destroy detaches/deletes it, but a *pre-existing* shared metastore
 ## Checklist
 
 - [ ] Subscription Contributor + User Access Administrator granted (Track 1)
+- [ ] Storage Blob Delegator granted to the UC access connector MI at storage-account scope (Track 1) — required for managed-table writes
 - [ ] `databricks_account_id` obtained + applying identity is account admin
 - [ ] Metastore-per-region checked → `uc_create_metastore` set correctly
 - [ ] Superset image published to ACR (Phase 1.5) — built + validated locally as `superset:4.1.2`

@@ -127,10 +127,28 @@ items below contradicted the first thing we assumed.
   an owned external location.
 - **`databricks_metastore_assignment.default_catalog_name` is deprecated** → use
   `databricks_default_namespace_setting`.
-- **Lakeflow Connect Postgres connector is a docs-gated Public Preview** ("contact
-  your account team") but was already enabled on our account. Don't trust the
-  gate note — *probe* it (create a `POSTGRESQL` UC connection via API; its
-  options are host/port/user/password/trustServerCertificate, NOT `database`).
+- **Lakeflow Connect Postgres CDC is a workspace-gated Public Preview — the
+  *connection* type is available but the *CDC ingestion pipeline* is not.**
+  Creating a `POSTGRESQL` UC connection succeeds (that's Lakehouse Federation,
+  query-based, GA; options host/port/user/password/trustServerCertificate, NOT
+  `database`), which misled an earlier probe into thinking CDC was enabled. It is
+  not: the gateway pipeline fails `Ingestion source 'POSTGRESQL' is not supported
+  in your workspace`, the account/workspace Previews pages have no toggle (not
+  self-serve, not Settings-API-enableable), and the Data Ingestion wizard says
+  "CDC: This mode is not available in this workspace." Enabling it requires
+  Databricks *account-team enrollment* — an external gate. We pivoted to running
+  the project's own `edu-cdc` (wal2json → Delta) as a continuous Databricks job.
+- **UC managed-table writes need `generateUserDelegationKey` at *storage-account*
+  scope.** UC credential vending mints a user-delegation SAS for VNet compute;
+  that action lives at the account/blobService level, so per-container
+  `Storage Blob Data Contributor` grants can't authorize it — the first managed
+  table fails `PERMISSION_DENIED: Request for user delegation key is not
+  authorized`. Fix: add `Storage Blob Delegator` (that one action) at the storage
+  *account* scope (least-privilege; data access stays container-scoped), or
+  `Storage Blob Data Contributor` at account scope (Databricks' documented,
+  broader pattern). `skip_validation=true` on the external location hides this
+  until the first real write; nothing that only reads or creates schemas
+  (Superset, serverless SQL, catalog/schema DDL) trips it.
 
 ## Superset (Container Apps)
 

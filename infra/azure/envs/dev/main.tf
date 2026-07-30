@@ -230,13 +230,29 @@ locals {
   # Least-privilege RBAC: the Unity Catalog access connector reaches ADLS
   # scoped to each individual container (not the whole storage account); the
   # Superset workload identity gets only AcrPull + Key Vault Secrets User.
-  storage_role_assignments = [
-    for name, id in module.storage.container_ids : {
-      principal_id         = module.unity_catalog.access_connector_principal_id
-      role_definition_name = "Storage Blob Data Contributor"
-      scope                = id
-    }
-  ]
+  storage_role_assignments = concat(
+    [
+      for name, id in module.storage.container_ids : {
+        principal_id         = module.unity_catalog.access_connector_principal_id
+        role_definition_name = "Storage Blob Data Contributor"
+        scope                = id
+      }
+    ],
+    [
+      # UC credential vending mints a user-delegation SAS to let VNet compute
+      # write managed tables. That requires the account-level
+      # generateUserDelegationKey action, which a CONTAINER-scoped assignment
+      # cannot authorize (the action targets the blobService/account, an
+      # ancestor of the container). "Storage Blob Delegator" is exactly that one
+      # action; assigned at the storage-ACCOUNT scope it unblocks managed-table
+      # writes while data access stays least-privilege / container-scoped above.
+      {
+        principal_id         = module.unity_catalog.access_connector_principal_id
+        role_definition_name = "Storage Blob Delegator"
+        scope                = module.storage.id
+      }
+    ]
+  )
 
   superset_role_assignments = [
     {
