@@ -11,13 +11,23 @@ resource "azuread_application" "runner" {
   display_name = "sp-${module.naming.prefix}-databricks-runner"
 }
 
+# Azure AD is eventually consistent: a freshly-created app isn't immediately
+# visible to the service-principal / password create calls, surfacing as a
+# transient 403. Wait for replication before creating dependents.
+resource "time_sleep" "runner_app_replication" {
+  depends_on      = [azuread_application.runner]
+  create_duration = "60s"
+}
+
 resource "azuread_service_principal" "runner" {
-  client_id = azuread_application.runner.client_id
+  client_id  = azuread_application.runner.client_id
+  depends_on = [time_sleep.runner_app_replication]
 }
 
 resource "azuread_application_password" "runner" {
   application_id = azuread_application.runner.id
   display_name   = "databricks-runner-secret"
+  depends_on     = [time_sleep.runner_app_replication]
 }
 
 resource "azurerm_key_vault_secret" "runner_client_secret" {

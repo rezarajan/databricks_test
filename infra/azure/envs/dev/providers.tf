@@ -22,6 +22,10 @@ terraform {
       source  = "microsoft/azuredevops"
       version = "~> 1.5"
     }
+    time = {
+      source  = "hashicorp/time"
+      version = "~> 0.12"
+    }
   }
 
   # Remote-state bootstrap: this block is intentionally left without inline
