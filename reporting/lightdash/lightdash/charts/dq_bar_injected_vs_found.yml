@@ -1,0 +1,65 @@
+name: Injected vs Found Defects
+description: >-
+  Reconciles datagen's ground-truth injected DQ defects against what
+  silver/gold actually flagged, by defect_type -- from the dbt-owned
+  dq_source_defect_summary model. Zero gap means silver fully reconciles.
+tableName: dq_source_defect_summary
+updatedAt: "2026-07-31T00:00:00.000Z"
+metricQuery:
+  exploreName: dq_source_defect_summary
+  dimensions:
+    - dq_source_defect_summary_defect_type
+  metrics:
+    - dq_source_defect_summary_injected_count_total_injected_defects
+    - dq_source_defect_summary_found_count_total_found_defects
+  filters: {}
+  sorts:
+    - fieldId: dq_source_defect_summary_injected_count_total_injected_defects
+      descending: true
+  limit: 500
+  metricOverrides: {}
+  tableCalculations: []
+  additionalMetrics: []
+  customDimensions: []
+chartConfig:
+  type: cartesian
+  config:
+    layout:
+      xField: dq_source_defect_summary_defect_type
+      yField:
+        - dq_source_defect_summary_injected_count_total_injected_defects
+        - dq_source_defect_summary_found_count_total_found_defects
+      showGridX: false
+    eChartsConfig:
+      yAxis:
+        - name: Defect Count
+      legend:
+        show: true
+        type: plain
+        orient: horizontal
+      series:
+        - type: bar
+          color: "#7262FF"
+          encode:
+            xRef:
+              field: dq_source_defect_summary_defect_type
+            yRef:
+              field: dq_source_defect_summary_injected_count_total_injected_defects
+          yAxisIndex: 0
+        - type: bar
+          color: "#39C0C8"
+          encode:
+            xRef:
+              field: dq_source_defect_summary_defect_type
+            yRef:
+              field: dq_source_defect_summary_found_count_total_found_defects
+          yAxisIndex: 0
+dashboardSlug: data-quality
+spaceSlug: education
+slug: dq-bar-injected-vs-found
+tableConfig:
+  columnOrder:
+    - dq_source_defect_summary_defect_type
+    - dq_source_defect_summary_injected_count_total_injected_defects
+    - dq_source_defect_summary_found_count_total_found_defects
+version: 1

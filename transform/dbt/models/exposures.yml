@@ -5,6 +5,14 @@ version: 2
 # Azure). URLs are the in-app dashboard permalinks assigned by
 # reporting/superset/import_assets.py; kept stable via the exported asset
 # YAML (asset UUIDs), not hand-configured in the Superset UI.
+#
+# Lightdash dashboards (Stream C, feat/ui-lightdash) below: content-as-code
+# under reporting/lightdash/, deployed via `lightdash deploy` + `lightdash
+# upload` (see reporting/lightdash/README.md) to the
+# `ca-edu-dev-eus-01-lightdash` Container App. URLs use the placeholder host
+# `lightdash.internal` until the Container App is applied and its real FQDN
+# (an `az containerapp show` output) is substituted -- same "not yet applied"
+# caveat as every other IaC/deploy artifact on this branch.
 
 exposures:
   - name: executive_overview
@@ -66,3 +74,92 @@ exposures:
       email: education-analytics@example.com
     meta:
       owner: education-analytics
+
+  - name: lightdash_executive
+    label: "Lightdash: Executive"
+    type: dashboard
+    maturity: medium
+    url: https://lightdash.internal/projects/education/dashboards/executive
+    description: >-
+      Self-serve Lightdash equivalent of the Executive Overview dashboard --
+      national attendance/enrolment/assessment KPIs, explorable by any
+      metric/dimension defined in dbt (models/marts/_marts.yml meta), not
+      just the pre-built charts.
+    depends_on:
+      - ref('mart_metrics_overall')
+      - ref('mart_metrics_attendance_school')
+      - ref('mart_metrics_attendance_district')
+      - ref('dim_school')
+      - ref('dim_district')
+    owner:
+      name: Education Analytics
+      email: education-analytics@example.com
+    meta:
+      owner: education-analytics
+
+  - name: lightdash_attendance_operations
+    label: "Lightdash: Attendance Operations"
+    type: dashboard
+    maturity: medium
+    url: https://lightdash.internal/projects/education/dashboards/attendance-operations
+    description: >-
+      Self-serve attendance drill-down (school/district/grade, chronic
+      absenteeism) built on the grain-correct daily aggregates so any
+      cross-grain metric a user builds ad hoc still uses the governed
+      SUM-based attendance_rate formula, never an averaged rate column.
+    depends_on:
+      - ref('agg_attendance_school_daily')
+      - ref('agg_attendance_district_daily')
+      - ref('agg_attendance_grade_daily')
+      - ref('mart_student_participation')
+      - ref('dim_school')
+      - ref('dim_district')
+    owner:
+      name: Education Analytics
+      email: education-analytics@example.com
+    meta:
+      owner: education-analytics
+
+  - name: lightdash_data_quality
+    label: "Lightdash: Data Quality"
+    type: dashboard
+    maturity: medium
+    url: https://lightdash.internal/projects/education/dashboards/data-quality
+    description: >-
+      Self-serve DQ exploration -- injected-vs-found defect reconciliation,
+      failing/warning checks by layer/owner, and source freshness, built on
+      dq_source_defect_summary plus the rpt_dq_* pass-through views over the
+      quality/-loader-owned dq.check_results / dq.run_summary /
+      dq.asset_freshness tables.
+    depends_on:
+      - ref('dq_source_defect_summary')
+      - ref('rpt_dq_check_results')
+      - ref('rpt_dq_run_summary')
+      - ref('rpt_dq_asset_freshness')
+    owner:
+      name: Education Analytics
+      email: education-analytics@example.com
+    meta:
+      owner: education-analytics
+
+  - name: lightdash_intervention_impact
+    label: "Lightdash: Intervention Impact"
+    type: dashboard
+    maturity: low
+    url: https://lightdash.internal/projects/education/dashboards/intervention-impact
+    description: >-
+      Pre/post/control intervention showcase (diff-in-differences), built on
+      gold.mart_intervention_impact. STUB data until Stream B lands the real
+      mart -- the dashboard-as-code and dbt meta are already wired to the
+      frozen column signature so this goes live with no further Lightdash
+      changes once real rows land.
+    depends_on:
+      - ref('mart_intervention_impact')
+      - ref('dim_school')
+      - ref('dim_district')
+    owner:
+      name: Education Analytics
+      email: education-analytics@example.com
+    meta:
+      owner: education-analytics
+      status: pending_stream_b

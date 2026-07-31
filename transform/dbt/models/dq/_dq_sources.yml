@@ -1,0 +1,107 @@
+version: 2
+
+# `dq.check_results` / `dq.run_summary` / `dq.asset_freshness` are written
+# directly into the warehouse by the `quality/` (edu-quality) Python loader --
+# parsed from dbt's own `run_results.json`/`sources.json` artifacts AFTER a
+# `dbt build` completes. dbt itself never builds these tables (there is no
+# `ref()` to them anywhere in this project), so they are declared as a
+# SOURCE here -- exactly the same pattern as `models/staging/sources.yml`
+# declares the CDC-landed `bronze` tables dbt doesn't own either -- purely
+# for documentation, freshness, and (see rpt_dq_*.sql) so Lightdash, which
+# only turns dbt MODELS into explores (not raw sources), has something to
+# read Lightdash `meta:` off of.
+sources:
+  - name: quality
+    description: >-
+      Data-quality run artifacts written by the edu-quality loader
+      (quality/) after each `dbt build`, per docs/adr/0010-layered-data-quality-architecture.md.
+      Not built by dbt; see rpt_dq_*.sql for the dbt-owned pass-through views
+      Lightdash reads.
+    database: lakehouse
+    schema: dq
+    loader: edu-quality
+    meta:
+      owner: data-platform
+      domain: platform-quality
+    loaded_at_field: run_started_at
+    freshness:
+      warn_after: {count: 24, period: hour}
+      error_after: {count: 72, period: hour}
+
+    tables:
+      - name: check_results
+        description: >-
+          One row per dbt node (model/test/source) per run -- status,
+          severity, failure counts, owning layer. Powers the Data Quality
+          dashboard's "failing/warning checks by layer/owner" panels.
+        columns:
+          - name: invocation_id
+            description: dbt invocation UUID for the run; join key across all 3 quality tables.
+          - name: run_started_at
+            description: generated_at timestamp of the run-results artifact.
+          - name: node_id
+            description: dbt unique_id of the model/test node.
+          - name: node_name
+            description: Short node name.
+          - name: resource_type
+            description: "model, test, source, etc."
+          - name: test_severity
+            description: error/warn from the test's config; null for non-test nodes.
+          - name: status
+            description: "dbt result status: success/fail/warn/error/skipped."
+          - name: failures
+            description: Failing-row count reported by dbt tests (nullable).
+          - name: execution_time_s
+            description: Node execution time in seconds.
+          - name: model_refs
+            description: Comma-joined model/source name(s) the row concerns.
+          - name: column_name
+            description: Affected column, if the node targets one (nullable).
+          - name: owner
+            description: Owner metadata inherited from the node or its dependency.
+          - name: layer
+            description: "Derived layer: bronze-source/silver/gold/dq/unknown."
+
+      - name: run_summary
+        description: >-
+          One row per dbt invocation -- pass/warn/fail/skip rollup counts.
+          Powers the Data Quality dashboard's run-summary trend panel.
+        columns:
+          - name: invocation_id
+            description: dbt invocation UUID; primary key (one row per run).
+          - name: run_started_at
+            description: Run timestamp.
+          - name: total
+            description: Total check_results rows for the run.
+          - name: passed
+            description: Count with status in {success, pass, partial success}.
+          - name: warned
+            description: Count with status warn.
+          - name: failed
+            description: Count with status in {fail, error, runtime error}.
+          - name: skipped
+            description: Count with status skipped.
+          - name: models_built
+            description: Model-resource rows that passed.
+          - name: models_failed
+            description: Model-resource rows that failed.
+
+      - name: asset_freshness
+        description: >-
+          One row per dbt source table per freshness-check run. Powers the
+          Data Quality dashboard's source-freshness panel.
+        columns:
+          - name: invocation_id
+            description: dbt invocation UUID for the freshness-check run.
+          - name: checked_at
+            description: generated_at timestamp of the sources.json artifact.
+          - name: source_name
+            description: dbt source name (e.g. bronze).
+          - name: table_name
+            description: Source table name; matches dq_source_defect_summary's table_name.
+          - name: max_loaded_at
+            description: Most recent load timestamp reported by dbt source freshness (nullable).
+          - name: age_seconds
+            description: max_loaded_at_time_ago_in_s (nullable).
+          - name: status
+            description: "Freshness status: pass/warn/error/runtime error."

@@ -299,3 +299,37 @@ variable "superset_max_replicas" {
   type        = number
   default     = 2
 }
+
+# ---------------------------------------------------------------------------
+# Lightdash (Stream C -- dbt-native semantic-layer BI)
+# ---------------------------------------------------------------------------
+
+variable "lightdash_image_repository" {
+  description = "ACR repository (without registry host) the Lightdash image is mirrored to."
+  type        = string
+  default     = "lightdash"
+}
+
+variable "lightdash_image_tag" {
+  description = "Lightdash image tag, mirrored from docker.io/lightdash/lightdash. Pinned to an explicit release -- never `latest` -- per docs/plans/phase-next.md's global rules."
+  type        = string
+  default     = "1.58.0"
+}
+
+variable "lightdash_ingress_external" {
+  description = "Expose Lightdash externally. false keeps ingress internal to the VNet."
+  type        = bool
+  default     = false
+}
+
+variable "lightdash_min_replicas" {
+  description = "Minimum Lightdash replicas. Kept at 1 by default (see lightdash-runtime/README.md's untested/known-gaps note on multi-replica state)."
+  type        = number
+  default     = 1
+}
+
+variable "lightdash_max_replicas" {
+  description = "Maximum Lightdash replicas."
+  type        = number
+  default     = 1
+}

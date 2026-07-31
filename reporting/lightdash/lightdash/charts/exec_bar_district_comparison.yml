@@ -1,0 +1,63 @@
+name: District Attendance Comparison
+description: >-
+  Attendance rate by district for the latest academic year -- demonstrates
+  Lightdash's dbt-defined join (mart_metrics_attendance_district -> dim_district,
+  see models/marts/_marts.yml meta.joins) resolving district_name without any
+  SQL written in this chart.
+tableName: mart_metrics_attendance_district
+updatedAt: "2026-07-31T00:00:00.000Z"
+metricQuery:
+  exploreName: mart_metrics_attendance_district
+  dimensions:
+    - dim_district_district_name
+  metrics:
+    - mart_metrics_attendance_district_attendance_rate_attendance_rate_headline
+  filters:
+    dimensions:
+      id: 8f6a1a1a-1111-4a11-9a11-000000000001
+      and:
+        - id: 8f6a1a1a-1111-4a11-9a11-000000000002
+          target:
+            fieldId: mart_metrics_attendance_district_academic_year
+          values:
+            - "2026"
+          operator: equals
+  sorts:
+    - fieldId: mart_metrics_attendance_district_attendance_rate_attendance_rate_headline
+      descending: true
+  limit: 500
+  metricOverrides: {}
+  tableCalculations: []
+  additionalMetrics: []
+  customDimensions: []
+chartConfig:
+  type: cartesian
+  config:
+    layout:
+      xField: dim_district_district_name
+      yField:
+        - mart_metrics_attendance_district_attendance_rate_attendance_rate_headline
+      showGridX: false
+    eChartsConfig:
+      yAxis:
+        - name: Attendance Rate
+      legend:
+        show: false
+        type: plain
+        orient: horizontal
+      series:
+        - type: bar
+          encode:
+            xRef:
+              field: dim_district_district_name
+            yRef:
+              field: mart_metrics_attendance_district_attendance_rate_attendance_rate_headline
+          yAxisIndex: 0
+dashboardSlug: executive
+spaceSlug: education
+slug: exec-bar-district-comparison
+tableConfig:
+  columnOrder:
+    - dim_district_district_name
+    - mart_metrics_attendance_district_attendance_rate_attendance_rate_headline
+version: 1

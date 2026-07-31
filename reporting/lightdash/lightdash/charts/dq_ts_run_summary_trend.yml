@@ -1,0 +1,76 @@
+name: Run Summary Trend
+description: >-
+  Passed/warned/failed dbt check counts per invocation over time, from the
+  rpt_dq_run_summary pass-through view over the quality/-loader-owned
+  dq.run_summary table.
+tableName: rpt_dq_run_summary
+updatedAt: "2026-07-31T00:00:00.000Z"
+metricQuery:
+  exploreName: rpt_dq_run_summary
+  dimensions:
+    - rpt_dq_run_summary_run_started_at
+  metrics:
+    - rpt_dq_run_summary_passed_total_passed
+    - rpt_dq_run_summary_warned_total_warned
+    - rpt_dq_run_summary_failed_total_failed
+  filters: {}
+  sorts:
+    - fieldId: rpt_dq_run_summary_run_started_at
+      descending: false
+  limit: 500
+  metricOverrides: {}
+  tableCalculations: []
+  additionalMetrics: []
+  customDimensions: []
+chartConfig:
+  type: cartesian
+  config:
+    layout:
+      xField: rpt_dq_run_summary_run_started_at
+      yField:
+        - rpt_dq_run_summary_passed_total_passed
+        - rpt_dq_run_summary_warned_total_warned
+        - rpt_dq_run_summary_failed_total_failed
+      showGridX: false
+    eChartsConfig:
+      yAxis:
+        - name: Checks
+      legend:
+        show: true
+        type: plain
+        orient: horizontal
+      series:
+        - type: line
+          color: "#39C0C8"
+          encode:
+            xRef:
+              field: rpt_dq_run_summary_run_started_at
+            yRef:
+              field: rpt_dq_run_summary_passed_total_passed
+          yAxisIndex: 0
+        - type: line
+          color: "#F2A541"
+          encode:
+            xRef:
+              field: rpt_dq_run_summary_run_started_at
+            yRef:
+              field: rpt_dq_run_summary_warned_total_warned
+          yAxisIndex: 0
+        - type: line
+          color: "#E4572E"
+          encode:
+            xRef:
+              field: rpt_dq_run_summary_run_started_at
+            yRef:
+              field: rpt_dq_run_summary_failed_total_failed
+          yAxisIndex: 0
+dashboardSlug: data-quality
+spaceSlug: education
+slug: dq-ts-run-summary-trend
+tableConfig:
+  columnOrder:
+    - rpt_dq_run_summary_run_started_at
+    - rpt_dq_run_summary_passed_total_passed
+    - rpt_dq_run_summary_warned_total_warned
+    - rpt_dq_run_summary_failed_total_failed
+version: 1

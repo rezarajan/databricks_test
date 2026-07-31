@@ -65,8 +65,11 @@ locals {
     container_apps_env          = "cae-${local.prefix}"
     superset_app                = "ca-${local.prefix}-superset"
     superset_init_job           = "caj-${local.prefix}-superset-init"
+    lightdash_app               = "ca-${local.prefix}-lightdash"
+    lightdash_environment       = "cae-${local.prefix}-lightdash"
     identity_workload           = "id-${local.prefix}-workload"
     identity_superset           = "id-${local.prefix}-superset"
+    identity_lightdash          = "id-${local.prefix}-lightdash"
     unity_catalog               = "lakehouse"
   }
 

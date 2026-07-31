@@ -1,0 +1,36 @@
+name: Avg Assessment Score
+description: >-
+  Latest academic year's national average assessment score (% of max_score).
+  Governed metric, grain-correct alias of mart_metrics_overall.avg_assessment_pct.
+tableName: mart_metrics_overall
+updatedAt: "2026-07-31T00:00:00.000Z"
+metricQuery:
+  exploreName: mart_metrics_overall
+  dimensions:
+    - mart_metrics_overall_academic_year
+  metrics:
+    - mart_metrics_overall_avg_assessment_pct_avg_assessment_pct_headline
+  filters: {}
+  sorts:
+    - fieldId: mart_metrics_overall_academic_year
+      descending: true
+  limit: 10
+  metricOverrides: {}
+  tableCalculations: []
+  additionalMetrics: []
+  customDimensions: []
+chartConfig:
+  type: big_number
+  config:
+    label: Avg Assessment Score (latest academic year)
+    selectedField: mart_metrics_overall_avg_assessment_pct_avg_assessment_pct_headline
+    showBigNumberLabel: true
+    showComparison: false
+dashboardSlug: executive
+spaceSlug: education
+slug: exec-big-assessment-avg
+tableConfig:
+  columnOrder:
+    - mart_metrics_overall_academic_year
+    - mart_metrics_overall_avg_assessment_pct_avg_assessment_pct_headline
+version: 1

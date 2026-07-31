@@ -144,8 +144,16 @@ module "postgres" {
   private_dns_zone_id_postgres = module.network.private_dns_zone_ids["postgres"]
   key_vault_id                 = module.key_vault.id
 
-  sku_name                   = var.postgres_sku_name
-  extra_databases            = ["sis"]
+  sku_name = var.postgres_sku_name
+  # "sis" = the CDC source database (unrelated to app metadata below).
+  # "lightdash" = Stream C's Lightdash app-metadata database, reusing this
+  # SAME flexible server instead of standing up a second one -- see
+  # infra/azure/modules/lightdash-runtime/README.md's "Lightdash's own
+  # Postgres" section for the tradeoff/production note. Same
+  # administrator_login/password as the "superset" database (server-wide
+  # credential); Lightdash gets a KV-referenced secret for it below exactly
+  # like Superset does.
+  extra_databases            = ["sis", "lightdash"]
   enable_logical_replication = true
   bootstrap_public_access    = var.postgres_bootstrap_open
   log_analytics_workspace_id = module.log_analytics.id
@@ -273,6 +281,28 @@ locals {
       scope                = module.key_vault.id
     },
   ]
+
+  # Stream C (Lightdash): same two grants as Superset (ACR pull for the
+  # pinned lightdash/lightdash image, KV Secrets User for LIGHTDASH_SECRET +
+  # its Postgres password reference). Kept in its OWN local, appended AFTER
+  # the delegator below -- NOT inserted before it -- so it takes brand-new
+  # trailing indices (8-9) and does not renumber/disturb any existing
+  # assignment (containers 0-4, Superset 5-6, delegator 7 all stay exactly
+  # where they are). See the big comment on `storage_delegator_role_assignment`
+  # for why index stability matters here (avoids destroy/recreate of live,
+  # already-applied grants on the next apply).
+  lightdash_role_assignments = [
+    {
+      principal_key        = "lightdash"
+      role_definition_name = "AcrPull"
+      scope                = module.acr.id
+    },
+    {
+      principal_key        = "lightdash"
+      role_definition_name = "Key Vault Secrets User"
+      scope                = module.key_vault.id
+    },
+  ]
 }
 
 module "identity" {
@@ -283,16 +313,19 @@ module "identity" {
   tags                = module.naming.tags
 
   identities = {
-    superset = module.naming.names["identity_superset"]
+    superset  = module.naming.names["identity_superset"]
+    lightdash = module.naming.names["identity_lightdash"]
   }
 
   # Order matters: the identity module keys assignments by list index, so the
-  # delegator MUST stay last to keep existing keys (containers 0-4, Superset
-  # 5-6) stable and take index 7 for itself.
+  # delegator MUST stay last among the PRE-EXISTING groups, and any NEW group
+  # (lightdash) is appended AFTER it, to keep existing keys (containers 0-4,
+  # Superset 5-6, delegator 7) stable and take indices 8-9 for itself.
   role_assignments = concat(
     local.storage_role_assignments,
     local.superset_role_assignments,
     local.storage_delegator_role_assignment,
+    local.lightdash_role_assignments,
   )
 }
 
@@ -354,4 +387,41 @@ module "superset" {
   databricks_host            = module.databricks_workspace.workspace_url
   databricks_http_path       = module.databricks_sql.odbc_params[0].path
   # databricks_catalog / databricks_schema left at module defaults ("lakehouse" / "gold").
+}
+
+# Stream C -- Lightdash (dbt-native semantic-layer BI), self-hosted on its own
+# Container App. See infra/azure/modules/lightdash-runtime/README.md for the
+# full design (no init job needed, reused Postgres, no Databricks env vars on
+# the running container -- the warehouse connection is set at deploy time via
+# reporting/lightdash/scripts/set_warehouse_connection.sh using a KV-stored
+# PAT, PRODUCTION note: OAuth M2M via the runner SP in databricks_runner.tf).
+module "lightdash" {
+  source = "../../modules/lightdash-runtime"
+
+  name_environment = module.naming.names["lightdash_environment"]
+  name_app         = module.naming.names["lightdash_app"]
+
+  resource_group_name = local.resource_group_name
+  location            = var.location
+  tags                = module.naming.tags
+
+  subnet_id_apps             = module.network.subnet_ids["apps"]
+  log_analytics_workspace_id = module.log_analytics.id
+  ingress_external           = var.lightdash_ingress_external
+
+  image            = "${module.acr.login_server}/${var.lightdash_image_repository}:${var.lightdash_image_tag}"
+  acr_login_server = module.acr.login_server
+
+  user_assigned_identity_id = module.identity.identity_ids["lightdash"]
+  key_vault_id              = module.key_vault.id
+
+  # Reuses the Superset Postgres Flexible Server's "lightdash" extra database
+  # (added above) rather than a second server -- see the module README.
+  postgres_host               = module.postgres.server_fqdn
+  postgres_db                 = "lightdash"
+  postgres_user               = module.postgres.administrator_login
+  postgres_password_secret_id = module.postgres.admin_password_secret_id
+
+  min_replicas = var.lightdash_min_replicas
+  max_replicas = var.lightdash_max_replicas
 }

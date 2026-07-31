@@ -1,0 +1,53 @@
+name: Source Freshness
+description: >-
+  Per-source-table freshness status/age from the rpt_dq_asset_freshness
+  pass-through view over the quality/-loader-owned dq.asset_freshness table.
+tableName: rpt_dq_asset_freshness
+updatedAt: "2026-07-31T00:00:00.000Z"
+metricQuery:
+  exploreName: rpt_dq_asset_freshness
+  dimensions:
+    - rpt_dq_asset_freshness_table_name
+    - rpt_dq_asset_freshness_status
+  metrics:
+    - rpt_dq_asset_freshness_age_seconds_avg_age_seconds
+    - rpt_dq_asset_freshness_age_seconds_max_age_seconds
+  filters: {}
+  sorts:
+    - fieldId: rpt_dq_asset_freshness_age_seconds_max_age_seconds
+      descending: true
+  limit: 500
+  metricOverrides: {}
+  tableCalculations: []
+  additionalMetrics: []
+  customDimensions: []
+chartConfig:
+  type: table
+  config:
+    columns: {}
+    metricsAsRows: false
+    showSubtotals: false
+    hideRowNumbers: false
+    showTableNames: true
+    showResultsTotal: false
+    showRowCalculation: false
+    showColumnCalculation: false
+    conditionalFormattings:
+      - color: "#E4572E"
+        rules:
+          - id: 4f9c6b1e-1111-4a11-9a11-000000000010
+            values:
+              - error
+            operator: equals
+        target:
+          fieldId: rpt_dq_asset_freshness_status
+dashboardSlug: data-quality
+spaceSlug: education
+slug: dq-table-freshness
+tableConfig:
+  columnOrder:
+    - rpt_dq_asset_freshness_table_name
+    - rpt_dq_asset_freshness_status
+    - rpt_dq_asset_freshness_age_seconds_avg_age_seconds
+    - rpt_dq_asset_freshness_age_seconds_max_age_seconds
+version: 1
