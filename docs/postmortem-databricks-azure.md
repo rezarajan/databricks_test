@@ -75,7 +75,7 @@ organizational readiness and where the managed value actually lands.
   managed connector proved unavailable.
 - **Reporting:** Superset dashboards and datasets as code.
 
-Everything is in infrastructure-as-code; the only steps a human must perform are
+Everything is in infrastructure-as-code; the only manual steps are
 the privileged access grants (Section 6) and the one vendor preview enrollment.
 
 ---
@@ -96,7 +96,7 @@ than any single item.
 
 **Theme:** least-privilege is correct, but *nobody had assembled the full set of
 privileges the pipeline needs into a single automation identity.* The result was
-an operator repeatedly stuck waiting for a human.
+an operator repeatedly stuck waiting for an administrator.
 
 ### 4.2 Private networking versus managed/serverless compute
 
@@ -129,7 +129,7 @@ mental model that a newcomer must absorb before anything works.
   settings application-programming-interface, and the documentation says to
   "reach out to your Databricks account team to enroll."
 - For an account without a standing vendor relationship, that means an open-ended
-  wait on a human — the antithesis of "rebuild the stack on demand."
+  wait on a response — the antithesis of "rebuild the stack on demand."
 
 **We pivoted** to running our own change-data-capture engine — the same one built
 for the local open-source stack — as a continuous Databricks job, changing only
@@ -188,7 +188,7 @@ following profiles to exist and to be reachable quickly.
 
 | Function | Owns | Why it is essential here |
 |---|---|---|
-| **Cloud platform / landing-zone team** | Subscription, resource-provider registration, networking, and — crucially — the **automation identity that can create role assignments** | Every hand-off in Section 4.1 belonged here. Without it, deploys stall on favors. |
+| **Cloud platform / landing-zone team** | Subscription, resource-provider registration, networking, and — crucially — the **automation identity that can create role assignments** | Every hand-off in Section 4.1 belonged here. Without it, deploys stall on favours. |
 | **Data platform engineering** | Terraform, Databricks build, ingestion, transformation | The actual builders. |
 | **Databricks account governance** | Metastore, account-level service principals, **and the vendor relationship for preview enrollment** | The Lakeflow gate (Section 4.4) is unowned without this function. |
 | **Identity / Microsoft Entra ID administration** | Application registrations and service-principal lifecycle | Automation identities cannot be created or governed otherwise. |
@@ -210,7 +210,7 @@ following profiles to exist and to be reachable quickly.
 ### 6.3 Consequences of not creating them
 
 - **Chronic blocking and key-person dependency.** Deploys wait on ad-hoc admin
-  favors; the "rebuild on demand" guarantee is false in practice.
+  favours; the "rebuild on demand" guarantee is false in practice.
 - **Unadoptable managed features.** Preview-gated capabilities cannot be taken up
   in time, so teams re-implement them (as we did with change data capture),
   erasing the reason to pay for the managed platform.
