@@ -8,8 +8,8 @@ params:
   viz_type: echarts_timeseries_bar
   metrics:
   - attendance_rate
-  groupby:
-  - grade_level
+  x_axis: grade_level
+  groupby: []
   adhoc_filters: []
   row_limit: 20
   order_desc: false

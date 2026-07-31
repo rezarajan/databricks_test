@@ -9,8 +9,8 @@ params:
   metrics:
   - injected_count
   - found_count
-  groupby:
-  - defect_type
+  x_axis: defect_type
+  groupby: []
   adhoc_filters: []
   row_limit: 50
   show_legend: true

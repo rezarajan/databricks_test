@@ -2,7 +2,7 @@ database_name: Lakehouse
 sqlalchemy_uri: databricks://token:XXXXXXXXXX@adb-7405615494492878.18.azuredatabricks.net:443?http_path=%2Fsql%2F1.0%2Fwarehouses%2Fe62e2fe023b9a49b&catalog=lakehouse&schema=gold
 cache_timeout: null
 expose_in_sqllab: true
-allow_run_async: true
+allow_run_async: false
 allow_ctas: false
 allow_cvas: false
 allow_dml: false

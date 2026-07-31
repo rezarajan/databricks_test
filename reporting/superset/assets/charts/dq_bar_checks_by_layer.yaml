@@ -9,8 +9,8 @@ params:
   metrics:
   - failed_checks
   - warned_checks
-  groupby:
-  - layer
+  x_axis: layer
+  groupby: []
   adhoc_filters: []
   row_limit: 50
   show_legend: true

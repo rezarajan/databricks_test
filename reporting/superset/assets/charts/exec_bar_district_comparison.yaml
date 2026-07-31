@@ -9,8 +9,8 @@ params:
   viz_type: echarts_timeseries_bar
   metrics:
   - attendance_rate
-  groupby:
-  - district_name
+  x_axis: district_name
+  groupby: []
   adhoc_filters: []
   row_limit: 100
   order_desc: true
