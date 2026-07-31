@@ -40,3 +40,22 @@ data:
     FEATURE_FLAGS = {
         "GLOBAL_ASYNC_QUERIES": False,
     }
+
+    # --- Branding / theme polish (Stream F) -- kept in sync with
+    # infra/local/k8s/base/superset/image/superset_config.py so local kind and
+    # Azure Container Apps look the same. This ConfigMap is mounted over the
+    # image's baked-in file (subPath), so editing it here is what actually
+    # takes effect locally -- `just local-up` / a pod restart picks it up, no
+    # image rebuild needed for the local path.
+    APP_NAME = "Edu Insights"
+    LOGO_TOOLTIP = "Education Data Platform -- governed gold-layer analytics"
+    LOGO_RIGHT_TEXT = "Gold Layer Analytics"
+
+    THEME_OVERRIDES = {
+        "borderRadius": 6,
+        "colors": {
+            "primary": {"base": "#2563EB"},
+            "secondary": {"base": "#0D9488"},
+            "grayscale": {"base": "#475569"},
+        },
+    }

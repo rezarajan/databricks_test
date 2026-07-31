@@ -1,8 +1,12 @@
 dashboard_title: Data Quality
 description: Failing/warning checks by layer and owner, injected-vs-found defect reconciliation,
-  source freshness, and run summary trend. Row-count anomaly panel omitted -- slice E did
+  source freshness, run summary trend, and a status-mix pie for at-a-glance pass/warn/fail
+  proportion (Stream F polish). Row-count anomaly panel omitted -- slice E did
   not build such a model (only dq_source_defect_summary exists under models/dq/).
-css: ''
+css: |
+  .dashboard-content .grid-row { margin-bottom: 12px; }
+  .dashboard-component-header { font-weight: 600; letter-spacing: 0.01em; }
+  .header-title, .editable-title { font-weight: 700; }
 slug: data-quality
 uuid: 6d71e9dd-8f1d-57b4-a04c-903f62c03575
 position:
@@ -19,6 +23,7 @@ position:
     - ROW-1
     - ROW-2
     - ROW-3
+    - ROW-4
     parents:
     - ROOT_ID
   HEADER_ID:
@@ -128,8 +133,32 @@ position:
     - GRID_ID
     meta:
       background: BACKGROUND_TRANSPARENT
+  CHART-dq_pie_status_mix:
+    type: CHART
+    id: CHART-dq_pie_status_mix
+    children: []
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-4
+    meta:
+      width: 6
+      height: 50
+      chartId: 3006
+      uuid: 76b7b011-06d9-50db-b0a8-67f8c3d71551
+      sliceName: dq_pie_status_mix
+  ROW-4:
+    type: ROW
+    id: ROW-4
+    children:
+    - CHART-dq_pie_status_mix
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    meta:
+      background: BACKGROUND_TRANSPARENT
 metadata:
-  color_scheme: ''
+  color_scheme: supersetColors
   refresh_frequency: 0
   timed_refresh_immune_slices: []
   expanded_slices: {}
@@ -147,6 +176,7 @@ metadata:
     - 3003
     - 3004
     - 3005
+    - 3006
   native_filter_configuration: []
 version: 1.0.0
 is_managed_externally: false

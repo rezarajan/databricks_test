@@ -87,7 +87,17 @@ time (belt-and-suspenders, not two different secrets).
 SUPERSET_DB_VARIANT=databricks uv run python import_assets.py
 ```
 
-## Datasets (16)
+> **Stream F update (2026-07-31, `feat/ui-superset-polish`)**: added a 17th
+> dataset (`mart_intervention_impact`, pending Stream B), 8 new charts (5 for
+> the new Intervention Impact dashboard + 3 richer-variety charts -- 2 pies, 1
+> gauge -- added to the existing dashboards), a 4th dashboard, and a theme
+> polish pass. Original counts below are the as-shipped slice H baseline;
+> current totals are 17 datasets / 24 charts / 4 dashboards. See "Stream F --
+> Intervention Impact + richer chart variety + theme" further down for the
+> full writeup; the rest of this file is the original slice H documentation,
+> left intact as the historical record for the 3-dashboard baseline.
+
+## Datasets (16, now 17 -- see Stream F section)
 
 Physical (table) datasets, one per source table, **gold marts + dq tables
 ONLY** (no silver/bronze), per the brief:
@@ -272,9 +282,27 @@ to (never regenerate them at random).
   regenerating the bundle from scratch reproduces the same IDs and
   `overwrite=true` imports converge instead of duplicating assets.
 - Dashboard `slug` is the kebab-case dashboard name (`executive-overview`,
-  `attendance-operations`, `data-quality`) and is what `import_assets.py`
-  and `transform/dbt/models/exposures.yml` both use to reference dashboards
-  (URLs in `exposures.yml` already use these slugs).
+  `attendance-operations`, `data-quality`, `intervention-impact`) and is what
+  `import_assets.py` and `transform/dbt/models/exposures.yml` both use to
+  reference dashboards (URLs in `exposures.yml` already use these slugs; the
+  new `intervention-impact` slug was added to `import_assets.py`'s
+  `EXPECTED_DASHBOARD_SLUGS` but has not yet been added to `exposures.yml` --
+  do that once Stream B's mart lands and this dashboard has real data).
+- New (Stream F) asset uuids are `uuid5(NS, "<kind>:<logical_name>")` with a
+  **different namespace** than the slice H assets:
+  `NS = uuid5(uuid.NAMESPACE_URL, "https://github.com/rezarajan/databricks_test/reporting/superset")`
+  (`949bd43d-c702-5798-8133-b933b41112f6`). Slice H's exact namespace string
+  was never committed anywhere recoverable (brute-forced several likely
+  candidates against its known uuids, none matched), so rather than guess
+  further, Stream F picked a fresh, documented, reproducible namespace for
+  every *new* asset -- it does not need to match H's for `overwrite=true`
+  imports to converge, since these are brand-new uuids with no prior asset to
+  reconcile against. Recompute any of them with:
+  ```python
+  import uuid
+  NS = uuid.uuid5(uuid.NAMESPACE_URL, "https://github.com/rezarajan/databricks_test/reporting/superset")
+  uuid.uuid5(NS, "dataset:mart_intervention_impact")  # baa4bc81-ce0c-54dc-8c0b-a22a14565f5e
+  ```
 
 ## Running the import
 
@@ -289,5 +317,215 @@ Requires `SUPERSET_URL` (default `http://localhost:8088`),
 `SUPERSET_ADMIN_PASSWORD` (default `admin_dev_password`) -- matching
 `.env.example`. The script logs in, fetches a CSRF token, zips `assets/`,
 POSTs to `/api/v1/assets/import/` with `overwrite=true`, then GETs each
-expected dashboard slug to verify it exists. Exits non-zero if Superset is
-unreachable or any dashboard fails to verify -- safe to re-run (idempotent).
+expected dashboard slug to verify it exists (now 4: `executive-overview`,
+`attendance-operations`, `data-quality`, `intervention-impact`). Exits
+non-zero if Superset is unreachable or any dashboard fails to verify -- safe
+to re-run (idempotent).
+
+Against the live Azure Superset (`ca-edu-dev-eus-01-superset`), the operator
+command is:
+
+```bash
+cd reporting/superset
+SUPERSET_URL=https://<the Container App FQDN> \
+SUPERSET_DB_VARIANT=databricks \
+SUPERSET_ADMIN_PASSWORD=$(az keyvault secret show --vault-name kv-edu-dev-eus-01 \
+    --name ca-edu-dev-eus-01-superset-admin-password --query value -o tsv) \
+uv run python import_assets.py
+```
+
+(`SUPERSET_DATABRICKS_TOKEN` or an authenticated `az` session resolves the
+Databricks PAT automatically, per the "Backend variant" section above.) This
+command was **not run** by Stream F -- mutating the live shared Superset
+instance is explicitly out of scope for this branch; see "Stream F --
+Intervention Impact + richer chart variety + theme" below for what *was*
+validated instead.
+
+---
+
+## Stream F -- Intervention Impact + richer chart variety + theme (2026-07-31)
+
+Scope: `docs/plans/phase-next.md`'s "Stream F -- Superset, polished +
+expanded" section. Branch `feat/ui-superset-polish`. Everything below is
+assets-as-code; nothing was hand-configured in a Superset UI, and the live
+shared Superset instance was never mutated (no import was run against it --
+see constraints in the plan).
+
+### What changed
+
+**New dataset** (1): `mart_intervention_impact.yaml` -- physical dataset on
+`gold.mart_intervention_impact`, built against the frozen "SHARED INTERFACE"
+signature in `docs/plans/phase-next.md` (school_id, school_name,
+district_name, school_profile, is_treated, intervention_type,
+intervention_start, metric_date, months_since_start, period, attendance_rate,
+assessment_avg, enrolled_students). **Live-verified 31 Jul 2026 that the table
+does not exist yet** (`SHOW TABLES IN lakehouse.gold` via the Databricks SQL
+Statement Execution API, using an AAD token from
+`az account get-access-token --resource 2ff814a6-3304-4ab8-85cb-cd0e6f879c1d`
+-- returned `agg_attendance_*`, `dim_*`, `fct_*`, `mart_metrics_*`,
+`mart_student_participation`, no `mart_intervention_impact`) -- confirming
+this really is "pending Stream B," not an oversight. Two enrollment-weighted
+rollup metrics (`attendance_rate`, `assessment_avg`) are documented
+approximations, same pattern/caveat as the existing
+`agg_assessment_school.avg_assessment_pct` metric, since the frozen schema
+has no underlying present/recorded-count columns at this grain to weight
+exactly. One deliberate discrepancy carried through verbatim: the frozen
+signature types `school_id` as `string`, but the live `gold.dim_school.school_id`
+is `bigint` (checked via `DESCRIBE lakehouse.gold.dim_school`) -- flagged in
+the dataset's own description for Stream B to reconcile, not silently
+"fixed" here.
+
+**New dashboard** (1): `intervention_impact.yaml`, slug `intervention-impact`
+-- the pre/post uplift showcase. A dashboard-level Markdown tile (`type:
+MARKDOWN`, its own row) reads "PENDING STREAM B" so anyone opening it
+directly in Superset sees the status without reading this file. 5 charts:
+2 big-number tiles (treated / control school counts), 1 grouped line
+(attendance_rate over `metric_date`, one series per `is_treated` -- the
+classic pre/post-with-control comparison), 1 categorical bar
+(attendance_rate + assessment_avg by `period`: pre/post/control -- the
+difference-in-differences view), 1 raw detail table. A native filter scopes
+the whole dashboard to one or more `school_profile` archetypes.
+
+**3 richer-variety charts added to the existing dashboards** (new viz types
+not previously used in this bundle -- prior bundle only had `big_number_total`
+/ `echarts_timeseries_bar` / `echarts_timeseries_line` / `table`):
+- `exec_pie_enrollment_share_district.yaml` (`viz_type: pie`, donut) -- added
+  to Executive Overview's new Row 3, enrollment share by district from the
+  existing `rpt_district_attendance` dataset (no new SQL).
+- `exec_gauge_national_attendance.yaml` (`viz_type: gauge_chart`) -- same
+  Row 3, national attendance rate with 85%/95% bands, from
+  `mart_metrics_overall`.
+- `dq_pie_status_mix.yaml` (`viz_type: pie`, donut) -- added to Data Quality's
+  new Row 4, pass/warn/fail/error proportion from `dq.check_results`.
+  **Live-verified 31 Jul 2026** that `dq.check_results` now has real rows
+  (`warn=7, pass=192, success=27` via a `GROUP BY status` query over the SQL
+  Statement Execution API) -- this chart will render actual data immediately,
+  unlike the intervention-impact charts.
+
+Every `pie`/`gauge_chart` params key used (`metric`, `groupby`,
+`adhoc_filters`, `row_limit`, `donut`, `innerRadius`, `outerRadius`,
+`show_labels`, `labels_outside`, `label_type`, `number_format`,
+`show_legend`, `legendType`, `legendOrientation`, `min_val`, `max_val`,
+`start_angle`, `end_angle`, `font_size`, `value_formatter`, `show_pointer`,
+`animation`, `show_progress`, `overlap`, `intervals`,
+`interval_color_indices`) was cross-checked as a real Superset control name
+by reading the actual `plugin-chart-echarts` control-panel source at the
+pinned `apache/superset:4.1.2` tag via `gh api
+repos/apache/superset/contents/...?ref=4.1.2` (Pie, Gauge, and the shared
+`legendSection`/`echartsTimeSeriesQuery` controls) -- not guessed from
+memory. The `ii_ts_attendance_treated_vs_control` chart's `groupby:
+[is_treated]` alongside a real `x_axis: metric_date` was checked against the
+same source (`echartsTimeSeriesQuery.tsx`, which defines `x_axis` and
+`groupby` side by side) to confirm this is the standard multi-series pattern,
+**not** a repeat of the `f458964` bug (that bug was a categorical column
+put in `groupby` with **no** `x_axis` at all, so Superset defaulted to
+treating the chart as a bare time series and rejected it; here `x_axis` is
+genuinely temporal and `groupby` is the documented series-breakdown control
+for that same query section).
+
+**Theme polish**:
+- All 4 dashboards now set `color_scheme: supersetColors` (was `''`/default)
+  and a small shared `css` block (tighter row spacing, slightly bolder
+  headers) for visual consistency -- asset-as-code, takes effect on next
+  import, no server restart needed.
+- `infra/local/k8s/base/superset/image/superset_config.py` (baked into the
+  Azure Container App image) and `infra/local/k8s/base/superset/configmap.yaml`
+  (mounted over it for local kind) both gained `APP_NAME = "Edu Insights"`,
+  `LOGO_TOOLTIP`, `LOGO_RIGHT_TEXT`, and a `THEME_OVERRIDES` dict (indigo
+  primary `#2563EB` / teal secondary `#0D9488` / slate grayscale `#475569`,
+  `borderRadius: 6`). The `THEME_OVERRIDES` shape (`{"borderRadius": int,
+  "colors": {"primary"|"secondary"|"grayscale": {"base": "<css color>"}}}`)
+  was confirmed against the real `superset/config.py` comment block at the
+  pinned `apache/superset:4.1.2` tag, not guessed.
+  **Important distinction**: the `configmap.yaml` change takes effect locally
+  on the next `just local-up` / pod restart (no image rebuild). The
+  `superset_config.py` change is baked into the **container image** and only
+  affects the live Azure Container App after an operator rebuilds + pushes
+  the image and restarts the revision -- re-running `import_assets.py` does
+  **not** apply it (that script only pushes `assets/` YAML via the REST API,
+  never server config). Operator step (not run by Stream F -- out of scope,
+  same "don't mutate the live shared service" constraint as the asset
+  import):
+  ```bash
+  # from infra/local/k8s/base/superset/image/
+  docker build -t <ACR login server>/superset:4.1.2-3 .
+  docker push <ACR login server>/superset:4.1.2-3
+  az containerapp update --name ca-edu-dev-eus-01-superset \
+      --resource-group <rg> --image <ACR login server>/superset:4.1.2-3
+  ```
+
+**Rough edge fixed**: `import_assets.py` had a shebang
+(`#!/usr/bin/env -S uv run python`) but was not marked executable
+(`ruff`'s `EXE001`, confirmed via `uvx ruff check`) -- `chmod +x`'d it.
+
+### Validation performed (this branch)
+
+All offline / read-only against gold+dq -- no `dbt build`, no live Superset
+import, per the plan's constraints:
+
+1. **YAML parses**: every file under `assets/` (2 databases, 17 datasets, 24
+   charts, 4 dashboards = 47 files) parses with `yaml.safe_load` -- 0 errors.
+2. **Cross-bundle referential integrity** (throwaway script, not committed):
+   every uuid is globally unique across datasets/charts/dashboards (databases
+   intentionally share exactly 1 uuid across the trino/databricks variant
+   pair); every chart's `dataset_uuid` resolves to a real dataset; every
+   chart's `metrics`/`metric`/`groupby`/`x_axis`/`all_columns` column and
+   metric references resolve against that dataset's declared
+   `columns`/`metrics` (checked for all 24 charts, including the 8 new
+   ones); every dashboard's `CHART` tiles' `meta.uuid` resolve to a real
+   chart, and `metadata.global_chart_configuration.chartsInScope` matches the
+   position tree's chart-id set exactly (checked for all 4 dashboards,
+   including the new Intervention Impact one); every native filter's target
+   dataset/column resolves -- 0 errors.
+3. **`import_assets.py`'s `build_zip()`** exercised directly (no network
+   call) for both the `trino` and `databricks` DB variants: 47 entries each,
+   `zipfile.testzip()` clean, exactly one `assets/databases/lakehouse.yaml`
+   entry per variant, all new files present
+   (`assets/datasets/mart_intervention_impact.yaml`,
+   `assets/dashboards/intervention_impact.yaml`, the 5 `ii_*` chart files).
+4. **Live read-only queries against the real Databricks warehouse**
+   (`adb-7405615494492878.18.azuredatabricks.net`, warehouse
+   `e62e2fe023b9a49b`) via the SQL Statement Execution API
+   (`POST /api/2.0/sql/statements`), authenticated with an AAD token from
+   `az account get-access-token --resource 2ff814a6-3304-4ab8-85cb-cd0e6f879c1d`:
+   `SHOW TABLES IN lakehouse.gold` (confirms `mart_intervention_impact`
+   absent -- expected), `DESCRIBE lakehouse.gold.dim_district`,
+   `DESCRIBE lakehouse.gold.mart_metrics_attendance_district`,
+   `DESCRIBE lakehouse.gold.mart_metrics_overall` (all match the existing,
+   unchanged dataset YAMLs they back), `SHOW TABLES IN lakehouse.dq` (all 4
+   dq tables now exist, including `run_summary` which slice H's dataset
+   already anticipated), and `SELECT status, COUNT(*) FROM
+   lakehouse.dq.check_results GROUP BY status` (confirms real data for the
+   new `dq_pie_status_mix` chart). No writes were performed.
+5. **Superset 4.1.2 control-panel source cross-check** (via `gh api
+   repos/apache/superset/contents/...?ref=4.1.2`, the pinned tag): every
+   `pie`/`gauge_chart` params key, the `THEME_OVERRIDES` shape, and the
+   `x_axis` + `groupby` co-occurrence for `echarts_timeseries_line` -- see
+   "What changed" above for specifics.
+6. **`uvx ruff check`**: clean on `import_assets.py` and both
+   `superset_config.py` files (0 errors after the `chmod +x` fix).
+7. **NOT done** (explicitly out of scope, per the plan's constraints):
+   `dbt build` against shared gold; live `POST /api/v1/assets/import/`
+   against the running `ca-edu-dev-eus-01-superset` Container App; the
+   `superset_config.py`/`THEME_OVERRIDES` image rebuild + Container App
+   revision restart. All three require either a shared-state mutation or an
+   operator action documented above/in `docs/validation/`.
+
+### Still UNTESTED / best-effort (in addition to slice H's list above)
+
+- **Everything about `intervention_impact`'s actual rendered output**: there
+  is no data yet (Stream B pending), so column-value assumptions (e.g. that
+  `period` only ever takes `pre`/`post`/`control`) are taken on faith from
+  the frozen contract, not observed.
+- **The dashboard-level Markdown tile** (`type: MARKDOWN`): hand-authored
+  from the standard Superset dashboard-component schema (same family as the
+  `ROW`/`CHART`/`HEADER` types already in this bundle), not verified via a
+  live export -- same caveat class as the `position` grid JSON in slice H's
+  list.
+- **`gauge_chart` end-to-end rendering**: params keys are confirmed real (see
+  above), but the chart has never actually been opened in a running
+  Superset, so subtleties like whether `intervals`/`interval_color_indices`
+  need to sum to `max_val` in a specific way are unverified.
+- **THEME_OVERRIDES' visual effect**: confirmed as a real, correctly-shaped
+  config key against the pinned source, but never actually rendered (needs
+  the container rebuild/redeploy operator step above).

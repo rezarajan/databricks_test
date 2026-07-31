@@ -1,0 +1,39 @@
+slice_name: Intervention Detail by School
+description: 'PENDING STREAM B: raw passthrough of gold.mart_intervention_impact,
+  one row per school x metric_date -- no aggregation applied. Not built yet -- see
+  dataset description.'
+certified_by: null
+certification_details: null
+viz_type: table
+params:
+  viz_type: table
+  query_mode: raw
+  all_columns:
+  - school_name
+  - district_name
+  - school_profile
+  - is_treated
+  - intervention_type
+  - intervention_start
+  - metric_date
+  - months_since_start
+  - period
+  - attendance_rate
+  - assessment_avg
+  - enrolled_students
+  groupby: []
+  metrics: []
+  adhoc_filters: []
+  row_limit: 500
+  server_page_length: 25
+  include_search: true
+  table_timestamp_format: smart_date
+  order_by_cols:
+  - '["metric_date", false]'
+query_context: null
+cache_timeout: null
+uuid: e88faec3-1faa-519c-9d0f-560be1dedc44
+version: 1.0.0
+dataset_uuid: baa4bc81-ce0c-54dc-8c0b-a22a14565f5e
+is_managed_externally: false
+external_url: null

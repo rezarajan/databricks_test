@@ -1,0 +1,28 @@
+slice_name: Pre / Post / Control Comparison
+description: 'PENDING STREAM B: difference-in-differences style bar -- attendance_rate
+  and assessment_avg rolled up by period (pre / post / control), from gold.mart_intervention_impact.
+  Not built yet -- see dataset description. Categorical x_axis + empty groupby, the
+  established working pattern from f458964 (x_axis: period, groupby: []); no y_axis_format
+  set because the two metrics use different scales (0-1 rate vs 0-100 score), same
+  as dq_bar_checks_by_layer which also omits it for a 2-metric bar.'
+certified_by: null
+certification_details: null
+viz_type: echarts_timeseries_bar
+params:
+  viz_type: echarts_timeseries_bar
+  metrics:
+  - attendance_rate
+  - assessment_avg
+  x_axis: period
+  groupby: []
+  adhoc_filters: []
+  row_limit: 50
+  show_legend: true
+  rich_tooltip: true
+query_context: null
+cache_timeout: null
+uuid: c451e80e-8649-5d7e-b189-34463041c301
+version: 1.0.0
+dataset_uuid: baa4bc81-ce0c-54dc-8c0b-a22a14565f5e
+is_managed_externally: false
+external_url: null

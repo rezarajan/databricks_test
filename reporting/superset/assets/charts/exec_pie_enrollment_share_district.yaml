@@ -1,0 +1,38 @@
+slice_name: Enrollment Share by District
+description: >-
+  Share of total enrolled_count by district, from rpt_district_attendance
+  (gold.mart_metrics_attendance_district joined to gold.dim_district for the label
+  -- same virtual dataset the district-comparison bar already uses). enrolled_count
+  is the dataset's existing MAX-alias metric (grain-unique per district x academic_year),
+  no new business math. params keys (metric, groupby, donut, innerRadius, outerRadius,
+  show_labels, labels_outside, label_type, number_format, show_legend, legendType,
+  legendOrientation) all confirmed present in the real
+  plugin-chart-echarts/src/Pie/controlPanel.tsx + shared legendSection controls from
+  the pinned apache/superset:4.1.2 tag, not guessed.
+certified_by: null
+certification_details: null
+viz_type: pie
+params:
+  viz_type: pie
+  metric: enrolled_count
+  groupby:
+  - district_name
+  adhoc_filters: []
+  row_limit: 50
+  donut: true
+  innerRadius: 40
+  outerRadius: 70
+  show_labels: true
+  labels_outside: true
+  label_type: key_value_percent
+  number_format: SMART_NUMBER
+  show_legend: true
+  legendType: scroll
+  legendOrientation: top
+query_context: null
+cache_timeout: null
+uuid: 4667c91e-260a-5f4e-ac5c-2c142af01be5
+version: 1.0.0
+dataset_uuid: 5b33cc71-5532-531c-bebc-2aef537c4219
+is_managed_externally: false
+external_url: null

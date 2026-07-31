@@ -1,0 +1,248 @@
+table_name: mart_intervention_impact
+schema: gold
+catalog: null
+database_uuid: a5bf93fa-fcb1-5a6c-a21c-b57bd146bbd4
+main_dttm_col: metric_date
+description: >-
+  PENDING STREAM B -- gold.mart_intervention_impact does not exist yet (live-verified
+  31 Jul 2026 via `SHOW TABLES IN lakehouse.gold` against the real Databricks warehouse:
+  absent). This dataset/its charts/the Intervention Impact dashboard are pre-built
+  against the frozen signature in docs/plans/phase-next.md ("SHARED INTERFACE" section)
+  so Stream F can ship in parallel with Stream B; they will start returning data the
+  moment the mart lands, no asset changes required. One row per (school_id, metric_date),
+  monthly grain. NOTE: the frozen contract types school_id as `string`, but the existing
+  gold.dim_school.school_id is `bigint` at time of writing -- carried through verbatim
+  per the frozen signature; reconcile if Stream B's mart ends up emitting bigint instead.
+default_endpoint: null
+offset: 0
+cache_timeout: null
+sql: null
+params: null
+template_params: null
+filter_select_enabled: true
+fetch_values_predicate: null
+extra: null
+normalize_columns: false
+always_filter_main_dttm: false
+uuid: baa4bc81-ce0c-54dc-8c0b-a22a14565f5e
+metrics:
+- metric_name: school_count
+  verbose_name: Schools (count)
+  metric_type: null
+  expression: COUNT(DISTINCT school_id)
+  description: null
+  d3format: null
+  currency: null
+  extra: '{}'
+  warning_text: null
+- metric_name: treated_school_count
+  verbose_name: Treated Schools (count)
+  metric_type: null
+  expression: "COUNT(DISTINCT CASE WHEN is_treated THEN school_id END)"
+  description: null
+  d3format: null
+  currency: null
+  extra: '{}'
+  warning_text: null
+- metric_name: control_school_count
+  verbose_name: Control Schools (count)
+  metric_type: null
+  expression: "COUNT(DISTINCT CASE WHEN NOT is_treated THEN school_id END)"
+  description: null
+  d3format: null
+  currency: null
+  extra: '{}'
+  warning_text: null
+- metric_name: enrolled_students
+  verbose_name: Enrolled Students
+  metric_type: null
+  expression: SUM(enrolled_students)
+  description: Grain-correct rollup -- one row per school x metric_date, so summing
+    across schools for a given date is a plain total, not a recomputation.
+  d3format: null
+  currency: null
+  extra: '{}'
+  warning_text: null
+- metric_name: attendance_rate
+  verbose_name: Attendance Rate
+  metric_type: null
+  expression: "SUM(attendance_rate * enrolled_students) * 1.0 / NULLIF(SUM(enrolled_students), 0)"
+  description: Enrollment-weighted rollup of the mart's own school-level attendance_rate
+    (documented approximation, same pattern as agg_assessment_school.avg_assessment_pct
+    in this bundle -- the frozen signature has no underlying present/recorded-count
+    columns at this grain to weight exactly, so enrolled_students is used as the weight).
+    The rate's definition itself stays in dbt.
+  d3format: .1%
+  currency: null
+  extra: '{}'
+  warning_text: null
+- metric_name: assessment_avg
+  verbose_name: Assessment Avg
+  metric_type: null
+  expression: "SUM(assessment_avg * enrolled_students) * 1.0 / NULLIF(SUM(enrolled_students), 0)"
+  description: Enrollment-weighted rollup, same caveat as the attendance_rate metric
+    above -- an approximation when grouped coarser than one school.
+  d3format: .1%
+  currency: null
+  extra: '{}'
+  warning_text: null
+columns:
+- column_name: school_id
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: VARCHAR
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: null
+  description: 'FK dim_school. Frozen signature types this as string; see dataset description.'
+  python_date_format: null
+  extra: '{}'
+- column_name: school_name
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: VARCHAR
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+- column_name: district_name
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: VARCHAR
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: null
+  description: null
+  python_date_format: null
+  extra: '{}'
+- column_name: school_profile
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: VARCHAR
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: null
+  description: "Archetype: thriving / steady / struggling / turnaround (Stream B)."
+  python_date_format: null
+  extra: '{}'
+- column_name: is_treated
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: BOOLEAN
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: null
+  description: Whether this school received an intervention.
+  python_date_format: null
+  extra: '{}'
+- column_name: intervention_type
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: VARCHAR
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: null
+  description: Null for control schools.
+  python_date_format: null
+  extra: '{}'
+- column_name: intervention_start
+  verbose_name: null
+  is_dttm: true
+  is_active: true
+  type: DATE
+  advanced_data_type: null
+  groupby: false
+  filterable: true
+  expression: null
+  description: Null for control schools.
+  python_date_format: null
+  extra: '{}'
+- column_name: metric_date
+  verbose_name: null
+  is_dttm: true
+  is_active: true
+  type: DATE
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: null
+  description: Monthly grain (first of month).
+  python_date_format: null
+  extra: '{}'
+- column_name: months_since_start
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: BIGINT
+  advanced_data_type: null
+  groupby: false
+  filterable: true
+  expression: null
+  description: Signed; negative = pre-intervention; null if control.
+  python_date_format: null
+  extra: '{}'
+- column_name: period
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: VARCHAR
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: null
+  description: "pre / post / control."
+  python_date_format: null
+  extra: '{}'
+- column_name: attendance_rate
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: DOUBLE
+  advanced_data_type: null
+  groupby: false
+  filterable: true
+  expression: null
+  description: "0-1, KPI #1."
+  python_date_format: null
+  extra: '{}'
+- column_name: assessment_avg
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: DOUBLE
+  advanced_data_type: null
+  groupby: false
+  filterable: true
+  expression: null
+  description: "0-100, KPI #2."
+  python_date_format: null
+  extra: '{}'
+- column_name: enrolled_students
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: BIGINT
+  advanced_data_type: null
+  groupby: false
+  filterable: true
+  expression: null
+  description: Context.
+  python_date_format: null
+  extra: '{}'
+version: 1.0.0
+is_managed_externally: false
+external_url: null
