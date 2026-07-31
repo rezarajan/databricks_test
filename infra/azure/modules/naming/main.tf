@@ -68,6 +68,18 @@ locals {
     identity_workload           = "id-${local.prefix}-workload"
     identity_superset           = "id-${local.prefix}-superset"
     unity_catalog               = "lakehouse"
+
+    # Stream D -- Briefer (docs/plans/phase-next.md). Its own Container Apps
+    # Environment (isolated blast radius from Superset's, matching the
+    # per-stream "distinct resource names" rule) hosting three resources: the
+    # user-facing app tier (nginx+web+api+ai sidecars), the Python/Jupyter
+    # execution runtime (where Databricks python-block queries actually run),
+    # and a one-shot Prisma migration job.
+    briefer_container_apps_env = "cae-${local.prefix}-briefer"
+    briefer_app                = "ca-${local.prefix}-briefer"
+    briefer_jupyter_app        = "ca-${local.prefix}-briefer-jupyter"
+    briefer_migrate_job        = "caj-${local.prefix}-briefer-migrate"
+    identity_briefer           = "id-${local.prefix}-briefer"
   }
 
   common_tags = merge(

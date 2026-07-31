@@ -144,12 +144,22 @@ module "postgres" {
   private_dns_zone_id_postgres = module.network.private_dns_zone_ids["postgres"]
   key_vault_id                 = module.key_vault.id
 
-  sku_name                   = var.postgres_sku_name
-  extra_databases            = ["sis"]
+  sku_name = var.postgres_sku_name
+  # "sis" = the CDC source DB. "briefer" = Briefer's own app metadata DB
+  # (Stream D, docs/plans/phase-next.md) -- reuses this shared server instead
+  # of standing up a second Flexible Server; see
+  # infra/azure/modules/briefer-runtime/README.md "Postgres" for the
+  # trade-off writeup.
+  extra_databases            = ["sis", "briefer"]
   enable_logical_replication = true
   bootstrap_public_access    = var.postgres_bootstrap_open
   log_analytics_workspace_id = module.log_analytics.id
   enable_diagnostics         = true
+  # Briefer's own `add_embedding_to_datasource_schema_table` Prisma migration
+  # runs `CREATE EXTENSION IF NOT EXISTS vector;` -- Azure Postgres Flexible
+  # Server requires the extension allow-listed server-wide first. Additive/
+  # harmless to other databases on this server (Superset, sis) that don't use it.
+  azure_extensions = ["VECTOR"]
 }
 
 module "redis" {
@@ -273,6 +283,20 @@ locals {
       scope                = module.key_vault.id
     },
   ]
+
+  # Stream D -- Briefer. Same least-privilege shape as Superset's.
+  briefer_role_assignments = [
+    {
+      principal_key        = "briefer"
+      role_definition_name = "AcrPull"
+      scope                = module.acr.id
+    },
+    {
+      principal_key        = "briefer"
+      role_definition_name = "Key Vault Secrets User"
+      scope                = module.key_vault.id
+    },
+  ]
 }
 
 module "identity" {
@@ -284,14 +308,16 @@ module "identity" {
 
   identities = {
     superset = module.naming.names["identity_superset"]
+    briefer  = module.naming.names["identity_briefer"]
   }
 
   # Order matters: the identity module keys assignments by list index, so the
   # delegator MUST stay last to keep existing keys (containers 0-4, Superset
-  # 5-6) stable and take index 7 for itself.
+  # 5-6) stable; Briefer's pair takes 7-8, delegator moves to 9.
   role_assignments = concat(
     local.storage_role_assignments,
     local.superset_role_assignments,
+    local.briefer_role_assignments,
     local.storage_delegator_role_assignment,
   )
 }
@@ -354,4 +380,58 @@ module "superset" {
   databricks_host            = module.databricks_workspace.workspace_url
   databricks_http_path       = module.databricks_sql.odbc_params[0].path
   # databricks_catalog / databricks_schema left at module defaults ("lakehouse" / "gold").
+}
+
+# Stream D -- Briefer (docs/plans/phase-next.md). Own Databricks PAT (not
+# shared with Superset's) so each UI's credential can be rotated/revoked
+# independently -- same out-of-band-minted, KV-stored, DEMO-shortcut pattern
+# as data.azurerm_key_vault_secret.databricks_pat above. Consumed by
+# edu_lakehouse.py inside the Briefer jupyter runtime, not by the app tier
+# (Python blocks execute in jupyter, not api/web).
+data "azurerm_key_vault_secret" "databricks_briefer_pat" {
+  name         = "databricks-briefer-pat"
+  key_vault_id = module.key_vault.id
+}
+
+module "briefer" {
+  source = "../../modules/briefer-runtime"
+
+  name_environment = module.naming.names["briefer_container_apps_env"]
+  name_app         = module.naming.names["briefer_app"]
+  name_jupyter_app = module.naming.names["briefer_jupyter_app"]
+  name_migrate_job = module.naming.names["briefer_migrate_job"]
+
+  resource_group_name = local.resource_group_name
+  location            = var.location
+  tags                = module.naming.tags
+
+  subnet_id_apps             = module.network.subnet_ids["apps"]
+  log_analytics_workspace_id = module.log_analytics.id
+  ingress_external           = var.briefer_ingress_external
+
+  acr_login_server = module.acr.login_server
+  image_web        = "${module.acr.login_server}/${var.briefer_image_repository_prefix}-web:${var.briefer_image_tag}"
+  image_api        = "${module.acr.login_server}/${var.briefer_image_repository_prefix}-api:${var.briefer_image_tag}"
+  image_ai         = "${module.acr.login_server}/${var.briefer_image_repository_prefix}-ai:${var.briefer_image_tag}"
+  image_jupyter    = "${module.acr.login_server}/${var.briefer_image_repository_prefix}-jupyter:${var.briefer_jupyter_image_tag}"
+
+  user_assigned_identity_id = module.identity.identity_ids["briefer"]
+  key_vault_id              = module.key_vault.id
+
+  postgres_host               = module.postgres.server_fqdn
+  postgres_db                 = "briefer"
+  postgres_user               = module.postgres.administrator_login
+  postgres_password_secret_id = module.postgres.admin_password_secret_id
+
+  app_min_replicas     = var.briefer_min_replicas
+  app_max_replicas     = var.briefer_max_replicas
+  jupyter_min_replicas = var.briefer_jupyter_replicas
+  jupyter_max_replicas = var.briefer_jupyter_replicas
+
+  # Databricks SQL warehouse connection, wired onto the jupyter runtime (see
+  # module README "api <-> jupyter"). Same workspace/warehouse Superset uses.
+  databricks_token_secret_id = data.azurerm_key_vault_secret.databricks_briefer_pat.id
+  databricks_host            = module.databricks_workspace.workspace_url
+  databricks_http_path       = module.databricks_sql.odbc_params[0].path
+  # databricks_catalog left at module default ("lakehouse").
 }

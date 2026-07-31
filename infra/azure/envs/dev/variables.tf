@@ -299,3 +299,49 @@ variable "superset_max_replicas" {
   type        = number
   default     = 2
 }
+
+# ---------------------------------------------------------------------------
+# Briefer (Stream D, docs/plans/phase-next.md)
+# ---------------------------------------------------------------------------
+
+variable "briefer_image_repository_prefix" {
+  description = "ACR repository prefix (without registry host) Briefer's first-party images are pushed to -- combined with -web/-api/-ai/-jupyter, e.g. \"briefer-web\"."
+  type        = string
+  default     = "briefer"
+}
+
+variable "briefer_image_tag" {
+  description = "Image tag for briefer-web/briefer-api/briefer-ai. Pinned to the newest tag published by briefercloud on Docker Hub as of 2026-07-31 -- see infra/azure/modules/briefer-runtime/README.md \"Images\" for the maintenance-risk note (no pushes since March 2025)."
+  type        = string
+  default     = "v0.0.111"
+}
+
+variable "briefer_jupyter_image_tag" {
+  description = "Image tag for the DERIVED jupyter image (reporting/briefer/jupyter-image/Dockerfile bakes edu_lakehouse.py + databricks-sql-connector onto briefercloud/briefer-jupyter:v0.0.111) -- not the upstream tag verbatim."
+  type        = string
+  default     = "v0.0.111-edu"
+}
+
+variable "briefer_ingress_external" {
+  description = "Expose Briefer externally. false keeps ingress internal to the VNet."
+  type        = bool
+  default     = false
+}
+
+variable "briefer_min_replicas" {
+  description = "Minimum Briefer app-tier replicas."
+  type        = number
+  default     = 1
+}
+
+variable "briefer_max_replicas" {
+  description = "Maximum Briefer app-tier replicas."
+  type        = number
+  default     = 2
+}
+
+variable "briefer_jupyter_replicas" {
+  description = "Briefer Jupyter runtime replica count (min=max -- kernel state isn't safely shardable, see briefer-runtime/variables.tf)."
+  type        = number
+  default     = 1
+}
