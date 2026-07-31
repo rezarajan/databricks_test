@@ -1,6 +1,6 @@
 with source as (
 
-    select * from {{ source('bronze', 'school_district_map') }}
+    {{ bronze_source('school_district_map') }}
 
 ),
 

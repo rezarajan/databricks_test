@@ -13,7 +13,7 @@
 
 with source as (
 
-    select * from {{ source('bronze', 'attendance_events') }}
+    {{ bronze_source('attendance_events', loaded_at_column='updated_at') }}
 
 ),
 

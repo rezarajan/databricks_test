@@ -1,16 +1,31 @@
 # Live CDC ingestion (edu-cdc): Postgres wal2json logical decoding -> Delta bronze.
 #
-# WHY NOT LAKEFLOW CONNECT: the managed Lakeflow Connect Postgres CDC connector
-# is a preview gated at the workspace level ("CDC: This mode is not available in
-# this workspace" / "contact Databricks account team to enroll"). It is NOT
-# self-serve (no account/workspace Previews toggle) and NOT enable-able via API/
-# Terraform, which violates the fully-automatable requirement. So we run the
-# project's OWN proven CDC engine (ingestion/cdc, `edu-cdc`) instead. It produces
-# the IDENTICAL CDC envelope (platform/contracts/cdc-envelope.md), so no dbt change.
+# STATUS (2026-07-31): SUPERSEDED as the primary ingestion path by the GA
+# Lakeflow Connect QUERY-BASED Postgres connector (infra/azure/envs/dev/lakeflow_ingestion.tf).
+# This job is kept PAUSED as a documented fallback -- see
+# docs/lakeflow-query-ingestion-runbook.md for when/how to fail back to it.
 #
-# The gated Lakeflow gateway/ingestion pipelines + UC connection were retired
-# (see scratchpad lakeflow_ingestion.tf.retired). Re-enable them if Databricks
-# enrolls the account in the preview (production-faithful path).
+# WHY NOT LAKEFLOW CONNECT (history): the managed Lakeflow Connect Postgres
+# CDC (gateway + replication-slot) connector is STILL a preview gated at the
+# workspace level ("CDC: This mode is not available in this workspace" /
+# "contact Databricks account team to enroll") as of 2026-07-31 -- verified
+# against https://learn.microsoft.com/en-us/azure/databricks/ingestion/lakeflow-connect/postgresql-pipeline,
+# which still carries the Public Preview banner. It is NOT self-serve and NOT
+# enable-able via API/Terraform, which is why this self-hosted CDC engine
+# (ingestion/cdc, `edu-cdc`) was built in the first place: it produces the
+# IDENTICAL CDC envelope (platform/contracts/cdc-envelope.md), so no dbt
+# change was needed.
+#
+# That gated CDC-connector attempt (gateway/ingestion pipelines + UC
+# connection) was retired (see scratchpad lakeflow_ingestion.tf.retired
+# referenced from earlier history) and is NOT what lakeflow_ingestion.tf
+# implements now. The connector adopted in lakeflow_ingestion.tf is a
+# DIFFERENT one -- QUERY-BASED, not CDC -- which is confirmed GA (no preview
+# banner, no enrollment gate) and lands current-row state instead of an
+# r/c/u/d envelope. See that file's header comment for the full network-path
+# and bronze-semantics rationale. Re-enable THIS job (flip `pause_status` to
+# "UNPAUSED") only if you need true CDC fidelity (full change history, hard
+# deletes) back, or if the query-based pipeline is broken.
 
 resource "databricks_notebook" "cdc_stream" {
   provider = databricks.workspace

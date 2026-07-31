@@ -72,6 +72,12 @@ variable "uc_sis_source_database" {
   default     = "sis"
 }
 
+variable "lakeflow_query_ingestion_interval_minutes" {
+  description = "Refresh cadence (minutes) for the Lakeflow Connect query-based ingestion pipeline's schedule job (edu-sis-query-ingestion-schedule). Query-based ingestion is scheduled, not continuous; 15 minutes balances near-real-time demo freshness against serverless pipeline run cost."
+  type        = number
+  default     = 15
+}
+
 variable "git_repo_url" {
   description = "Public Git repo URL the Databricks Git folder tracks (demo uses the public GitHub mirror — no credential needed). Production reverts to a private Azure DevOps repo + Entra-federated SP access."
   type        = string
@@ -199,9 +205,9 @@ variable "uc_existing_metastore_id" {
 }
 
 variable "uc_schemas" {
-  description = "Schemas to create in the lakehouse catalog."
+  description = "Schemas to create in the lakehouse catalog. `bronze_current` holds the Lakeflow Connect query-based connector's current-row-state landing tables (see lakeflow_ingestion.tf) -- distinct from `bronze`, which the paused edu-cdc fallback job owns (r/c/u/d envelope tables)."
   type        = list(string)
-  default     = ["bronze", "silver", "gold", "dq"]
+  default     = ["bronze", "bronze_current", "silver", "gold", "dq"]
 }
 
 variable "uc_catalog_grants" {

@@ -275,3 +275,99 @@ sources:
           - name: _cdc_lsn
           - name: _cdc_extracted_at
           - name: _cdc_source_table
+
+  # ---------------------------------------------------------------------------
+  # Stream A (feat/ingestion-lakeflow-query): the GA Lakeflow Connect
+  # QUERY-BASED Postgres connector's landing zone. See
+  # infra/azure/envs/dev/lakeflow_ingestion.tf and
+  # docs/lakeflow-query-ingestion-runbook.md for the full rationale.
+  #
+  # Physically DISTINCT from `bronze` -- the CDC fallback job owns that
+  # schema's r/c/u/d envelope tables and stays untouched. These tables hold
+  # ONLY the raw source columns: one row per primary key (SCD_TYPE_1 upsert),
+  # no `_cdc_*` envelope (the concept doesn't apply -- see
+  # macros/bronze_source.sql, which is the ONLY place dbt reads this source;
+  # no staging model references `source('bronze_current', ...)` directly).
+  - name: bronze_current
+    description: >-
+      Current-row-state landing zone for the Lakeflow Connect query-based
+      Postgres connector (edu-sis-query-ingestion pipeline). One row per
+      source primary key, upserted (SCD_TYPE_1) on each scheduled pipeline
+      run; no per-change history, no hard-delete tombstones (the accepted
+      query-based trade-off -- see the runbook). Source-column fidelity is
+      preserved exactly like `bronze` (injected DQ defects copied verbatim,
+      never cleansed); only accessed via bronze_source()
+      (macros/bronze_source.sql) when `var('lakeflow_ingestion_mode') ==
+      'lakeflow_query'`.
+    database: lakehouse
+    schema: bronze_current
+    loader: lakeflow-connect-query-based
+    meta:
+      owner: data-platform
+      domain: education
+
+    tables:
+      - name: districts
+        description: Native Lakeflow Connect landing table for sis.districts (current state only).
+        loaded_at_field: updated_at
+        freshness: null # reference/dimension data, rarely changes
+
+      - name: schools
+        description: Native Lakeflow Connect landing table for sis.schools (current state only).
+        loaded_at_field: updated_at
+        freshness: null
+
+      - name: school_district_map
+        description: >-
+          Native Lakeflow Connect landing table for sis.school_district_map.
+          No cursor column configured (sis.school_district_map has no
+          timestamp column at all -- hard dependency on Stream B,
+          feat/datagen-profiles-interventions); the pipeline full-refreshes
+          this table every scheduled run instead of tracking it incrementally.
+        freshness: null
+
+      - name: students
+        description: Native Lakeflow Connect landing table for sis.students (current state only).
+        loaded_at_field: updated_at
+        freshness: null
+
+      - name: classes
+        description: Native Lakeflow Connect landing table for sis.classes (current state only).
+        loaded_at_field: updated_at
+        freshness: null
+
+      - name: enrollments
+        description: Native Lakeflow Connect landing table for sis.enrollments (current state only).
+        loaded_at_field: updated_at
+        freshness:
+          warn_after: {count: 1, period: hour}
+          error_after: {count: 6, period: hour}
+
+      - name: attendance_events
+        description: >-
+          Native Lakeflow Connect landing table for sis.attendance_events
+          (current state only). Highest-volume transactional table.
+        loaded_at_field: updated_at
+        freshness:
+          warn_after: {count: 1, period: hour}
+          error_after: {count: 6, period: hour}
+
+      - name: assessments
+        description: Native Lakeflow Connect landing table for sis.assessments (current state only).
+        loaded_at_field: updated_at
+        freshness: null
+
+      - name: assessment_results
+        description: Native Lakeflow Connect landing table for sis.assessment_results (current state only).
+        loaded_at_field: updated_at
+        freshness:
+          warn_after: {count: 1, period: hour}
+          error_after: {count: 6, period: hour}
+
+      - name: dq_injected_defects
+        description: >-
+          Native Lakeflow Connect landing table for sis.dq_injected_defects.
+          Cursor column is `injected_at` (not `updated_at` -- this table has
+          no updated_at column; it is an append-only ground-truth log).
+        loaded_at_field: injected_at
+        freshness: null
