@@ -67,3 +67,8 @@ output "superset_init_job_id" {
   description = "Superset init job resource ID — trigger with `az containerapp job start` after first apply."
   value       = module.superset.init_job_id
 }
+
+output "dashapp_fqdn" {
+  description = "Dashapp Container App ingress FQDN."
+  value       = module.dashapp.app_fqdn
+}

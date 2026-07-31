@@ -65,8 +65,10 @@ locals {
     container_apps_env          = "cae-${local.prefix}"
     superset_app                = "ca-${local.prefix}-superset"
     superset_init_job           = "caj-${local.prefix}-superset-init"
+    dashapp_app                 = "ca-${local.prefix}-dashapp"
     identity_workload           = "id-${local.prefix}-workload"
     identity_superset           = "id-${local.prefix}-superset"
+    identity_dashapp            = "id-${local.prefix}-dashapp"
     unity_catalog               = "lakehouse"
   }
 

@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+/* Two built-in DaisyUI themes: a clean light default for daytime dashboard
+ * use, and a dark theme that respects the OS/browser preference. Chart
+ * series colors are handled separately (lib/palette.ts) against a validated
+ * categorical palette rather than the theme's own accent colors, so data
+ * identity stays constant across theme switches. */
+@plugin "daisyui" {
+  themes: corporate --default, business --prefersdark;
+}
+
+@layer base {
+  html {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+
+  /* Tabular figures for anything that must align in a column: tables and
+   * axis ticks. Large standalone numbers (stat tiles) keep proportional
+   * figures — set explicitly on those components instead. */
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}

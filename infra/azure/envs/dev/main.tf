@@ -273,6 +273,24 @@ locals {
       scope                = module.key_vault.id
     },
   ]
+
+  # Same least-privilege shape as Superset's, for the dashapp's own
+  # workload identity (Stream E: reporting/dashapp). Appended AFTER the
+  # storage delegator (which the pre-existing comment above pins as last) so
+  # it only ever takes new trailing indices and never renumbers an existing
+  # grant.
+  dashapp_role_assignments = [
+    {
+      principal_key        = "dashapp"
+      role_definition_name = "AcrPull"
+      scope                = module.acr.id
+    },
+    {
+      principal_key        = "dashapp"
+      role_definition_name = "Key Vault Secrets User"
+      scope                = module.key_vault.id
+    },
+  ]
 }
 
 module "identity" {
@@ -284,15 +302,18 @@ module "identity" {
 
   identities = {
     superset = module.naming.names["identity_superset"]
+    dashapp  = module.naming.names["identity_dashapp"]
   }
 
   # Order matters: the identity module keys assignments by list index, so the
-  # delegator MUST stay last to keep existing keys (containers 0-4, Superset
-  # 5-6) stable and take index 7 for itself.
+  # delegator MUST stay last among the pre-existing entries to keep those
+  # keys (containers 0-4, Superset 5-6) stable at index 7. dashapp's grants
+  # are newly appended and only ever take new trailing indices (8-9).
   role_assignments = concat(
     local.storage_role_assignments,
     local.superset_role_assignments,
     local.storage_delegator_role_assignment,
+    local.dashapp_role_assignments,
   )
 }
 
@@ -354,4 +375,42 @@ module "superset" {
   databricks_host            = module.databricks_workspace.workspace_url
   databricks_http_path       = module.databricks_sql.odbc_params[0].path
   # databricks_catalog / databricks_schema left at module defaults ("lakehouse" / "gold").
+}
+
+# Stream E: bespoke Next.js/Tailwind/DaisyUI dashboard (reporting/dashapp/).
+# Deploys onto the SAME Consumption Container Apps Environment Superset
+# already stands up (module.superset.environment_id) as its own Container
+# App -- distinct name, identity, image, and scale policy, no second
+# environment. Talks to Databricks over the REST Statement Execution API
+# (host + warehouse_id only, no http_path/ODBC) with a KV-backed token that
+# never leaves the server -- see infra/azure/modules/dashapp-runtime/README.md.
+module "dashapp" {
+  source = "../../modules/dashapp-runtime"
+
+  name_app = module.naming.names["dashapp_app"]
+
+  resource_group_name = local.resource_group_name
+  location            = var.location
+  tags                = module.naming.tags
+
+  container_app_environment_id = module.superset.environment_id
+
+  image            = "${module.acr.login_server}/${var.dashapp_image_repository}:${var.dashapp_image_tag}"
+  acr_login_server = module.acr.login_server
+
+  user_assigned_identity_id = module.identity.identity_ids["dashapp"]
+  key_vault_id              = module.key_vault.id
+
+  databricks_host         = module.databricks_workspace.workspace_url
+  databricks_warehouse_id = module.databricks_sql.id
+  # databricks_catalog / *_schema left at module defaults ("lakehouse" / "gold" / "dq").
+
+  # DEMO SHORTCUT: reuses the same out-of-band PAT Superset uses (see the
+  # data source above). PRODUCTION: OAuth M2M against the runner SP --
+  # tracked in the module README, not wired here.
+  databricks_token_secret_id = data.azurerm_key_vault_secret.databricks_pat.id
+
+  min_replicas     = var.dashapp_min_replicas
+  max_replicas     = var.dashapp_max_replicas
+  ingress_external = var.dashapp_ingress_external
 }

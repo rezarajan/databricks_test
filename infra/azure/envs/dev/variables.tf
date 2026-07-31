@@ -299,3 +299,37 @@ variable "superset_max_replicas" {
   type        = number
   default     = 2
 }
+
+# ---------------------------------------------------------------------------
+# Dashapp (Stream E — bespoke Next.js/Tailwind/DaisyUI dashboard)
+# ---------------------------------------------------------------------------
+
+variable "dashapp_image_repository" {
+  description = "ACR repository (without registry host) the dashapp image is pushed to."
+  type        = string
+  default     = "dashapp"
+}
+
+variable "dashapp_image_tag" {
+  description = "Dashapp image tag. Matches reporting/dashapp/package.json's version until a CI pipeline mints immutable tags."
+  type        = string
+  default     = "0.1.0"
+}
+
+variable "dashapp_ingress_external" {
+  description = "Expose the dashapp externally. false keeps ingress internal to the VNet."
+  type        = bool
+  default     = false
+}
+
+variable "dashapp_min_replicas" {
+  description = "Minimum dashapp replicas. 0 allows scale-to-zero for a demo/dev app."
+  type        = number
+  default     = 0
+}
+
+variable "dashapp_max_replicas" {
+  description = "Maximum dashapp replicas."
+  type        = number
+  default     = 2
+}
