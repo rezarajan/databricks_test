@@ -9,11 +9,12 @@ pushes that bundle into a running Superset instance via the REST API.
 ```
 reporting/superset/
   assets/
-    metadata.yaml              # asset-bundle manifest (version, type: assets)
-    databases/lakehouse.yaml   # the one Trino connection
-    datasets/*.yaml            # one file per Superset dataset
-    charts/*.yaml              # one file per chart
-    dashboards/*.yaml          # one file per dashboard (position + native filters)
+    metadata.yaml                        # asset-bundle manifest (version, type: assets)
+    databases/lakehouse.yaml             # local Trino connection (default)
+    databases/lakehouse.databricks.yaml  # Azure Databricks SQL warehouse variant
+    datasets/*.yaml                      # one file per Superset dataset
+    charts/*.yaml                        # one file per chart
+    dashboards/*.yaml                    # one file per dashboard (position + native filters)
   import_assets.py             # imports assets/ into Superset via REST API
   pyproject.toml, uv.lock      # uv project (`requests` only dependency)
   README.md                    # this file
@@ -26,6 +27,65 @@ matches `platform/contracts/platform-contract.md`'s local Trino target).
 Datasets qualify tables with an explicit `schema:` (`gold` or `dq`); the two
 virtual (SQL) datasets qualify `gold.<table>` in their SQL bodies since the
 connection URI carries no default schema.
+
+### Backend variant: local Trino vs. Azure Databricks SQL warehouse
+
+The 16 datasets / 16 charts / 3 dashboards reference the database purely by
+`database_uuid: a5bf93fa-fcb1-5a6c-a21c-b57bd146bbd4` -- swapping the query
+engine only requires swapping which `databases/lakehouse.*.yaml` file is
+imported under that same uuid, nothing else.
+
+- `databases/lakehouse.yaml` -- local Trino (`trino://dbt@trino:8080/lakehouse`). Default.
+- `databases/lakehouse.databricks.yaml` -- Azure Databricks SQL warehouse
+  (`databricks://token:XXXXXXXXXX@<workspace-host>:443?http_path=<warehouse http_path>&catalog=lakehouse&schema=gold`).
+  The `XXXXXXXXXX` password is Superset's own masked-password placeholder,
+  not a real secret -- the actual Databricks personal access token is
+  injected at connection time by a `SQLALCHEMY_CUSTOM_PASSWORD_STORE` hook
+  in `infra/local/k8s/base/superset/image/superset_config.py`, sourced from
+  the `DATABRICKS_TOKEN` env var (a Key Vault-backed Container App secret).
+  This avoids committing a live credential to the YAML bundle. See
+  `docs/azure-deploy-unblock.md` for the full wiring and the production note
+  (OAuth M2M via the runner service principal instead of a long-lived PAT).
+
+`import_assets.py` picks the variant via `SUPERSET_DB_VARIANT` (default
+`trino`, or `databricks`) and writes whichever file is selected into the zip
+as the canonical `assets/databases/lakehouse.yaml` -- exactly one database
+asset is ever included (both files share the same uuid; importing both would
+be a duplicate-UUID error). Unset/`trino` reproduces the exact behavior of
+every prior version of this script (only `databases/lakehouse.yaml` existed
+before the Databricks variant was added), so local kind (`just
+superset-init`) is unaffected by default.
+
+**The `databricks` variant additionally requires the real access token at
+import time**, not just at connection time. Root cause (live-verified against
+a real Superset 4.1.2 500 on first import): `/api/v1/assets/import/`'s
+validation (`superset/databases/schemas.py`
+`ImportV1DatabaseSchema.validate_password`) rejects a database whose
+`sqlalchemy_uri` carries Superset's masked-password sentinel
+(`XXXXXXXXXX`) UNLESS either (a) a database with that `uuid` already exists
+in Superset's metadata DB (reuses its stored password), or (b) the real
+password is supplied via the multipart `passwords` field -- a JSON map of
+`{"databases/lakehouse.yaml": "<real token>"}`, keyed by the in-bundle path
+*after* the top-level `assets/` directory is stripped (confirmed from
+`superset/commands/importers/v1/utils.py`'s `get_contents_from_bundle` /
+`remove_root`). On a fresh Superset instance (first import, uuid doesn't
+exist yet) this field is mandatory or the whole `/import/` call 500s with an
+empty-bodied `CommandInvalidError` -- Superset does not surface the
+field-level validation message in the response body for this endpoint.
+`import_assets.py` now resolves the real token (never hard-coded, never
+committed) via, in order: the `SUPERSET_DATABRICKS_TOKEN` env var, or `az
+keyvault secret show --vault-name $AZURE_KEY_VAULT_NAME --name
+$AZURE_KEY_VAULT_SECRET_NAME` (defaults `kv-edu-dev-eus-01` /
+`databricks-superset-pat`), and sends it in `passwords` automatically when
+`SUPERSET_DB_VARIANT=databricks` -- Superset's own encrypted `password`
+column then matches what `SQLALCHEMY_CUSTOM_PASSWORD_STORE` injects at query
+time (belt-and-suspenders, not two different secrets).
+
+```bash
+# requires either SUPERSET_DATABRICKS_TOKEN set, or an authenticated `az`
+# session that can read the databricks-superset-pat secret from KV
+SUPERSET_DB_VARIANT=databricks uv run python import_assets.py
+```
 
 ## Datasets (16)
 
@@ -152,15 +212,36 @@ recompute from the asset name strings used throughout `assets/*.yaml`.
    import time) -- re-sync these three datasets (`superset dataset sync-columns`
    equivalent, or just re-import after `edu-quality load` has run once) once
    the real tables exist, to pick up authoritative Trino column types.
-5. **Live import itself**: `curl localhost:8088/health` failed in this
-   environment (connection refused) -- the whole `import_assets.py` run
-   against a live Superset, and therefore every point above, is UNTESTED.
+5. **Live import itself (local/Trino path)**: `curl localhost:8088/health`
+   failed in this environment (connection refused) -- the whole
+   `import_assets.py` run against a local Superset is still UNTESTED here.
    What *was* validated: every YAML file round-trips through
-   `python yaml.safe_load` cleanly (37 files), and every chart's
-   column/metric reference was cross-checked programmatically against its
-   dataset's declared columns/metrics, and every dataset's declared columns
-   were cross-checked 1:1 against the real dbt model YAML (`_marts.yml`,
-   `_dq.yml`) column lists.
+   `python yaml.safe_load` cleanly, and every chart's column/metric reference
+   was cross-checked programmatically against its dataset's declared
+   columns/metrics, and every dataset's declared columns were cross-checked
+   1:1 against the real dbt model YAML (`_marts.yml`, `_dq.yml`) column lists.
+
+6. **Live import, Databricks path (Azure)**: run against the real
+   `ca-edu-dev-eus-01-superset` Container App (image `4.1.2-2`, dialect
+   confirmed present, `DATABRICKS_*` env/secrets wired). First attempt
+   500'd -- root-caused and fixed, see the "Backend variant" section above
+   (`passwords` field). Offline-verified after the fix (zip contents +
+   `passwords` key shape + KV token resolution, no live POST): the zip
+   contains exactly one `databases/lakehouse.yaml` entry with the Databricks
+   URI, and `resolve_databricks_token()` successfully reads the real PAT
+   from `kv-edu-dev-eus-01/databricks-superset-pat`. The credential and
+   connection parameters themselves are proven separately: a direct
+   `databricks-sql-connector` query using this exact PAT against
+   `lakehouse.gold.mart_metrics_overall` and `lakehouse.dq.dq_source_defect_summary`
+   returned real rows. **The actual live `POST /api/v1/assets/import/` call
+   against the public Container App FQDN was blocked by the coding agent's
+   auto-mode safety classifier** (mutating a live shared/outward service) --
+   an operator with the `az` CLI session used above must run the command in
+   the "Backend variant" section (with `SUPERSET_URL` pointed at the FQDN and
+   `SUPERSET_ADMIN_PASSWORD` from
+   `az keyvault secret show --vault-name kv-edu-dev-eus-01 --name
+   ca-edu-dev-eus-01-superset-admin-password --query value -o tsv`) to
+   complete this step and confirm the 3 dashboards render.
 
 ## Re-exporting after UI edits
 

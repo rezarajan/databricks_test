@@ -41,22 +41,44 @@ locals {
   # Superset's docker image reads its Postgres/Redis/secret-key config from
   # environment variables via a superset_config.py that the reporting/superset
   # slice provides; this module only guarantees the variables exist.
-  common_env = [
-    { name = "DATABASE_DIALECT", value = "postgresql+psycopg2", secret_name = null },
-    { name = "DATABASE_HOST", value = var.postgres_host, secret_name = null },
-    { name = "DATABASE_PORT", value = tostring(var.postgres_port), secret_name = null },
-    { name = "DATABASE_DB", value = var.postgres_db, secret_name = null },
-    { name = "DATABASE_USER", value = var.postgres_user, secret_name = null },
-    { name = "DATABASE_PASSWORD", value = null, secret_name = "db-password" },
-    { name = "REDIS_HOST", value = var.redis_host, secret_name = null },
-    { name = "REDIS_PORT", value = tostring(var.redis_port), secret_name = null },
-    { name = "REDIS_SSL", value = "true", secret_name = null },
-    { name = "SUPERSET_SECRET_KEY", value = null, secret_name = "superset-secret-key" },
-  ]
+  #
+  # Databricks env vars are appended only when databricks_token_secret_id is
+  # set (optional/additive -- callers that don't wire a Databricks connection,
+  # e.g. local kind via its own ConfigMap-mounted superset_config.py, are
+  # unaffected). Host/http_path/catalog/schema are plain values; the PAT
+  # itself is a Key Vault-backed secret env var (DATABRICKS_TOKEN), read by
+  # superset_config.py's SQLALCHEMY_CUSTOM_PASSWORD_STORE hook.
+  common_env = concat(
+    [
+      { name = "DATABASE_DIALECT", value = "postgresql+psycopg2", secret_name = null },
+      { name = "DATABASE_HOST", value = var.postgres_host, secret_name = null },
+      { name = "DATABASE_PORT", value = tostring(var.postgres_port), secret_name = null },
+      { name = "DATABASE_DB", value = var.postgres_db, secret_name = null },
+      { name = "DATABASE_USER", value = var.postgres_user, secret_name = null },
+      { name = "DATABASE_PASSWORD", value = null, secret_name = "db-password" },
+      { name = "REDIS_HOST", value = var.redis_host, secret_name = null },
+      { name = "REDIS_PORT", value = tostring(var.redis_port), secret_name = null },
+      { name = "REDIS_SSL", value = "true", secret_name = null },
+      { name = "SUPERSET_SECRET_KEY", value = null, secret_name = "superset-secret-key" },
+    ],
+    var.databricks_token_secret_id != null ? [
+      { name = "DATABRICKS_HOST", value = var.databricks_host, secret_name = null },
+      { name = "DATABRICKS_HTTP_PATH", value = var.databricks_http_path, secret_name = null },
+      { name = "DATABRICKS_CATALOG", value = var.databricks_catalog, secret_name = null },
+      { name = "DATABRICKS_SCHEMA", value = var.databricks_schema, secret_name = null },
+      { name = "DATABRICKS_TOKEN", value = null, secret_name = "databricks-token" },
+    ] : []
+  )
 
   init_env = concat(local.common_env, [
     { name = "ADMIN_PASSWORD", value = null, secret_name = "admin-password" },
   ])
+
+  # Extra `secret {}` blocks (beyond the two always-present ones below),
+  # populated only when a Databricks token secret is wired in.
+  databricks_secrets = var.databricks_token_secret_id != null ? [
+    { name = "databricks-token", key_vault_secret_id = var.databricks_token_secret_id },
+  ] : []
 }
 
 resource "azurerm_container_app_environment" "this" {
@@ -104,6 +126,15 @@ resource "azurerm_container_app" "superset" {
     name                = "db-password"
     key_vault_secret_id = var.postgres_password_secret_id
     identity            = var.user_assigned_identity_id
+  }
+
+  dynamic "secret" {
+    for_each = local.databricks_secrets
+    content {
+      name                = secret.value.name
+      key_vault_secret_id = secret.value.key_vault_secret_id
+      identity            = var.user_assigned_identity_id
+    }
   }
 
   template {
@@ -198,6 +229,15 @@ resource "azurerm_container_app_job" "init" {
     name                = "admin-password"
     key_vault_secret_id = azurerm_key_vault_secret.admin_password.id
     identity            = var.user_assigned_identity_id
+  }
+
+  dynamic "secret" {
+    for_each = local.databricks_secrets
+    content {
+      name                = secret.value.name
+      key_vault_secret_id = secret.value.key_vault_secret_id
+      identity            = var.user_assigned_identity_id
+    }
   }
 
   template {

@@ -296,6 +296,23 @@ module "identity" {
   )
 }
 
+# Databricks personal access token for Superset's SQL warehouse connection
+# (reporting/superset/assets/databases/lakehouse.databricks.yaml), minted
+# out-of-band (az databricks token/create, an AAD-token-authenticated REST
+# call -- not a Terraform-managed resource, since Terraform has no databricks
+# PAT resource that doesn't require a human/service-principal AAD identity to
+# already be configured) and stored in Key Vault. Mirrors secret_scope.tf's
+# data.azurerm_key_vault_secret.pg_admin pattern for "read a KV secret
+# created out-of-band, hand it to a resource that needs it."
+#
+# DEMO SHORTCUT: this is a 90-day PAT tied to a human AAD identity. Production
+# should use Databricks OAuth M2M (client-credentials grant) against the
+# runner service principal instead of a long-lived personal access token.
+data "azurerm_key_vault_secret" "databricks_pat" {
+  name         = "databricks-superset-pat"
+  key_vault_id = module.key_vault.id
+}
+
 module "superset" {
   source = "../../modules/superset-runtime"
 
@@ -327,4 +344,14 @@ module "superset" {
 
   min_replicas = var.superset_min_replicas
   max_replicas = var.superset_max_replicas
+
+  # Databricks SQL warehouse connection for the reporting/superset
+  # "databricks" asset variant (SUPERSET_DB_VARIANT=databricks). Sourced from
+  # module outputs rather than hardcoded strings: workspace_url is the exact
+  # host the databricks provider itself uses; odbc_params carries the
+  # warehouse's own http_path (avoids re-deriving it from the endpoint ID).
+  databricks_token_secret_id = data.azurerm_key_vault_secret.databricks_pat.id
+  databricks_host            = module.databricks_workspace.workspace_url
+  databricks_http_path       = module.databricks_sql.odbc_params[0].path
+  # databricks_catalog / databricks_schema left at module defaults ("lakehouse" / "gold").
 }

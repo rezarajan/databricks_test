@@ -48,3 +48,27 @@ else:
 DATA_CACHE_CONFIG = CACHE_CONFIG
 
 FEATURE_FLAGS = {"GLOBAL_ASYNC_QUERIES": False}
+
+# --- Databricks SQL warehouse connection password (Azure only) ---
+# AAD tokens expire hourly, unsuitable for a persistent Superset DB
+# connection, so the Databricks database asset
+# (reporting/superset/assets/databases/lakehouse.databricks.yaml) commits a
+# non-secret placeholder password (Superset's masked-password convention,
+# XXXXXXXXXX) in its sqlalchemy_uri. This hook substitutes the real token --
+# read from DATABRICKS_TOKEN, wired as a Key Vault-backed secret env var on
+# the Container App -- for every connection Superset opens to a `databricks`
+# drivername. Non-Databricks connections (Trino, the Superset metadata
+# Postgres) fall through to url.password unchanged, so local kind and the
+# existing Trino asset are unaffected.
+#
+# PRODUCTION NOTE: this PAT is a demo shortcut tied to a human AAD identity
+# (90-day lifetime). Production should mint credentials via Databricks OAuth
+# M2M (client-credentials grant) using the runner service principal instead
+# of a long-lived personal access token.
+def _custom_password_store(url):
+    if url.drivername == "databricks":
+        return os.environ.get("DATABRICKS_TOKEN", url.password)
+    return url.password
+
+
+SQLALCHEMY_CUSTOM_PASSWORD_STORE = _custom_password_store

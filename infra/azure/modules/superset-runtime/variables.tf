@@ -132,3 +132,39 @@ variable "init_command" {
   type        = string
   default     = "superset db upgrade && (superset fab create-admin --username admin --firstname Superset --lastname Admin --email admin@example.com --password \"$ADMIN_PASSWORD\" || true) && superset init"
 }
+
+# --- Optional Databricks SQL warehouse connection (Azure only) ---
+# Non-secret host/http_path/catalog/schema are plain env vars; the PAT is a
+# Key Vault-backed secret env var, mirroring the db-password pattern above.
+# All default to null/unset so this module stays backward-compatible for any
+# caller that doesn't wire a Databricks connection (e.g. local kind, which
+# gets its own superset_config.py via ConfigMap mount and ignores these).
+variable "databricks_token_secret_id" {
+  description = "Key Vault secret ID holding the Databricks personal access token used by Superset's SQLALCHEMY_CUSTOM_PASSWORD_STORE hook (see superset_config.py). Null skips wiring the Databricks connection env/secret entirely."
+  type        = string
+  default     = null
+}
+
+variable "databricks_host" {
+  description = "Databricks workspace hostname (e.g. adb-1234567890123456.7.azuredatabricks.net), no scheme. Required if databricks_token_secret_id is set."
+  type        = string
+  default     = null
+}
+
+variable "databricks_http_path" {
+  description = "SQL warehouse HTTP path (e.g. /sql/1.0/warehouses/<id>). Required if databricks_token_secret_id is set."
+  type        = string
+  default     = null
+}
+
+variable "databricks_catalog" {
+  description = "Default Unity Catalog catalog for the Databricks connection."
+  type        = string
+  default     = "lakehouse"
+}
+
+variable "databricks_schema" {
+  description = "Default schema for the Databricks connection."
+  type        = string
+  default     = "gold"
+}
