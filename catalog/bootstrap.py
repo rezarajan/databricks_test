@@ -229,6 +229,7 @@ GOLD_TABLES = [
     "mart_metrics_attendance_district",
     "mart_metrics_overall",
     "mart_student_participation",
+    "mart_intervention_impact",
 ]
 
 # dq_source_defect_summary is a dbt model (transform/dbt/models/dq); the other
@@ -401,6 +402,12 @@ SIS_TABLE_DESCRIPTIONS: dict[str, dict[str, Any]] = {
                 "with `school_district_map` by design (district_mismatch DQ case)."
             ),
             "school_type": "One of primary/secondary/combined.",
+            "school_profile": (
+                "Narrative archetype driving baseline attendance/assessment "
+                "level + volatility: thriving/steady/struggling/turnaround. "
+                "A 'turnaround' school is a formerly 'struggling' school "
+                "that received an intervention (sis.interventions)."
+            ),
             "opened_on": "Date the school opened.",
         },
     },
@@ -415,6 +422,28 @@ SIS_TABLE_DESCRIPTIONS: dict[str, dict[str, Any]] = {
             "school_id": "Logical FK to sis.schools (unenforced at source).",
             "district_id": "District this mapping asserts for the school.",
             "valid_from": "Effective date of this mapping row.",
+        },
+    },
+    "interventions": {
+        "description": (
+            "Intervention-impact showcase: one row per school-level "
+            "intervention event. Only a deterministic subset of 'struggling' "
+            "schools have one (they become 'turnaround' in sis.schools); "
+            "matched 'struggling' schools with no row here are the untreated "
+            "controls."
+        ),
+        "columns": {
+            "intervention_id": "Surrogate primary key.",
+            "school_id": "Logical FK to sis.schools (unenforced at source).",
+            "intervention_type": (
+                "e.g. attendance_task_force / tutoring_program / "
+                "leadership_change / extended_learning_time."
+            ),
+            "start_date": (
+                "Date the intervention began; post-intervention lift ramps "
+                "up gradually from here (never a step change)."
+            ),
+            "description": "Free-text description of the intervention.",
         },
     },
     "students": {

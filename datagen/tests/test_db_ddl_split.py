@@ -25,12 +25,13 @@ def test_split_ignores_semicolon_inside_comment():
     assert "CREATE TABLE sis.other" in statements[1]
 
 
-def test_split_real_contract_file_has_10_create_table_statements():
+def test_split_real_contract_file_has_11_create_table_statements():
     ddl_text = SOURCE_SCHEMA_PATH.read_text()
     statements = _split_statements(ddl_text)
     create_table_statements = [s for s in statements if "CREATE TABLE" in s.upper()]
-    # 9 core sis.* tables + sis.dq_injected_defects (ground-truth defect log).
-    assert len(create_table_statements) == 10
+    # 9 core sis.* tables + sis.interventions (intervention-impact showcase)
+    # + sis.dq_injected_defects (ground-truth defect log).
+    assert len(create_table_statements) == 11
     # every statement must be syntactically "complete enough" to not end
     # mid-comment/mid-column-list (regression guard for the semicolon bug).
     for s in create_table_statements:
