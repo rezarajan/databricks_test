@@ -31,12 +31,12 @@ select
     cast(e.student_id as bigint) as student_id,
     cast(e.school_id as bigint) as school_id,
     cast(e.class_id as bigint) as class_id,
-    cast(e.academic_year as varchar) as academic_year,
+    cast(e.academic_year as {{ dbt.type_string() }}) as academic_year,
     cast(e.enrolled_on as date) as enrolled_on,
     cast(e.withdrawn_on as date) as withdrawn_on,
-    cast(e.status as varchar) as status,
-    cast(e.created_at as timestamp(6) with time zone) as created_at,
-    cast(e.updated_at as timestamp(6) with time zone) as updated_at,
+    cast(e.status as {{ dbt.type_string() }}) as status,
+    cast(e.created_at as {{ timestamp_tz_type() }}) as created_at,
+    cast(e.updated_at as {{ timestamp_tz_type() }}) as updated_at,
     -- RI flag: student_id with no matching student record (orphaned_fk).
     (s.student_id is null) as is_orphan_student,
     e._cdc_extracted_at as _cdc_loaded_at

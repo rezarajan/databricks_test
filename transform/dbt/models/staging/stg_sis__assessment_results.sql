@@ -34,8 +34,8 @@ select
     -- NULL = registered but did not sit (assessment participation metric).
     cast(r.score as decimal(6,2)) as score,
     cast(r.result_date as date) as result_date,
-    cast(r.created_at as timestamp(6) with time zone) as created_at,
-    cast(r.updated_at as timestamp(6) with time zone) as updated_at,
+    cast(r.created_at as {{ timestamp_tz_type() }}) as created_at,
+    cast(r.updated_at as {{ timestamp_tz_type() }}) as updated_at,
     -- RI flag: student_id with no matching student record (orphaned_fk).
     (s.student_id is null) as is_orphan_student,
     r._cdc_extracted_at as _cdc_loaded_at

@@ -13,11 +13,11 @@ with source as (
 )
 
 select
-    cast(defect_type as varchar) as defect_type,
-    cast(table_name as varchar) as table_name,
-    cast(record_pk as varchar) as record_pk,
-    cast(note as varchar) as note,
-    cast(injected_at as timestamp(6) with time zone) as injected_at,
+    cast(defect_type as {{ dbt.type_string() }}) as defect_type,
+    cast(table_name as {{ dbt.type_string() }}) as table_name,
+    cast(record_pk as {{ dbt.type_string() }}) as record_pk,
+    cast(note as {{ dbt.type_string() }}) as note,
+    cast(injected_at as {{ timestamp_tz_type() }}) as injected_at,
     _cdc_extracted_at as _cdc_loaded_at
 from source
 where _cdc_op != 'd'

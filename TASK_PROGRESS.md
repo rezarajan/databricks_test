@@ -87,3 +87,40 @@ Phase 2: G → H/I (parallel) → J → K → L.
 * 2026-07-27: Slice K in progress — seed OK (264,506 attendance rows), CDC snapshot+stream OK (tick: 948 change rows landed w/ ops c/u), dbt build OK (PASS=219 WARN=7 ERROR=0), freshness OK, quality load OK (dq.* = real invocation only), Superset import OK (3 dashboards verified via API). Fixes en route: netshim DNS, pyiceberg 0.10, Trino OOM (MALLOC_ARENA_MAX+3328Mi), Superset bundle format, OM flowable-stamp job, opensearch startupProbe. Remaining: OM catalog-sync + final validate.
 * 2026-07-27: Slice K COMPLETE — `just validate`: 12/12 PASS, 0 SKIP (incl. OpenMetadata catalogue + table/column lineage). Evidence: docs/validation/VALIDATION.md. Fixes during acceptance: OM flowable-stamp job + opensearch heap/startupProbe (catalog profile now boots), dbt description chomping (OM PATCH 400 root cause), datagen sample_students full columns (tick dup path), Superset assets import format, validate.py OM 1.10 endpoint shapes.
 * 2026-07-27: Slice L done — scripts/om-token.sh helper, README finalized, ruff clean (datagen/cdc/quality), tofu validation green. PROJECT COMPLETE.
+
+## Azure demo track (cloud-native deploy — separate from the local build above)
+
+* 2026-07-31: Live streaming CDC on Azure UNBLOCKED. Infra engineer granted the
+  access connector MI (`dbac-edu-dev-eus-01`) `Storage Blob Delegator` on storage
+  account `stedudeveus01` (the account-level `generateUserDelegationKey` action UC
+  needs to mint user-delegation SAS for managed-table writes; per-container
+  Storage Blob Data Contributor can't authorize it). Unpaused continuous job
+  `edu-sis-cdc` (id 511427796135708) → run 345384688098127 on classic VNet cluster
+  → snapshot filled all 10 `lakehouse.bronze.*` tables (attendance 264,506;
+  assessment_results 7,210; dq_injected_defects 5,482; enrollments 2,189; students
+  1,230; etc.), all `_cdc_op='r'`. DQ defects surfaced into bronze (fidelity held).
+  Verified the serverless SQL warehouse can now CREATE SCHEMA + CTAS + read managed
+  tables (delegator works for it too).
+* 2026-07-31: IaC fix committed `b9cfdbb` — the identity module keys role
+  assignments by list index; the delegator had been inserted mid-list, which would
+  destroy/recreate the Superset grants on next apply. Moved it to its own local
+  concatenated LAST (stable keys: containers 0-4, Superset 5-6, delegator 7).
+  Import target: `module.identity.azurerm_role_assignment.this["7"]`.
+  NOTE: operator's `tofu import` rolled back (databricks provider had no host/token
+  in the shell → data.databricks_spark_version read failed). Re-run with
+  `env DATABRICKS_HOST=https://adb-...azuredatabricks.net DATABRICKS_TOKEN=(az account get-access-token --resource 2ff814a6-3304-4ab8-85cb-cd0e6f879c1d --query accessToken -o tsv) tofu ... import` — STILL PENDING.
+* 2026-07-31: dbt-databricks build on Azure — COMPLETE (analytics-engineer).
+  Pinned `dbt-databricks==1.9.8` (dbt-core/dbt-trino unchanged); enabled
+  env_var-based `databricks` profile output (`target: local` still default).
+  Added 2 dispatched macros (`timestamp_tz_type`, `iso_day_of_week`) + reused
+  dbt-core's built-in `dbt.type_string()`/`dbt.dateadd()`; fixed 26×
+  `data_type: varchar` gold contract columns in `_marts.yml` via a
+  `target.type`-conditional YAML anchor (Databricks rejects bare `VARCHAR` in
+  contract DDL — `DATATYPE_MISSING_SIZE`). `dbt parse --target local`: PASS.
+  `dbt build --target local` (live, kind cluster still up): PASS=219 WARN=7
+  ERROR=0 — unchanged from baseline. `dbt build --target databricks` (live,
+  warehouse e62e2fe023b9a49b): PASS=219 WARN=7 ERROR=0 SKIP=0 TOTAL=226, same
+  7 by-design DQ-surfacing warnings as local. Live-verified `is_school_day`
+  lands Mon-Fri on Databricks (not rotated) and gold row counts / dq defect
+  summary reconcile against bronze. Evidence:
+  docs/validation/VALIDATION-databricks.md. Nothing committed.

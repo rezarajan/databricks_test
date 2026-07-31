@@ -1,5 +1,7 @@
 version: 2
 
+x-string-type: &string_type "{% if target.type == 'databricks' %}string{% else %}varchar{% endif %}"
+
 models:
   # ---------------------------------------------------------------- dims ---
   - name: dim_district
@@ -15,15 +17,15 @@ models:
         description: Primary key.
         data_tests: [not_null, unique]
       - name: district_code
-        data_type: varchar
+        data_type: *string_type
         description: Natural key, e.g. 'D-001'.
         data_tests: [not_null]
       - name: district_name
-        data_type: varchar
+        data_type: *string_type
         description: Display name.
         data_tests: [not_null]
       - name: region
-        data_type: varchar
+        data_type: *string_type
         description: One of North/South/East/West.
         data_tests: [not_null]
 
@@ -44,11 +46,11 @@ models:
         description: Primary key.
         data_tests: [not_null, unique]
       - name: school_code
-        data_type: varchar
+        data_type: *string_type
         description: Natural key, e.g. 'S-0001'.
         data_tests: [not_null]
       - name: school_name
-        data_type: varchar
+        data_type: *string_type
         description: Display name.
         data_tests: [not_null]
       - name: district_id
@@ -72,7 +74,7 @@ models:
               config:
                 severity: warn
       - name: school_type
-        data_type: varchar
+        data_type: *string_type
         description: One of primary/secondary/combined.
         data_tests: [not_null]
       - name: opened_on
@@ -102,19 +104,19 @@ models:
         description: Primary key (surrogate).
         data_tests: [not_null, unique]
       - name: student_code
-        data_type: varchar
+        data_type: *string_type
         description: Natural key; NULL on purpose for some rows (missing_identifier DQ case).
       - name: first_name
-        data_type: varchar
+        data_type: *string_type
         data_tests: [not_null]
       - name: last_name
-        data_type: varchar
+        data_type: *string_type
         data_tests: [not_null]
       - name: date_of_birth
         data_type: date
         data_tests: [not_null]
       - name: gender
-        data_type: varchar
+        data_type: *string_type
         description: One of F/M/X.
         data_tests: [not_null]
       - name: has_student_code
@@ -146,7 +148,7 @@ models:
               to: ref('dim_school')
               field: school_id
       - name: academic_year
-        data_type: varchar
+        data_type: *string_type
         description: Calendar-year-style label, e.g. '2025'.
         data_tests: [not_null]
       - name: grade_level
@@ -154,7 +156,7 @@ models:
         description: Grade/form number, 1..13.
         data_tests: [not_null]
       - name: class_name
-        data_type: varchar
+        data_type: *string_type
         data_tests: [not_null]
 
   - name: dim_date
@@ -192,7 +194,7 @@ models:
         description: ISO day of week, 1 (Monday) .. 7 (Sunday).
         data_tests: [not_null]
       - name: academic_year
-        data_type: varchar
+        data_type: *string_type
         description: Calendar-year-style label matching sis.classes/assessments.academic_year.
         data_tests: [not_null]
       - name: is_school_day
@@ -232,7 +234,7 @@ models:
               to: ref('dim_class')
               field: class_id
       - name: academic_year
-        data_type: varchar
+        data_type: *string_type
         data_tests: [not_null]
       - name: enrolled_on
         data_type: date
@@ -241,7 +243,7 @@ models:
         data_type: date
         description: NULL while the enrollment is active.
       - name: status
-        data_type: varchar
+        data_type: *string_type
         description: One of active/withdrawn/transferred/graduated.
         data_tests:
           - accepted_values:
@@ -292,7 +294,7 @@ models:
         data_type: date
         data_tests: [not_null]
       - name: status_code
-        data_type: varchar
+        data_type: *string_type
         description: One of P/A/L/E (already filtered to valid values at this grain).
         data_tests:
           - accepted_values:
@@ -326,12 +328,12 @@ models:
         data_type: bigint
         data_tests: [not_null]
       - name: assessment_code
-        data_type: varchar
+        data_type: *string_type
       - name: subject
-        data_type: varchar
+        data_type: *string_type
         description: One of mathematics/english/science.
       - name: academic_year
-        data_type: varchar
+        data_type: *string_type
       - name: term
         data_type: integer
       - name: student_id
@@ -532,11 +534,11 @@ models:
         data_type: bigint
         data_tests: [not_null]
       - name: assessment_code
-        data_type: varchar
+        data_type: *string_type
       - name: subject
-        data_type: varchar
+        data_type: *string_type
       - name: academic_year
-        data_type: varchar
+        data_type: *string_type
       - name: term
         data_type: integer
       - name: registered_count
@@ -579,7 +581,7 @@ models:
               to: ref('dim_student')
               field: student_id
       - name: academic_year
-        data_type: varchar
+        data_type: *string_type
         description: Calendar-year-style label, e.g. '2025'.
         data_tests: [not_null]
       - name: academic_year_start_date
@@ -667,7 +669,7 @@ models:
               to: ref('dim_school')
               field: school_id
       - name: academic_year
-        data_type: varchar
+        data_type: *string_type
         data_tests: [not_null]
       - name: enrolled_count
         data_type: bigint
@@ -724,7 +726,7 @@ models:
               to: ref('dim_district')
               field: district_id
       - name: academic_year
-        data_type: varchar
+        data_type: *string_type
         data_tests: [not_null]
       - name: enrolled_count
         data_type: bigint
@@ -774,7 +776,7 @@ models:
         enforced: true
     columns:
       - name: academic_year
-        data_type: varchar
+        data_type: *string_type
         data_tests: [not_null, unique]
       - name: enrolled_count
         data_type: bigint

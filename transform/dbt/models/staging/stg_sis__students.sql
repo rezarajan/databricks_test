@@ -45,13 +45,13 @@ flagged as (
 
 select
     cast(student_id as bigint) as student_id,
-    cast(student_code as varchar) as student_code,
-    cast(first_name as varchar) as first_name,
-    cast(last_name as varchar) as last_name,
+    cast(student_code as {{ dbt.type_string() }}) as student_code,
+    cast(first_name as {{ dbt.type_string() }}) as first_name,
+    cast(last_name as {{ dbt.type_string() }}) as last_name,
     cast(date_of_birth as date) as date_of_birth,
-    cast(gender as varchar) as gender,
-    cast(created_at as timestamp(6) with time zone) as created_at,
-    cast(updated_at as timestamp(6) with time zone) as updated_at,
+    cast(gender as {{ dbt.type_string() }}) as gender,
+    cast(created_at as {{ timestamp_tz_type() }}) as created_at,
+    cast(updated_at as {{ timestamp_tz_type() }}) as updated_at,
     has_student_code,
     is_duplicate,
     _cdc_extracted_at as _cdc_loaded_at

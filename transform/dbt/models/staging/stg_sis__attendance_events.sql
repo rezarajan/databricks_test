@@ -46,7 +46,11 @@ flagged as (
         (s.student_id is null) as is_orphan_student,
         (a.status in {{ "('" ~ var('attendance_valid_status_codes') | join("','") ~ "')" }}) as is_valid_status,
         (a.status in {{ "('" ~ var('attendance_present_status_codes') | join("','") ~ "')" }}) as is_present,
-        (cast(a.recorded_at as date) > (a.attendance_date + interval '{{ var("attendance_late_arrival_days") }}' day)) as is_late_arriving,
+        -- portable "date + N days": dbt-core's built-in cross-db dispatch
+        -- macro (trino__dateadd -> date_add('day', n, x); databricks__dateadd
+        -- -> timestampadd(day, n, x) / spark date_add fallback) rather than
+        -- Trino's `interval 'n' day` literal syntax.
+        (cast(a.recorded_at as date) > {{ dbt.dateadd('day', var('attendance_late_arrival_days'), 'a.attendance_date') }}) as is_late_arriving,
         -- duplicate_record DQ case: distinct surrogate rows sharing the same
         -- natural key (student_id, attendance_date, class_id). Flagged, never
         -- dropped; exactly one row per natural key is left unflagged so
@@ -71,10 +75,10 @@ select
     cast(school_id as bigint) as school_id,
     cast(attendance_date as date) as attendance_date,
     -- renamed from source `status`: clearer that this is a code, not free text
-    cast(status as varchar) as status_code,
-    cast(recorded_at as timestamp(6) with time zone) as recorded_at,
-    cast(created_at as timestamp(6) with time zone) as created_at,
-    cast(updated_at as timestamp(6) with time zone) as updated_at,
+    cast(status as {{ dbt.type_string() }}) as status_code,
+    cast(recorded_at as {{ timestamp_tz_type() }}) as recorded_at,
+    cast(created_at as {{ timestamp_tz_type() }}) as created_at,
+    cast(updated_at as {{ timestamp_tz_type() }}) as updated_at,
     is_valid_status,
     is_present,
     is_late_arriving,

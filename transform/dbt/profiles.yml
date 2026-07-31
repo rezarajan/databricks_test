@@ -22,16 +22,16 @@ education:
       threads: 2
       http_scheme: http
 
-    # Azure target (documents the shape only -- not used locally, no
-    # credentials here). Databricks SQL warehouse / Unity Catalog "lakehouse"
-    # catalog produced by infra/azure/. Real deployments source
-    # DBT_DATABRICKS_* from environment / Key Vault-backed CI secrets, never
-    # hard-coded.
-    # databricks:
-    #   type: databricks
-    #   catalog: lakehouse
-    #   schema: silver
-    #   host: "{{ env_var('DBT_DATABRICKS_HOST') }}"
-    #   http_path: "{{ env_var('DBT_DATABRICKS_HTTP_PATH') }}"
-    #   token: "{{ env_var('DBT_DATABRICKS_TOKEN') }}"
-    #   threads: 8
+    # Azure target: Databricks SQL warehouse / Unity Catalog "lakehouse"
+    # catalog produced by infra/azure/. Credentials always come from the
+    # environment (DBT_DATABRICKS_* -- AAD token, Key Vault-backed in CI),
+    # never hard-coded here. `target: local` above stays the default, so
+    # this output is opt-in only via `--target databricks`.
+    databricks:
+      type: databricks
+      catalog: lakehouse
+      schema: silver
+      host: "{{ env_var('DBT_DATABRICKS_HOST') }}"
+      http_path: "{{ env_var('DBT_DATABRICKS_HTTP_PATH') }}"
+      token: "{{ env_var('DBT_DATABRICKS_TOKEN') }}"
+      threads: 8
