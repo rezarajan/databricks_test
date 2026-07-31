@@ -230,29 +230,36 @@ locals {
   # Least-privilege RBAC: the Unity Catalog access connector reaches ADLS
   # scoped to each individual container (not the whole storage account); the
   # Superset workload identity gets only AcrPull + Key Vault Secrets User.
-  storage_role_assignments = concat(
-    [
-      for name, id in module.storage.container_ids : {
-        principal_id         = module.unity_catalog.access_connector_principal_id
-        role_definition_name = "Storage Blob Data Contributor"
-        scope                = id
-      }
-    ],
-    [
-      # UC credential vending mints a user-delegation SAS to let VNet compute
-      # write managed tables. That requires the account-level
-      # generateUserDelegationKey action, which a CONTAINER-scoped assignment
-      # cannot authorize (the action targets the blobService/account, an
-      # ancestor of the container). "Storage Blob Delegator" is exactly that one
-      # action; assigned at the storage-ACCOUNT scope it unblocks managed-table
-      # writes while data access stays least-privilege / container-scoped above.
-      {
-        principal_id         = module.unity_catalog.access_connector_principal_id
-        role_definition_name = "Storage Blob Delegator"
-        scope                = module.storage.id
-      }
-    ]
-  )
+  storage_role_assignments = [
+    for name, id in module.storage.container_ids : {
+      principal_id         = module.unity_catalog.access_connector_principal_id
+      role_definition_name = "Storage Blob Data Contributor"
+      scope                = id
+    }
+  ]
+
+  # UC credential vending mints a user-delegation SAS to let VNet compute
+  # write managed tables. That requires the account-level
+  # generateUserDelegationKey action, which a CONTAINER-scoped assignment
+  # cannot authorize (the action targets the blobService/account, an
+  # ancestor of the container). "Storage Blob Delegator" is exactly that one
+  # action; assigned at the storage-ACCOUNT scope it unblocks managed-table
+  # writes while data access stays least-privilege / container-scoped above.
+  #
+  # Kept in its OWN local and concatenated LAST (see module.identity below) so
+  # it occupies a new trailing for_each index instead of being inserted mid-list.
+  # The identity module keys role assignments by list position (idx => ra), so
+  # inserting an element mid-list would renumber every following assignment and
+  # force a destroy/recreate of the Superset grants on the next apply. Appending
+  # keeps the existing container (0-4) and Superset (5-6) keys stable; the
+  # delegator simply takes index 7.
+  storage_delegator_role_assignment = [
+    {
+      principal_id         = module.unity_catalog.access_connector_principal_id
+      role_definition_name = "Storage Blob Delegator"
+      scope                = module.storage.id
+    }
+  ]
 
   superset_role_assignments = [
     {
@@ -279,7 +286,14 @@ module "identity" {
     superset = module.naming.names["identity_superset"]
   }
 
-  role_assignments = concat(local.storage_role_assignments, local.superset_role_assignments)
+  # Order matters: the identity module keys assignments by list index, so the
+  # delegator MUST stay last to keep existing keys (containers 0-4, Superset
+  # 5-6) stable and take index 7 for itself.
+  role_assignments = concat(
+    local.storage_role_assignments,
+    local.superset_role_assignments,
+    local.storage_delegator_role_assignment,
+  )
 }
 
 module "superset" {
