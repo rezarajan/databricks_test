@@ -7,8 +7,8 @@ import logging
 import sys
 from pathlib import Path
 
-from edu_quality.config import load_trino_config
-from edu_quality.runner import LoadReport, run_load
+from edu_quality.config import load_databricks_config, load_engine_name, load_trino_config
+from edu_quality.runner import EngineConfig, LoadReport, run_load
 
 DEFAULT_TARGET_DIR = Path("../transform/dbt/target")
 
@@ -60,8 +60,16 @@ def _print_summary(report: LoadReport) -> None:
     print("  dq.run_summary:      1")
 
 
+def _load_config_for_engine(engine: str) -> EngineConfig:
+    if engine == "databricks":
+        return load_databricks_config()
+    return load_trino_config()
+
+
 def _cmd_load(args: argparse.Namespace) -> int:
-    config = load_trino_config()
+    engine = load_engine_name()
+    config = _load_config_for_engine(engine)
+    logging.getLogger(__name__).info("engine=%s catalog=%s", engine, config.catalog)
     report = run_load(target_dir=args.target_dir, config=config)
     _print_summary(report)
     # Loading results is the job -- test/model failures are data, not loader

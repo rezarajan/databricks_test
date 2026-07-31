@@ -1,7 +1,15 @@
 """Orchestrates one `edu-quality load` invocation: parse dbt artifacts, then
-write them via Trino. Kept separate from artifacts.py (pure parsing, no I/O
-besides reading the given JSON dicts) and trino_loader.py (pure Trino I/O, no
-parsing) so each half stays independently testable.
+write them via the configured engine (Trino locally, Databricks on Azure).
+Kept separate from artifacts.py (pure parsing, no I/O besides reading the
+given JSON dicts) and the `*_loader.py` modules (pure engine I/O, no parsing)
+so each half stays independently testable.
+
+Engine selection is a simple dispatch on the *type* of `config` passed to
+`run_load` -- `trino_loader` and `databricks_loader` expose the identical
+`connect`/`ensure_schema`/`ensure_tables`/`replace_invocation` function
+surface (mirroring the `Sink` protocol split in `ingestion/cdc`), so adding a
+new engine means adding one `_LOADERS` entry, not branching throughout this
+module.
 """
 
 from __future__ import annotations
@@ -10,7 +18,9 @@ import json
 import logging
 from dataclasses import dataclass
 from pathlib import Path
+from types import ModuleType
 
+from edu_quality import databricks_loader, trino_loader
 from edu_quality.artifacts import (
     AssetFreshness,
     CheckResult,
@@ -19,10 +29,16 @@ from edu_quality.artifacts import (
     load_asset_freshness,
     load_check_results,
 )
-from edu_quality.config import TrinoConfig
-from edu_quality.trino_loader import connect, ensure_schema, ensure_tables, replace_invocation
+from edu_quality.config import DatabricksConfig, TrinoConfig
 
 logger = logging.getLogger(__name__)
+
+EngineConfig = TrinoConfig | DatabricksConfig
+
+_LOADERS: dict[type, ModuleType] = {
+    TrinoConfig: trino_loader,
+    DatabricksConfig: databricks_loader,
+}
 
 
 @dataclass(frozen=True)
@@ -64,23 +80,33 @@ def parse_artifacts(target_dir: Path) -> tuple[list[CheckResult], list[AssetFres
     return check_rows, freshness_rows, summary
 
 
-def run_load(target_dir: Path, config: TrinoConfig) -> LoadReport:
+def run_load(target_dir: Path, config: EngineConfig) -> LoadReport:
+    loader = _LOADERS[type(config)]
     sources_path = target_dir / "sources.json"
     has_sources = sources_path.exists()
     check_rows, freshness_rows, summary = parse_artifacts(target_dir)
 
-    conn = connect(config)
+    conn = loader.connect(config)
     try:
         cur = conn.cursor()
-        ensure_schema(cur, config)
-        ensure_tables(cur, config)
+        loader.ensure_schema(cur, config)
+        loader.ensure_tables(cur, config)
 
-        replace_invocation(cur, config, "check_results", summary.invocation_id, check_rows)
+        loader.replace_invocation(cur, config, "check_results", summary.invocation_id, check_rows)
         if has_sources:
-            replace_invocation(
-                cur, config, "asset_freshness", summary.invocation_id, freshness_rows
+            # freshness_rows carry the invocation_id of sources.json's own
+            # `dbt source freshness` run, NOT summary.invocation_id (the
+            # `dbt build`/`dbt test` run that produced run_results.json) --
+            # these are two separate dbt invocations, so the delete key must
+            # match the rows' own id or re-running the loader would append
+            # duplicate freshness rows every time instead of replacing them.
+            freshness_invocation_id = (
+                freshness_rows[0].invocation_id if freshness_rows else summary.invocation_id
             )
-        replace_invocation(cur, config, "run_summary", summary.invocation_id, [summary])
+            loader.replace_invocation(
+                cur, config, "asset_freshness", freshness_invocation_id, freshness_rows
+            )
+        loader.replace_invocation(cur, config, "run_summary", summary.invocation_id, [summary])
     finally:
         conn.close()
 
