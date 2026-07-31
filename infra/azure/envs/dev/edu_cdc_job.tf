@@ -26,8 +26,15 @@ resource "databricks_job" "cdc" {
   # Continuous: Databricks keeps exactly one run active and restarts the stream
   # if it ever exits. edu-cdc is at-least-once (replication feedback is sent only
   # after a batch is durably written), so a restart re-reads, never drops.
+  #
+  # PAUSED (2026-07-31): the always-on classic cluster was burning DBUs 24/7. We
+  # are migrating live ingestion to the GA Lakeflow Connect query-based Postgres
+  # connector (serverless, UC-governed). This self-hosted CDC engine is kept as a
+  # selectable fallback (code + IaC intact); a PAUSED continuous job holds no
+  # active run and spins up no cluster, so it costs nothing. Flip back to
+  # "UNPAUSED" to resume. See infra/azure/envs/dev/lakeflow_ingestion.tf.
   continuous {
-    pause_status = "UNPAUSED"
+    pause_status = "PAUSED"
   }
 
   # Cap restart storms if the source/creds are misconfigured.
