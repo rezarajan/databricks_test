@@ -167,21 +167,20 @@ resource "databricks_pipeline" "sis_query_ingestion" {
 }
 
 # Query-based pipelines run on a SCHEDULE, not continuously (unlike the CDC
-# gateway) -- a job with a periodic trigger drives it, mirroring the
-# Declarative Automation Bundles pattern Databricks documents for this
-# connector type.
+# gateway) -- a job drives the pipeline refresh. A quartz-cron schedule is used
+# rather than a periodic{} trigger because the databricks_job periodic trigger
+# only supports HOURS/DAYS/WEEKS units, and the intended cadence is sub-hourly
+# (every 15 min by default); cron expresses that cleanly.
 resource "databricks_job" "sis_query_ingestion_schedule" {
   provider = databricks.workspace
   name     = "edu-sis-query-ingestion-schedule"
 
   max_concurrent_runs = 1
 
-  trigger {
-    pause_status = "UNPAUSED"
-    periodic {
-      interval = var.lakeflow_query_ingestion_interval_minutes
-      unit     = "MINUTES"
-    }
+  schedule {
+    quartz_cron_expression = var.lakeflow_query_ingestion_cron
+    timezone_id            = "UTC"
+    pause_status           = "UNPAUSED"
   }
 
   task {

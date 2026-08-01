@@ -72,10 +72,10 @@ variable "uc_sis_source_database" {
   default     = "sis"
 }
 
-variable "lakeflow_query_ingestion_interval_minutes" {
-  description = "Refresh cadence (minutes) for the Lakeflow Connect query-based ingestion pipeline's schedule job (edu-sis-query-ingestion-schedule). Query-based ingestion is scheduled, not continuous; 15 minutes balances near-real-time demo freshness against serverless pipeline run cost."
-  type        = number
-  default     = 15
+variable "lakeflow_query_ingestion_cron" {
+  description = "Quartz cron schedule for the Lakeflow Connect query-based ingestion pipeline's schedule job (edu-sis-query-ingestion-schedule). Query-based ingestion is scheduled, not continuous; the default runs every 15 minutes, balancing near-real-time demo freshness against serverless run cost. A quartz cron is used rather than a periodic trigger because databricks_job periodic triggers only accept HOURS/DAYS/WEEKS units (not MINUTES)."
+  type        = string
+  default     = "0 0/15 * * * ?"
 }
 
 variable "git_repo_url" {
