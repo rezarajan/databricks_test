@@ -23,6 +23,15 @@ clean-targets:
 #   schema a model lands in is EXACTLY its `+schema` config (silver/gold/dq),
 #   never prefixed with the target's default schema.
 vars:
+  # Ingestion-tool dispatch for macros/bronze_source.sql (Stream A,
+  # feat/ingestion-lakeflow-query). "cdc" (default) reads bronze.* as landed
+  # by the self-hosted edu-cdc job (r/c/u/d envelope, platform/contracts/cdc-envelope.md).
+  # "lakeflow_query" reads bronze_current.* as landed by the GA Lakeflow
+  # Connect query-based Postgres connector (current-row state; see
+  # infra/azure/envs/dev/lakeflow_ingestion.tf). Override on the CLI:
+  # `dbt build --target databricks --vars '{lakeflow_ingestion_mode: lakeflow_query}'`.
+  lakeflow_ingestion_mode: cdc
+
   # Business-rule constants shared across staging + mart SQL, kept in one
   # place per the "single definition point" standard for metric/business logic.
   attendance_valid_status_codes: ['P', 'A', 'L', 'E']

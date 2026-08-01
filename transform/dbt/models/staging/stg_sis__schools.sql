@@ -1,6 +1,6 @@
 with source as (
 
-    select * from {{ source('bronze', 'schools') }}
+    {{ bronze_source('schools', loaded_at_column='updated_at') }}
 
 ),
 
@@ -29,6 +29,9 @@ select
     -- gold.dim_school, never silently resolved in silver.
     cast(district_id as bigint) as district_id,
     cast(school_type as {{ dbt.type_string() }}) as school_type,
+    -- Narrative archetype (thriving/steady/struggling/turnaround); see
+    -- gold.mart_intervention_impact and platform/contracts/source-schema.sql.
+    cast(school_profile as {{ dbt.type_string() }}) as school_profile,
     cast(opened_on as date) as opened_on,
     cast(created_at as {{ timestamp_tz_type() }}) as created_at,
     cast(updated_at as {{ timestamp_tz_type() }}) as updated_at,

@@ -8,7 +8,7 @@
 
 with source as (
 
-    select * from {{ source('bronze', 'dq_injected_defects') }}
+    {{ bronze_source('dq_injected_defects', loaded_at_column='injected_at') }}
 
 )
 

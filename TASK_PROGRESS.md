@@ -124,3 +124,65 @@ Phase 2: G → H/I (parallel) → J → K → L.
   lands Mon-Fri on Databricks (not rotated) and gold row counts / dq defect
   summary reconcile against bronze. Evidence:
   docs/validation/VALIDATION-databricks.md. Nothing committed.
+* 2026-07-31: Stream A (feat/ingestion-lakeflow-query) — GA Lakeflow Connect
+  QUERY-BASED Postgres connector authored as the always-on edu-sis-cdc job's
+  serverless replacement (iac-engineer). `infra/azure/envs/dev/lakeflow_ingestion.tf`:
+  `databricks_connection` + serverless `databricks_pipeline` (10 sis.* tables,
+  `updated_at`/`injected_at` cursor columns, `school_district_map` full-refresh
+  pending a Stream B contract change) + a `databricks_job` periodic-trigger
+  schedule, landing into a NEW `bronze_current` UC schema (added to
+  `uc_schemas`). Network path: reused the ALREADY-BOOTSTRAPPED Postgres public
+  endpoint + Azure-services firewall rule (`postgres_bootstrap_open=true`,
+  already on in dev.tfvars) — serverless Private Link isn't GA for the
+  Postgres connector yet (verified against live Databricks docs). Verified
+  every HCL block against the ACTUAL installed provider schema
+  (`tofu providers schema -json`, databricks v1.122.0), not just doc
+  transcription. Bronze semantics: current-row-state (SCD_TYPE_1) lands
+  separately from the CDC envelope; `transform/dbt/macros/bronze_source.sql`
+  (new) + a `lakeflow_ingestion_mode` dbt var normalize both shapes for every
+  `stg_sis__*.sql` model, no per-model logic duplicated. `platform-contract.md`
+  updated with the documented exception. `edu_cdc_job.tf` kept PAUSED as the
+  fallback (header comment updated). Verified: `tofu fmt -check -recursive` +
+  `tofu validate` (envs/dev) both PASS; `dbt parse`/`dbt compile --target
+  local` clean in both ingestion modes (27 models, 20 sources); `dbt parse
+  --target databricks` clean. NOT verified (no Azure/Databricks creds in this
+  sandbox): live `tofu apply`, actual pipeline connectivity, `dbt build
+  --target databricks`, whether `primary_keys` needs to be set explicitly for
+  foreign-connection ingestion. Full detail + apply/backfill/fallback sequence:
+  docs/lakeflow-query-ingestion-runbook.md. Pushed to origin + devops as
+  `feat/ingestion-lakeflow-query`; not merged to main.
+* 2026-07-31: Stream B (`feat/datagen-profiles-interventions`, data-engineer)
+  — believable datagen + intervention-impact showcase, per
+  `docs/plans/phase-next.md`. Added `sis.interventions` (11th sis.* table,
+  contract change: `platform/contracts/source-schema.sql` +
+  `cdc-envelope.md`) and `sis.schools.school_profile`
+  (thriving/steady/struggling/turnaround). New `datagen/src/edu_datagen/profiles.py`:
+  deterministic profile assignment + intervention selection (struggling
+  schools split into treated/turnaround vs. untreated/matched-control) +
+  `school_time_effect` (profile bias + seasonality + school×month noise +
+  gradual post-intervention ramp `1-exp(-t/4.5)`, wired into
+  `attendance_row_for_day`/`gen_assessment_results`/`tick`). Updated every
+  dependent: `ingestion/cdc/src/edu_cdc/constants.py` allowlist (10→11
+  tables, tests updated), `transform/dbt` staging (`stg_sis__interventions`
+  new, `stg_sis__schools` +school_profile, `sources.yml`), new
+  `gold.mart_intervention_impact` to the frozen SHARED INTERFACE signature
+  (13 cols, exact match), `catalog/bootstrap.py` descriptions. 60 datagen
+  tests green (some new: `tests/test_profiles.py`) + 88 ingestion tests
+  green, `ruff` clean. `dbt parse`/`dbt compile` clean on both `local`
+  (Trino) and `databricks` targets (29 models, 226 tests, 11 sources — no
+  live warehouse available in this environment, so `dbt build` is
+  UNTESTED here). Data-story evidence (in-memory, no DB) in
+  `docs/data-story-intervention-impact.md`. Regeneration:
+  `cd datagen && uv run edu-datagen seed --seed 42 --scale 1.0 --start-year 2025 --drop`
+  (not run against live Azure Postgres per Stream B constraints — needs the
+  ingestion path). Report: PR body / final agent report.
+* 2026-08-01: Streams A + B integrated on `integrate/data-pipeline` (off main).
+  Reconciled the overlap so B's 11th table `interventions` flows through A's
+  query-based path: `stg_sis__interventions` now uses the `bronze_source`
+  macro; `interventions` added to the `bronze_current` source list and to
+  `lakeflow_query_tables` (cursor `updated_at`) in `lakeflow_ingestion.tf`.
+  `school_id` stays BIGINT end-to-end (the frozen phase-next.md signature's
+  `string` was a doc typo; UI branches that stubbed `string` reconcile at their
+  own integration). Next: validate (tofu + dbt parse/compile + tests) then the
+  live data refresh (reseed → Lakeflow ingest → dbt build) to populate
+  `gold.mart_intervention_impact`.

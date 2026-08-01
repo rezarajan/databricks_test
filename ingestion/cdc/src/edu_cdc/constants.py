@@ -22,6 +22,7 @@ TABLE_PRIMARY_KEYS: dict[str, tuple[str, ...]] = {
     "districts": ("district_id",),
     "schools": ("school_id",),
     "school_district_map": ("school_id", "valid_from"),
+    "interventions": ("intervention_id",),
     "students": ("student_id",),
     "classes": ("class_id",),
     "enrollments": ("enrollment_id",),

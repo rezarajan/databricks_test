@@ -56,8 +56,9 @@ def test_allowlist_matches_ddl_table_set():
         f"allowlist/DDL mismatch: only in allowlist={set(TABLE_ALLOWLIST) - set(ddl_tables)}, "
         f"only in DDL={set(ddl_tables) - set(TABLE_ALLOWLIST)}"
     )
-    # All 10 sis.* tables from the contract DDL (incl. dq_injected_defects).
-    assert len(TABLE_ALLOWLIST) == 10
+    # All 11 sis.* tables from the contract DDL (incl. interventions and
+    # dq_injected_defects).
+    assert len(TABLE_ALLOWLIST) == 11
 
 
 def test_allowlist_includes_school_district_map():

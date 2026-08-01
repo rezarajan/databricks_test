@@ -58,8 +58,16 @@ def build_new_attendance(
     active_enrollments: list[dict],
     academic_year: str,
     pending: list[tuple[date, int]],
+    school_ctx_by_id: dict[int, dict] | None = None,
 ) -> list[dict]:
-    """Pure: attendance rows for each active enrollment x each pending day."""
+    """Pure: attendance rows for each active enrollment x each pending day.
+
+    `school_ctx_by_id` (see db.school_context / profiles.build_school_ctx)
+    continues the same believable story (profile bias + post-intervention
+    ramp) for the days `tick` adds; defaults to a neutral context so
+    existing callers/tests that don't track profiles are unaffected.
+    """
+    school_ctx_by_id = school_ctx_by_id or {}
     out = []
     for day, _term in pending:
         for enr in active_enrollments:
@@ -67,9 +75,10 @@ def build_new_attendance(
                 continue
             if enr.get("withdrawn_on") and day > enr["withdrawn_on"]:
                 continue
+            school_ctx = school_ctx_by_id.get(enr["school_id"])
             out.append(
                 attendance_row_for_day(
-                    seed, ids, enr["student_id"], enr, academic_year, day
+                    seed, ids, enr["student_id"], enr, academic_year, day, school_ctx
                 )
             )
     return out
@@ -185,7 +194,10 @@ def run_tick(conn, seed: int, days: int = 1) -> TickResult:
     injected_at = datetime.now(UTC)
 
     active_enr = db.active_enrollments(conn, year)
-    new_attendance = build_new_attendance(seed, ids, active_enr, year, pending)
+    school_ctx_by_id = db.school_context(conn)
+    new_attendance = build_new_attendance(
+        seed, ids, active_enr, year, pending, school_ctx_by_id
+    )
 
     anchor = pending[-1][0] if pending else (last_date or date.today())
 

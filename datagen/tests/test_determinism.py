@@ -64,4 +64,22 @@ def test_scale_one_matches_brief_targets():
     assert len(ds.schools) == 12
     assert len(ds.students) == 1200
     assert len(ds.districts) == 3
-    assert len(ds.assessments) == 6
+    # 2 terms x 3 subjects (year 1) + 1 term x 3 subjects (year 2, in-progress
+    # -- see model.build_dataset for why only term 1 is seeded for year 2).
+    assert len(ds.assessments) == 9
+
+
+def test_build_dataset_same_seed_identical_profiles_and_interventions():
+    ds1 = build_dataset(seed=42, scale=1.0, start_year=2025)
+    ds2 = build_dataset(seed=42, scale=1.0, start_year=2025)
+    assert [s["school_profile"] for s in ds1.schools] == [
+        s["school_profile"] for s in ds2.schools
+    ]
+    assert ds1.interventions == ds2.interventions
+
+
+def test_build_dataset_same_seed_identical_attendance_and_assessment_results():
+    ds1 = build_dataset(seed=42, scale=1.0, start_year=2025)
+    ds2 = build_dataset(seed=42, scale=1.0, start_year=2025)
+    assert ds1.attendance_events == ds2.attendance_events
+    assert ds1.assessment_results == ds2.assessment_results

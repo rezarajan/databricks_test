@@ -1,6 +1,6 @@
 with source as (
 
-    select * from {{ source('bronze', 'classes') }}
+    {{ bronze_source('classes', loaded_at_column='updated_at') }}
 
 ),
 

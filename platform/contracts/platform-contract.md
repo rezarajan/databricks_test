@@ -50,11 +50,29 @@ Sub-projects MUST read values from here rather than inventing their own.
 
 ## Ingestion contract (the substitution boundary)
 
-Any CDC implementation (local Python CDC, Airbyte, Lakeflow Connect) MUST land
-one bronze table per source table, named `bronze.<source_table>`, containing
-ALL source columns (fidelity-preserving, no renames, no cleansing) plus the
-envelope columns in `cdc-envelope.md`. dbt reads ONLY `bronze.*`; swapping the
-ingestion tool must not change any dbt model.
+Any CDC implementation (local Python CDC, Airbyte, Lakeflow Connect CDC) MUST
+land one bronze table per source table, named `bronze.<source_table>`,
+containing ALL source columns (fidelity-preserving, no renames, no cleansing)
+plus the envelope columns in `cdc-envelope.md`. dbt reads ONLY `bronze.*`;
+swapping the ingestion tool must not change any dbt model.
+
+**Exception — query-based ingestion (Azure, `feat/ingestion-lakeflow-query`):**
+the GA Lakeflow Connect QUERY-BASED Postgres connector (as opposed to its
+still-Public-Preview CDC/gateway sibling) cannot physically produce the
+`r/c/u/d` envelope above — it only ever observes current-row state per
+primary key, not discrete change events. It lands into a SEPARATE schema,
+`bronze_current.<source_table>` (raw source columns only, no envelope), and
+`transform/dbt/macros/bronze_source.sql` is the ONE place that normalizes
+both shapes back to what every staging model expects, selected by the dbt var
+`lakeflow_ingestion_mode` (`cdc` default / `lakeflow_query`). dbt models still
+never read `bronze_current.*` directly, so the "no dbt model changes when the
+ingestion tool is swapped" guarantee holds at the model level even though it
+required one shared macro to hold at the source-shape level. Fidelity
+(injected DQ defects copied verbatim, nothing "fixed" in bronze) is preserved
+in both shapes. The accepted trade-off — no hard-delete capture, no
+intermediate-state capture between scheduled runs — is documented in
+`docs/lakeflow-query-ingestion-runbook.md`, along with the full rationale and
+the fallback procedure (`edu_cdc_job.tf`, kept paused).
 
 ## Identity/ownership conventions
 
