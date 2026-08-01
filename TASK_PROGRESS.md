@@ -124,3 +124,30 @@ Phase 2: G → H/I (parallel) → J → K → L.
   lands Mon-Fri on Databricks (not rotated) and gold row counts / dq defect
   summary reconcile against bronze. Evidence:
   docs/validation/VALIDATION-databricks.md. Nothing committed.
+* 2026-07-31: Stream A (feat/ingestion-lakeflow-query) — GA Lakeflow Connect
+  QUERY-BASED Postgres connector authored as the always-on edu-sis-cdc job's
+  serverless replacement (iac-engineer). `infra/azure/envs/dev/lakeflow_ingestion.tf`:
+  `databricks_connection` + serverless `databricks_pipeline` (10 sis.* tables,
+  `updated_at`/`injected_at` cursor columns, `school_district_map` full-refresh
+  pending a Stream B contract change) + a `databricks_job` periodic-trigger
+  schedule, landing into a NEW `bronze_current` UC schema (added to
+  `uc_schemas`). Network path: reused the ALREADY-BOOTSTRAPPED Postgres public
+  endpoint + Azure-services firewall rule (`postgres_bootstrap_open=true`,
+  already on in dev.tfvars) — serverless Private Link isn't GA for the
+  Postgres connector yet (verified against live Databricks docs). Verified
+  every HCL block against the ACTUAL installed provider schema
+  (`tofu providers schema -json`, databricks v1.122.0), not just doc
+  transcription. Bronze semantics: current-row-state (SCD_TYPE_1) lands
+  separately from the CDC envelope; `transform/dbt/macros/bronze_source.sql`
+  (new) + a `lakeflow_ingestion_mode` dbt var normalize both shapes for every
+  `stg_sis__*.sql` model, no per-model logic duplicated. `platform-contract.md`
+  updated with the documented exception. `edu_cdc_job.tf` kept PAUSED as the
+  fallback (header comment updated). Verified: `tofu fmt -check -recursive` +
+  `tofu validate` (envs/dev) both PASS; `dbt parse`/`dbt compile --target
+  local` clean in both ingestion modes (27 models, 20 sources); `dbt parse
+  --target databricks` clean. NOT verified (no Azure/Databricks creds in this
+  sandbox): live `tofu apply`, actual pipeline connectivity, `dbt build
+  --target databricks`, whether `primary_keys` needs to be set explicitly for
+  foreign-connection ingestion. Full detail + apply/backfill/fallback sequence:
+  docs/lakeflow-query-ingestion-runbook.md. Pushed to origin + devops as
+  `feat/ingestion-lakeflow-query`; not merged to main.
