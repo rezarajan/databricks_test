@@ -114,7 +114,8 @@ locals {
   lakeflow_query_tables = {
     districts           = { cursor_column = "updated_at" }
     schools             = { cursor_column = "updated_at" }
-    school_district_map = { cursor_column = null } # hard dependency on Stream B, see header comment
+    interventions       = { cursor_column = "updated_at" } # 11th table, added by Stream B (feat/datagen-profiles-interventions)
+    school_district_map = { cursor_column = null }         # Stream B added updated_at nowhere on this table; full-refresh, see header comment
     students            = { cursor_column = "updated_at" }
     classes             = { cursor_column = "updated_at" }
     enrollments         = { cursor_column = "updated_at" }

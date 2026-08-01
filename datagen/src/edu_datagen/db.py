@@ -33,6 +33,7 @@ TABLE_COLUMNS: dict[str, tuple[list[str], bool]] = {
             "school_name",
             "district_id",
             "school_type",
+            "school_profile",
             "opened_on",
             "created_at",
             "updated_at",
@@ -40,6 +41,18 @@ TABLE_COLUMNS: dict[str, tuple[list[str], bool]] = {
         True,
     ),
     "school_district_map": (["school_id", "district_id", "valid_from"], False),
+    "interventions": (
+        [
+            "intervention_id",
+            "school_id",
+            "intervention_type",
+            "start_date",
+            "description",
+            "created_at",
+            "updated_at",
+        ],
+        True,
+    ),
     "students": (
         [
             "student_id",
@@ -130,6 +143,7 @@ TABLE_COLUMNS: dict[str, tuple[list[str], bool]] = {
 PK_COLUMN = {
     "districts": "district_id",
     "schools": "school_id",
+    "interventions": "intervention_id",
     "students": "student_id",
     "classes": "class_id",
     "enrollments": "enrollment_id",
@@ -277,6 +291,30 @@ def active_enrollments(conn: psycopg.Connection, academic_year: str) -> list[dic
             "withdrawn_on",
         ]
         return [dict(zip(cols, row, strict=True)) for row in cur.fetchall()]
+
+
+def school_context(conn: psycopg.Connection) -> dict[int, dict]:
+    """One entry per school: {"school_id", "school_profile", "intervention"}
+    (see edu_datagen.profiles.build_school_ctx) -- lets `tick` continue the
+    same believable attendance/assessment story (profile bias, seasonality,
+    post-intervention ramp) for days it adds beyond the seeded history."""
+    from edu_datagen.profiles import build_school_ctx
+
+    with conn.cursor() as cur:
+        cur.execute("SELECT school_id, school_profile FROM sis.schools")
+        schools = [
+            {"school_id": school_id, "school_profile": profile}
+            for school_id, profile in cur.fetchall()
+        ]
+        cur.execute(
+            "SELECT school_id, intervention_type, start_date FROM sis.interventions "
+            "ORDER BY start_date ASC"
+        )
+        interventions = [
+            {"school_id": school_id, "intervention_type": itype, "start_date": start_date}
+            for school_id, itype, start_date in cur.fetchall()
+        ]
+    return build_school_ctx(schools, interventions)
 
 
 def sample_classes(conn: psycopg.Connection, academic_year: str, limit: int = 20) -> list[dict]:

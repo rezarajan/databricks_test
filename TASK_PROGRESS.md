@@ -151,3 +151,38 @@ Phase 2: G → H/I (parallel) → J → K → L.
   foreign-connection ingestion. Full detail + apply/backfill/fallback sequence:
   docs/lakeflow-query-ingestion-runbook.md. Pushed to origin + devops as
   `feat/ingestion-lakeflow-query`; not merged to main.
+* 2026-07-31: Stream B (`feat/datagen-profiles-interventions`, data-engineer)
+  — believable datagen + intervention-impact showcase, per
+  `docs/plans/phase-next.md`. Added `sis.interventions` (11th sis.* table,
+  contract change: `platform/contracts/source-schema.sql` +
+  `cdc-envelope.md`) and `sis.schools.school_profile`
+  (thriving/steady/struggling/turnaround). New `datagen/src/edu_datagen/profiles.py`:
+  deterministic profile assignment + intervention selection (struggling
+  schools split into treated/turnaround vs. untreated/matched-control) +
+  `school_time_effect` (profile bias + seasonality + school×month noise +
+  gradual post-intervention ramp `1-exp(-t/4.5)`, wired into
+  `attendance_row_for_day`/`gen_assessment_results`/`tick`). Updated every
+  dependent: `ingestion/cdc/src/edu_cdc/constants.py` allowlist (10→11
+  tables, tests updated), `transform/dbt` staging (`stg_sis__interventions`
+  new, `stg_sis__schools` +school_profile, `sources.yml`), new
+  `gold.mart_intervention_impact` to the frozen SHARED INTERFACE signature
+  (13 cols, exact match), `catalog/bootstrap.py` descriptions. 60 datagen
+  tests green (some new: `tests/test_profiles.py`) + 88 ingestion tests
+  green, `ruff` clean. `dbt parse`/`dbt compile` clean on both `local`
+  (Trino) and `databricks` targets (29 models, 226 tests, 11 sources — no
+  live warehouse available in this environment, so `dbt build` is
+  UNTESTED here). Data-story evidence (in-memory, no DB) in
+  `docs/data-story-intervention-impact.md`. Regeneration:
+  `cd datagen && uv run edu-datagen seed --seed 42 --scale 1.0 --start-year 2025 --drop`
+  (not run against live Azure Postgres per Stream B constraints — needs the
+  ingestion path). Report: PR body / final agent report.
+* 2026-08-01: Streams A + B integrated on `integrate/data-pipeline` (off main).
+  Reconciled the overlap so B's 11th table `interventions` flows through A's
+  query-based path: `stg_sis__interventions` now uses the `bronze_source`
+  macro; `interventions` added to the `bronze_current` source list and to
+  `lakeflow_query_tables` (cursor `updated_at`) in `lakeflow_ingestion.tf`.
+  `school_id` stays BIGINT end-to-end (the frozen phase-next.md signature's
+  `string` was a doc typo; UI branches that stubbed `string` reconcile at their
+  own integration). Next: validate (tofu + dbt parse/compile + tests) then the
+  live data refresh (reseed → Lakeflow ingest → dbt build) to populate
+  `gold.mart_intervention_impact`.

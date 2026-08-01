@@ -69,6 +69,15 @@ sources:
               `school_district_map` by design (district_mismatch DQ case).
           - name: school_type
             description: One of primary/secondary/combined.
+          - name: school_profile
+            description: >-
+              Narrative archetype driving baseline attendance/assessment
+              level + volatility: one of thriving/steady/struggling/
+              turnaround. A 'turnaround' school is a formerly 'struggling'
+              school that received an intervention (sis.interventions) and is
+              on a gradual post-intervention improvement ramp; matched
+              'struggling' schools with no intervention row are the untreated
+              controls (see gold.mart_intervention_impact).
           - name: opened_on
             description: Date the school opened.
           - name: created_at
@@ -93,6 +102,36 @@ sources:
             description: District this mapping asserts for the school.
           - name: valid_from
             description: Effective date of this mapping row.
+          - name: _cdc_op
+          - name: _cdc_lsn
+          - name: _cdc_extracted_at
+          - name: _cdc_source_table
+
+      - name: interventions
+        description: >-
+          Raw CDC feed of `sis.interventions` (intervention-impact showcase,
+          see docs/plans/phase-next.md). One row per school-level
+          intervention event; only a deterministic subset of 'struggling'
+          schools have one (they become 'turnaround' in sis.schools).
+          Feeds gold.mart_intervention_impact via stg_sis__interventions.
+        freshness: null # reference/dimension-like; low volume, rarely updated after insert
+        columns:
+          - name: intervention_id
+            description: Source surrogate primary key.
+          - name: school_id
+            description: Logical FK to sis.schools (unenforced at source).
+          - name: intervention_type
+            description: >-
+              e.g. attendance_task_force / tutoring_program /
+              leadership_change / extended_learning_time.
+          - name: start_date
+            description: >-
+              Date the intervention began; post-intervention lift ramps up
+              gradually from here (never a step change).
+          - name: description
+            description: Free-text description of the intervention.
+          - name: created_at
+          - name: updated_at
           - name: _cdc_op
           - name: _cdc_lsn
           - name: _cdc_extracted_at
@@ -314,6 +353,15 @@ sources:
 
       - name: schools
         description: Native Lakeflow Connect landing table for sis.schools (current state only).
+        loaded_at_field: updated_at
+        freshness: null
+
+      - name: interventions
+        description: >-
+          Native Lakeflow Connect landing table for sis.interventions
+          (current state only). Low-volume, rarely updated after insert;
+          cursor column `updated_at`. Feeds gold.mart_intervention_impact
+          via stg_sis__interventions (integration of Stream A + Stream B).
         loaded_at_field: updated_at
         freshness: null
 

@@ -39,6 +39,7 @@ select
     s.district_id,
     m.mapped_district_id,
     s.school_type,
+    s.school_profile,
     s.opened_on,
     -- No mapping row found -> not treated as a confirmed mismatch (nothing to
     -- compare against), documented via the null-safe coalesce below.

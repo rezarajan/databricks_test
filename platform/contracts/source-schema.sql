@@ -24,6 +24,14 @@ CREATE TABLE sis.schools (
     -- sis.school_district_map.
     district_id BIGINT NOT NULL,
     school_type TEXT NOT NULL,            -- 'primary' | 'secondary' | 'combined'
+    -- Narrative archetype driving baseline attendance/assessment level +
+    -- volatility (datagen "believable story" feature): 'thriving' | 'steady'
+    -- | 'struggling' | 'turnaround'. A 'turnaround' school is a formerly
+    -- 'struggling' school that received an intervention (see
+    -- sis.interventions) and is on a gradual post-intervention improvement
+    -- ramp; matched 'struggling' schools with no intervention row are the
+    -- untreated controls.
+    school_profile TEXT NOT NULL,
     opened_on   DATE NOT NULL,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -105,6 +113,21 @@ CREATE TABLE sis.assessment_results (
     result_date   DATE NOT NULL,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Intervention-impact showcase (docs/plans/phase-next.md, Stream B): one row
+-- per school-level intervention event. Only a subset of 'struggling' schools
+-- get a row here (they become 'turnaround'/treated in sis.schools); matched
+-- 'struggling' schools with no row here are the untreated controls. Feeds
+-- gold.mart_intervention_impact via stg_sis__interventions.
+CREATE TABLE sis.interventions (
+    intervention_id   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    school_id         BIGINT NOT NULL,    -- logical FK to sis.schools (unenforced, consistent with other sis.* tables)
+    intervention_type TEXT NOT NULL,      -- e.g. 'attendance_task_force' | 'tutoring_program' | 'leadership_change' | 'extended_learning_time'
+    start_date        DATE NOT NULL,      -- date the intervention began; post-intervention lift ramps up gradually from here
+    description       TEXT,
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 -- Ground-truth log of every deliberately injected data-quality defect.

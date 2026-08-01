@@ -25,6 +25,12 @@ from edu_datagen.namesdata import (
     SECTION_LETTERS,
     SUBJECTS,
 )
+from edu_datagen.profiles import (
+    assign_school_profiles,
+    build_school_ctx,
+    school_time_effect,
+    select_interventions,
+)
 
 # Fixed, non-wall-clock cutoff for the "in progress" second academic year:
 # only terms 1-2 (of 3) are seeded; term 3 is left for `tick` to fill in.
@@ -39,6 +45,7 @@ class Dataset:
     districts: list[dict] = field(default_factory=list)
     schools: list[dict] = field(default_factory=list)
     school_district_map: list[dict] = field(default_factory=list)
+    interventions: list[dict] = field(default_factory=list)
     students: list[dict] = field(default_factory=list)
     classes: list[dict] = field(default_factory=list)
     enrollments: list[dict] = field(default_factory=list)
@@ -56,6 +63,7 @@ class Dataset:
             "districts": len(self.districts),
             "schools": len(self.schools),
             "school_district_map": len(self.school_district_map),
+            "interventions": len(self.interventions),
             "students": len(self.students),
             "classes": len(self.classes),
             "enrollments": len(self.enrollments),
@@ -70,6 +78,7 @@ TABLE_ORDER = [
     "districts",
     "schools",
     "school_district_map",
+    "interventions",
     "students",
     "classes",
     "enrollments",
@@ -328,6 +337,9 @@ def gen_students_and_enrollments(
     return students, enrollments
 
 
+_NEUTRAL_SCHOOL_CTX = {"school_id": None, "school_profile": "steady", "intervention": None}
+
+
 def attendance_row_for_day(
     seed: int,
     ids: IdAllocator,
@@ -335,6 +347,7 @@ def attendance_row_for_day(
     enr: dict,
     academic_year: str,
     day: date,
+    school_ctx: dict | None = None,
 ) -> dict:
     """Deterministically compute one student's attendance row for one day.
 
@@ -343,10 +356,19 @@ def attendance_row_for_day(
     new days independently of how much history already exists — re-running
     tick for a day already recorded reproduces the identical row (idempotent
     given the same allocated attendance_id).
+
+    `school_ctx` (see profiles.build_school_ctx) carries the school's
+    narrative profile + intervention state, which shifts this student's
+    effective propensity for the day (seasonality + school x month noise +,
+    for treated schools post-intervention, a gradual ramp). Defaults to a
+    neutral ("steady", untreated) context when omitted, e.g. from call sites
+    that don't (yet) track profiles.
     """
     propensity = student_propensity(seed, student_id)
+    att_effect, _ = school_time_effect(seed, school_ctx or _NEUTRAL_SCHOOL_CTX, day)
+    effective_propensity = min(0.995, max(0.03, propensity + att_effect))
     r = rng_for(seed, "attendance", academic_year, student_id, day.isoformat())
-    present = r.random() < propensity
+    present = r.random() < effective_propensity
     status = "P" if present else r.choices(["A", "L", "E"], weights=[0.6, 0.25, 0.15], k=1)[0]
     recorded_at = _ts(day, hour=8, minute=r.randint(0, 45))
     return {
@@ -368,26 +390,33 @@ def gen_attendance(
     enrollments: list[dict],
     academic_year: str,
     calendar: list[tuple[date, int]],
+    school_ctx_by_id: dict[int, dict] | None = None,
 ) -> list[dict]:
+    school_ctx_by_id = school_ctx_by_id or {}
     out = []
     by_student: dict[int, dict] = {
         e["student_id"]: e for e in enrollments if e["academic_year"] == academic_year
     }
     for student_id, enr in by_student.items():
         window_end = enr["withdrawn_on"] or date(9999, 1, 1)
+        school_ctx = school_ctx_by_id.get(enr["school_id"])
         for day, _term in calendar:
             if day < enr["enrolled_on"] or day > window_end:
                 continue
             out.append(
-                attendance_row_for_day(seed, ids, student_id, enr, academic_year, day)
+                attendance_row_for_day(
+                    seed, ids, student_id, enr, academic_year, day, school_ctx
+                )
             )
     return out
 
 
-def gen_assessments(seed: int, ids: IdAllocator, academic_year: str) -> list[dict]:
+def gen_assessments(
+    seed: int, ids: IdAllocator, academic_year: str, terms: tuple[int, ...] = (1, 2)
+) -> list[dict]:
     now = _ts(date(int(academic_year), 4, 1))
     out = []
-    for term in (1, 2):
+    for term in terms:
         for subject in SUBJECTS:
             code = f"{SUBJECT_CODE[subject]}-{academic_year}-T{term}"
             out.append(
@@ -413,7 +442,9 @@ def gen_assessment_results(
     assessments: list[dict],
     enrollments: list[dict],
     academic_year: str,
+    school_ctx_by_id: dict[int, dict] | None = None,
 ) -> list[dict]:
+    school_ctx_by_id = school_ctx_by_id or {}
     enrolled = [e for e in enrollments if e["academic_year"] == academic_year]
     out = []
     for assessment in assessments:
@@ -427,6 +458,9 @@ def gen_assessment_results(
             score = None
             if sat:
                 ability = student_ability(seed, enr["student_id"])
+                school_ctx = school_ctx_by_id.get(enr["school_id"], _NEUTRAL_SCHOOL_CTX)
+                _, abl_effect = school_time_effect(seed, school_ctx, result_date)
+                ability = max(0.0, min(100.0, ability + abl_effect))
                 # grade-level curve: small negative drift per grade above 1
                 noise = r.gauss(0, 6)
                 pct = max(0.0, min(100.0, ability + noise))
@@ -461,6 +495,14 @@ def build_dataset(seed: int, scale: float = 1.0, start_year: int = 2025) -> Data
     schools = gen_schools(seed, ids, districts, n_schools)
     school_district_map = gen_school_district_map(schools)
 
+    # Believable-story layer (docs/plans/phase-next.md, Stream B): assign each
+    # school a narrative archetype, then promote a deterministic subset of
+    # 'struggling' schools to 'turnaround' (treated) with an intervention row,
+    # leaving matched 'struggling' schools as untreated controls.
+    assign_school_profiles(seed, schools)
+    interventions = select_interventions(seed, ids, schools)
+    school_ctx_by_id = build_school_ctx(schools, interventions)
+
     year1 = str(start_year)
     year2 = str(start_year + 1)
     classes_year1 = gen_classes(ids, schools, year1)
@@ -477,11 +519,23 @@ def build_dataset(seed: int, scale: float = 1.0, start_year: int = 2025) -> Data
         (d, t) for (d, t) in term_calendar(start_year + 1) if t <= IN_PROGRESS_MAX_TERM
     ]
 
-    attendance = gen_attendance(seed, ids, enrollments, year1, cal_year1)
-    attendance += gen_attendance(seed, ids, enrollments, year2, cal_year2)
+    attendance = gen_attendance(seed, ids, enrollments, year1, cal_year1, school_ctx_by_id)
+    attendance += gen_attendance(seed, ids, enrollments, year2, cal_year2, school_ctx_by_id)
 
-    assessments = gen_assessments(seed, ids, year1)
-    assessment_results = gen_assessment_results(seed, ids, assessments, enrollments, year1)
+    # Assessments happen ~2x/year (terms 1-2 only; see gen_assessments) plus
+    # one further sitting (year2 term 1) so the intervention ramp has THREE
+    # data points to show pre -> small early lift -> full lift, without
+    # generating a year2 term-2 sitting past the in-progress attendance
+    # cutoff (IN_PROGRESS_MAX_TERM).
+    assessments_year1 = gen_assessments(seed, ids, year1, terms=(1, 2))
+    assessments_year2 = gen_assessments(seed, ids, year2, terms=(1,))
+    assessments = assessments_year1 + assessments_year2
+    assessment_results = gen_assessment_results(
+        seed, ids, assessments_year1, enrollments, year1, school_ctx_by_id
+    )
+    assessment_results += gen_assessment_results(
+        seed, ids, assessments_year2, enrollments, year2, school_ctx_by_id
+    )
 
     student_home_school = {
         e["student_id"]: e["school_id"] for e in enrollments if e["academic_year"] == year1
@@ -491,6 +545,7 @@ def build_dataset(seed: int, scale: float = 1.0, start_year: int = 2025) -> Data
         districts=districts,
         schools=schools,
         school_district_map=school_district_map,
+        interventions=interventions,
         students=students,
         classes=classes,
         enrollments=enrollments,

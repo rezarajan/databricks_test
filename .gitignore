@@ -36,3 +36,6 @@ tmp/
 
 # Local-state shim for solo dev plans (guided walkthrough); never committed.
 infra/azure/envs/*/backend_local_override.tf
+
+# agent worktrees (transient)
+.claude/worktrees/
