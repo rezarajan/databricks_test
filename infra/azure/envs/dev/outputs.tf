@@ -82,3 +82,8 @@ output "dashapp_fqdn" {
   description = "Dashapp Container App ingress FQDN."
   value       = module.dashapp.app_fqdn
 }
+
+output "briefer_fqdn" {
+  description = "Briefer Container App ingress FQDN."
+  value       = module.briefer.app_fqdn
+}
