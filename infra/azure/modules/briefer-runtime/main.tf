@@ -135,6 +135,12 @@ locals {
       { name = "POSTGRES_HOSTNAME", value = var.postgres_host, secret_name = null },
       { name = "POSTGRES_PORT", value = tostring(var.postgres_port), secret_name = null },
       { name = "POSTGRES_DATABASE", value = var.postgres_db, secret_name = null },
+      # Azure Postgres Flexible Server requires TLS (rejects "no encryption").
+      # Force SSL on and skip CA verification — Azure's cert chain isn't in the
+      # container trust store, so verify-full would fail; the connection is
+      # still encrypted (dev posture; prod: mount POSTGRES_SSL_CA instead).
+      { name = "POSTGRES_SSL_DISABLED", value = "false", secret_name = null },
+      { name = "POSTGRES_SSL_REJECT_UNAUTHORIZED", value = "false", secret_name = null },
       { name = "ENVIRONMENT_VARIABLES_ENCRYPTION_KEY", value = null, secret_name = "env-vars-encryption-key" },
       { name = "WORKSPACE_SECRETS_ENCRYPTION_KEY", value = null, secret_name = "workspace-secrets-enc-key" },
       { name = "DATASOURCES_ENCRYPTION_KEY", value = null, secret_name = "datasources-encryption-key" },
@@ -210,7 +216,7 @@ resource "azurerm_key_vault_secret" "postgres_password_copy" {
 
 resource "azurerm_key_vault_secret" "postgres_prisma_url" {
   name         = "${var.name_app}-postgres-prisma-url"
-  value        = "postgresql://${var.postgres_user}:${data.azurerm_key_vault_secret.postgres_password.value}@${var.postgres_host}:${var.postgres_port}/${var.postgres_db}?schema=public"
+  value        = "postgresql://${var.postgres_user}:${data.azurerm_key_vault_secret.postgres_password.value}@${var.postgres_host}:${var.postgres_port}/${var.postgres_db}?schema=public&sslmode=require"
   key_vault_id = var.key_vault_id
   content_type = "text/plain"
 }
