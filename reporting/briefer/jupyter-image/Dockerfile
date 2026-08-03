@@ -18,7 +18,11 @@ FROM briefercloud/briefer-jupyter:v0.0.111
 # Matches reporting/briefer/pyproject.toml's pin exactly -- keep these in
 # sync (this Dockerfile can't `uv sync` from the lockfile at build time
 # because the upstream image's Python interpreter/venv layout isn't uv's).
-RUN pip install --no-cache-dir databricks-sql-connector==4.4.0
+# Pinned to 4.3.0 (latest that installs on the upstream image's bundled
+# Python; 4.4.0 requires a newer interpreter than briefer-jupyter:v0.0.111
+# ships). Still >=4.0, so the AAD-token auth default edu_lakehouse.py relies
+# on is present.
+RUN pip install --no-cache-dir databricks-sql-connector==4.3.0
 
 COPY edu_lakehouse.py /usr/local/lib/edu_lakehouse.py
 ENV PYTHONPATH="/usr/local/lib:${PYTHONPATH}"

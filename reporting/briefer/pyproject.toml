@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Helper module + content package for Briefer notebooks/reports: one-liner databricks-sql-connector access to lakehouse.gold/lakehouse.dq, since Briefer has no native Databricks connector (Stream D, docs/plans/phase-next.md)."
 requires-python = ">=3.10"
 dependencies = [
-    "databricks-sql-connector==4.4.0",
+    "databricks-sql-connector==4.3.0",
 ]
 
 [tool.uv]
