@@ -82,8 +82,12 @@ locals {
     # and a one-shot Prisma migration job.
     briefer_container_apps_env = "cae-${local.prefix}-briefer"
     briefer_app                = "ca-${local.prefix}-briefer"
-    briefer_jupyter_app        = "ca-${local.prefix}-briefer-jupyter"
-    briefer_migrate_job        = "caj-${local.prefix}-briefer-migrate"
+    # Suffixes abbreviated (-jup/-mig) to keep these under Azure Container
+    # Apps' 32-char name limit: "...-briefer-jupyter"/"-briefer-migrate" are
+    # 33/34 chars. These are internal sub-resources (Briefer's Jupyter runtime
+    # + a one-shot Prisma migration job), not the user-facing app.
+    briefer_jupyter_app        = "ca-${local.prefix}-briefer-jup"
+    briefer_migrate_job        = "caj-${local.prefix}-briefer-mig"
     identity_briefer           = "id-${local.prefix}-briefer"
   }
 
