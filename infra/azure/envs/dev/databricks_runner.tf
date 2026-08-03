@@ -60,6 +60,13 @@ resource "databricks_mws_permission_assignment" "runner" {
   permissions  = ["USER"]
 }
 
+# DEFERRED (state-recovery, 2026-08-03): this grant was never applied and
+# targets the same securable (catalog/lakehouse) as
+# module.unity_catalog.databricks_grants.catalog -- databricks_grants is
+# authoritative, so applying it would REPLACE today's `account users` grant
+# (which the live Superset PAT may rely on for SELECT). Left commented until we
+# reconcile catalog-grant authority deliberately. See docs/plans/phase-next.md.
+/*
 resource "databricks_grants" "runner_catalog" {
   provider = databricks.workspace
   catalog  = module.unity_catalog.catalog_name
@@ -71,6 +78,7 @@ resource "databricks_grants" "runner_catalog" {
 
   depends_on = [module.unity_catalog]
 }
+*/
 
 output "runner_client_id" {
   description = "Runner SP Entra client id (for CI to auth as the SP when running jobs)."

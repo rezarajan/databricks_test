@@ -81,6 +81,16 @@
 # UC connections require the literal credential value, not a secret-scope
 # reference, so it transits tofu state exactly like every other
 # provider-read secret in this env.
+# UNMANAGED (state-recovery, 2026-08-03): the databricks/databricks ~1.55
+# provider has an import bug for POSTGRESQL connections ("provider returned a
+# resource missing an identifier" -- the API never returns the password on
+# read), so this already-existing, working connection cannot be imported back
+# into the rebuilt state. Rather than have `tofu apply` try to CREATE a
+# same-named connection and fail "already exists", the connection is left
+# UNMANAGED (it stays live in the workspace) and the pipeline below references
+# it by literal name. Re-add this resource + import it once the provider is
+# upgraded past the bug. The data source is only used here, so it's parked too.
+/*
 data "azurerm_key_vault_secret" "pg_admin_for_lakeflow_query" {
   name         = module.postgres.admin_password_secret_name
   key_vault_id = module.key_vault.id
@@ -100,6 +110,7 @@ resource "databricks_connection" "sis_postgres_query" {
     trustServerCertificate = "true"
   }
 }
+*/
 
 locals {
   # Destination schema for query-based ingestion's current-state landing
@@ -135,7 +146,7 @@ resource "databricks_pipeline" "sis_query_ingestion" {
   serverless = true
 
   ingestion_definition {
-    connection_name = databricks_connection.sis_postgres_query.name
+    connection_name = "edu-sis-postgres-query" # literal: connection is UNMANAGED, see header above (provider ~1.55 import bug)
     source_type     = "POSTGRESQL"
 
     dynamic "objects" {
