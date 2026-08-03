@@ -734,3 +734,12 @@ import {
   to = module.unity_catalog.databricks_grants.catalog[0]
   id = "catalog/lakehouse"
 }
+
+# Orphan recovery (2026-08-03): the dashapp Container App shell was created by
+# the first failed apply (its revision failed on the secret fetch) but never
+# entered state. Import it so the apply updates it to a working revision
+# (Superset identity + correct image) instead of erroring "already exists".
+import {
+  to = module.dashapp.azurerm_container_app.dashapp
+  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.App/containerApps/ca-edu-dev-eus-01-dashapp"
+}
