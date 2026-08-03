@@ -24,14 +24,28 @@ variable "tags" {
   default     = {}
 }
 
-variable "subnet_id_apps" {
-  description = "Delegated subnet ID for the Container Apps Environment (Microsoft.App/environments)."
+variable "container_app_environment_id" {
+  description = "ID of an existing (shared) Container App Environment to run in. This module no longer creates its own env (one env per subnet)."
   type        = string
 }
 
-variable "log_analytics_workspace_id" {
-  description = "Log Analytics workspace resource ID the environment ships logs to."
+variable "container_app_environment_default_domain" {
+  description = "default_domain of the shared Container App Environment, used to build SITE_URL."
   type        = string
+}
+
+# Unused since the env became shared (kept optional so existing callers that
+# still pass them don't break).
+variable "subnet_id_apps" {
+  description = "DEPRECATED/unused — env is now shared. Delegated subnet ID (Microsoft.App/environments)."
+  type        = string
+  default     = null
+}
+
+variable "log_analytics_workspace_id" {
+  description = "DEPRECATED/unused — env is now shared. Log Analytics workspace resource ID."
+  type        = string
+  default     = null
 }
 
 variable "ingress_external" {

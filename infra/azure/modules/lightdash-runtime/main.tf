@@ -38,22 +38,11 @@ resource "azurerm_key_vault_secret" "lightdash_secret" {
   content_type = "text/plain"
 }
 
-resource "azurerm_container_app_environment" "this" {
-  name                = var.name_environment
-  resource_group_name = var.resource_group_name
-  location            = var.location
-
-  log_analytics_workspace_id     = var.log_analytics_workspace_id
-  infrastructure_subnet_id       = var.subnet_id_apps
-  internal_load_balancer_enabled = !var.ingress_external
-
-  workload_profile {
-    name                  = "Consumption"
-    workload_profile_type = "Consumption"
-  }
-
-  tags = var.tags
-}
+# Container App Environment is now SHARED (passed in as
+# var.container_app_environment_id) rather than created here: Azure allows only
+# one environment per subnet, and a dedicated env on the shared `apps` subnet
+# 400s ManagedEnvironmentSubnetInUse. The env's default_domain is passed in too
+# (var.container_app_environment_default_domain) for the SITE_URL below.
 
 locals {
   # Container Apps external FQDN = "<app-name>.<environment default_domain>",
@@ -63,7 +52,7 @@ locals {
   # resource). This is the only way to set SITE_URL in the same apply without
   # a chicken-and-egg two-phase deploy (mirrors nothing else in this repo --
   # Superset's superset_config.py doesn't need to know its own URL).
-  site_url = "https://${var.name_app}.${azurerm_container_app_environment.this.default_domain}"
+  site_url = "https://${var.name_app}.${var.container_app_environment_default_domain}"
 
   base_env = concat(
     [
@@ -86,7 +75,7 @@ locals {
 resource "azurerm_container_app" "lightdash" {
   name                         = var.name_app
   resource_group_name          = var.resource_group_name
-  container_app_environment_id = azurerm_container_app_environment.this.id
+  container_app_environment_id = var.container_app_environment_id
   revision_mode                = "Single"
   workload_profile_name        = "Consumption"
   tags                         = var.tags

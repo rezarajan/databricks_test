@@ -1,6 +1,6 @@
 output "environment_id" {
-  description = "Container Apps Environment resource ID."
-  value       = azurerm_container_app_environment.this.id
+  description = "Container Apps Environment resource ID (the shared env this app runs in)."
+  value       = var.container_app_environment_id
 }
 
 output "app_id" {

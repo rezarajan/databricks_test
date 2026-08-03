@@ -362,13 +362,18 @@ module "identity" {
   # group (lightdash, briefer, dashapp) is appended AFTER the delegator so
   # each only ever takes new trailing indices and never renumbers an
   # existing, already-applied grant.
+  # NOTE (2026-08-03): the lightdash/briefer/dashapp role assignments are
+  # dropped — the deploying operator has Contributor + Key Vault Administrator
+  # but NOT User Access Administrator, so Microsoft.Authorization/roleAssignments/write
+  # 403s. Instead the three viz apps RUN AS the existing Superset user-assigned
+  # identity (module.identity.identity_ids["superset"]), which already holds
+  # AcrPull + Key Vault Secrets User. The (now unused) lightdash/briefer/dashapp
+  # identities are left in the map to avoid a destroy; re-enable per-app
+  # least-privilege identities + these grants once an operator with UAA runs it.
   role_assignments = concat(
     local.storage_role_assignments,
     local.superset_role_assignments,
     local.storage_delegator_role_assignment,
-    local.lightdash_role_assignments,
-    local.briefer_role_assignments,
-    local.dashapp_role_assignments,
   )
 }
 
@@ -448,14 +453,16 @@ module "lightdash" {
   location            = var.location
   tags                = module.naming.tags
 
-  subnet_id_apps             = module.network.subnet_ids["apps"]
-  log_analytics_workspace_id = module.log_analytics.id
-  ingress_external           = var.lightdash_ingress_external
+  # Reuse the shared Container App Environment (Azure allows only one env per
+  # subnet; a dedicated env on the same `apps` subnet 400s ManagedEnvironmentSubnetInUse).
+  container_app_environment_id             = module.superset.environment_id
+  container_app_environment_default_domain = module.superset.environment_default_domain
+  ingress_external                         = var.lightdash_ingress_external
 
   image            = "${module.acr.login_server}/${var.lightdash_image_repository}:${var.lightdash_image_tag}"
   acr_login_server = module.acr.login_server
 
-  user_assigned_identity_id = module.identity.identity_ids["lightdash"]
+  user_assigned_identity_id = module.identity.identity_ids["superset"] # shared identity (operator lacks UAA; see module.identity note)
   key_vault_id              = module.key_vault.id
 
   # Reuses the Postgres Flexible Server's "lightdash" extra database (added
@@ -492,9 +499,9 @@ module "briefer" {
   location            = var.location
   tags                = module.naming.tags
 
-  subnet_id_apps             = module.network.subnet_ids["apps"]
-  log_analytics_workspace_id = module.log_analytics.id
-  ingress_external           = var.briefer_ingress_external
+  # Reuse the shared Container App Environment (one env per subnet — see lightdash).
+  container_app_environment_id = module.superset.environment_id
+  ingress_external             = var.briefer_ingress_external
 
   acr_login_server = module.acr.login_server
   image_web        = "${module.acr.login_server}/${var.briefer_image_repository_prefix}-web:${var.briefer_image_tag}"
@@ -502,7 +509,7 @@ module "briefer" {
   image_ai         = "${module.acr.login_server}/${var.briefer_image_repository_prefix}-ai:${var.briefer_image_tag}"
   image_jupyter    = "${module.acr.login_server}/${var.briefer_image_repository_prefix}-jupyter:${var.briefer_jupyter_image_tag}"
 
-  user_assigned_identity_id = module.identity.identity_ids["briefer"]
+  user_assigned_identity_id = module.identity.identity_ids["superset"] # shared identity (operator lacks UAA; see module.identity note)
   key_vault_id              = module.key_vault.id
 
   postgres_host               = module.postgres.server_fqdn
@@ -544,7 +551,7 @@ module "dashapp" {
   image            = "${module.acr.login_server}/${var.dashapp_image_repository}:${var.dashapp_image_tag}"
   acr_login_server = module.acr.login_server
 
-  user_assigned_identity_id = module.identity.identity_ids["dashapp"]
+  user_assigned_identity_id = module.identity.identity_ids["superset"] # shared identity: operator lacks UAA to grant a dedicated one (see module.identity note)
   key_vault_id              = module.key_vault.id
 
   databricks_host         = module.databricks_workspace.workspace_url

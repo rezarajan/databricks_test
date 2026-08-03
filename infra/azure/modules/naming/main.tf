@@ -86,9 +86,9 @@ locals {
     # Apps' 32-char name limit: "...-briefer-jupyter"/"-briefer-migrate" are
     # 33/34 chars. These are internal sub-resources (Briefer's Jupyter runtime
     # + a one-shot Prisma migration job), not the user-facing app.
-    briefer_jupyter_app        = "ca-${local.prefix}-briefer-jup"
-    briefer_migrate_job        = "caj-${local.prefix}-briefer-mig"
-    identity_briefer           = "id-${local.prefix}-briefer"
+    briefer_jupyter_app = "ca-${local.prefix}-briefer-jup"
+    briefer_migrate_job = "caj-${local.prefix}-briefer-mig"
+    identity_briefer    = "id-${local.prefix}-briefer"
   }
 
   common_tags = merge(

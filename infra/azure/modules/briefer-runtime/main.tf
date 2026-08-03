@@ -215,27 +215,15 @@ resource "azurerm_key_vault_secret" "postgres_prisma_url" {
   content_type = "text/plain"
 }
 
-resource "azurerm_container_app_environment" "this" {
-  name                = var.name_environment
-  resource_group_name = var.resource_group_name
-  location            = var.location
-
-  log_analytics_workspace_id     = var.log_analytics_workspace_id
-  infrastructure_subnet_id       = var.subnet_id_apps
-  internal_load_balancer_enabled = !var.ingress_external
-
-  workload_profile {
-    name                  = "Consumption"
-    workload_profile_type = "Consumption"
-  }
-
-  tags = var.tags
-}
+# Container App Environment is now SHARED (passed in as
+# var.container_app_environment_id) rather than created here — Azure allows only
+# one env per subnet; a dedicated env on the shared `apps` subnet 400s
+# ManagedEnvironmentSubnetInUse. All three apps below reference the passed id.
 
 resource "azurerm_container_app" "jupyter" {
   name                         = var.name_jupyter_app
   resource_group_name          = var.resource_group_name
-  container_app_environment_id = azurerm_container_app_environment.this.id
+  container_app_environment_id = var.container_app_environment_id
   revision_mode                = "Single"
   workload_profile_name        = "Consumption"
   tags                         = var.tags
@@ -320,7 +308,7 @@ resource "azurerm_container_app" "jupyter" {
 resource "azurerm_container_app" "app" {
   name                         = var.name_app
   resource_group_name          = var.resource_group_name
-  container_app_environment_id = azurerm_container_app_environment.this.id
+  container_app_environment_id = var.container_app_environment_id
   revision_mode                = "Single"
   workload_profile_name        = "Consumption"
   tags                         = var.tags
@@ -460,7 +448,7 @@ resource "azurerm_container_app_job" "migrate" {
   name                         = var.name_migrate_job
   resource_group_name          = var.resource_group_name
   location                     = var.location
-  container_app_environment_id = azurerm_container_app_environment.this.id
+  container_app_environment_id = var.container_app_environment_id
   workload_profile_name        = "Consumption"
   tags                         = var.tags
 
