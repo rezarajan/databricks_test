@@ -1,0 +1,39 @@
+slice_name: National Attendance Rate (Gauge)
+description: >-
+  Same headline attendance_rate as the National Attendance Rate big-number
+  tile (gold.mart_metrics_overall, MAX pass-through alias), rendered as a gauge with
+  85%/95% attendance-rate bands for at-a-glance status. Every params key here was
+  confirmed present (not guessed) by reading the real
+  plugin-chart-echarts/src/Gauge/controlPanel.tsx from the pinned apache/superset:4.1.2
+  tag -- metric, groupby, adhoc_filters, row_limit, min_val, max_val, start_angle,
+  end_angle, font_size, number_format, value_formatter, show_pointer, animation,
+  show_progress, overlap, intervals, interval_color_indices are all real control
+  names. Still UNVERIFIED end-to-end against a live running instance (no live import
+  was performed, per constraints) -- see README's UNTESTED section.
+certified_by: null
+certification_details: null
+viz_type: gauge_chart
+params:
+  viz_type: gauge_chart
+  metric: attendance_rate
+  adhoc_filters: []
+  min_val: 0
+  max_val: 1
+  number_format: .1%
+  value_formatter: "{value}"
+  show_pointer: true
+  show_progress: true
+  overlap: true
+  animation: true
+  start_angle: 225
+  end_angle: -45
+  font_size: 20
+  intervals: "0.85, 0.95, 1"
+  interval_color_indices: "1, 2, 3"
+query_context: null
+cache_timeout: null
+uuid: 86f39690-9b7c-5ab3-892c-5fc8f25f6a99
+version: 1.0.0
+dataset_uuid: c880d842-e781-534c-8e68-53d6b2fc6b4d
+is_managed_externally: false
+external_url: null

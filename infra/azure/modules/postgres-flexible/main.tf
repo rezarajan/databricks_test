@@ -57,6 +57,17 @@ resource "azurerm_postgresql_flexible_server_configuration" "max_worker_processe
   value     = "16"
 }
 
+# Allow-list extensions (e.g. pgvector for Briefer) at the server level. A
+# database-level `CREATE EXTENSION` still has to run afterwards (done by the
+# consumer's own migration, e.g. Briefer's `prisma migrate deploy` job) --
+# this resource only unlocks that it's permitted to.
+resource "azurerm_postgresql_flexible_server_configuration" "azure_extensions" {
+  count     = length(var.azure_extensions) > 0 ? 1 : 0
+  name      = "azure.extensions"
+  server_id = azurerm_postgresql_flexible_server.this.id
+  value     = join(",", var.azure_extensions)
+}
+
 # Allow Azure-internal traffic (incl. Databricks serverless) when bootstrapped open.
 resource "azurerm_postgresql_flexible_server_firewall_rule" "azure_services" {
   count            = var.bootstrap_public_access ? 1 : 0

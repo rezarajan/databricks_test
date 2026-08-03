@@ -1,7 +1,10 @@
 dashboard_title: Attendance Operations
 description: School/district attendance comparisons, attendance by grade, chronic absenteeism
   aggregates, and daily trend (school-filterable).
-css: ''
+css: |
+  .dashboard-content .grid-row { margin-bottom: 12px; }
+  .dashboard-component-header { font-weight: 600; letter-spacing: 0.01em; }
+  .header-title, .editable-title { font-weight: 700; }
 slug: attendance-operations
 uuid: 286aeac6-68ec-5f62-9dce-14017ab56b05
 position:
@@ -128,7 +131,7 @@ position:
     meta:
       background: BACKGROUND_TRANSPARENT
 metadata:
-  color_scheme: ''
+  color_scheme: supersetColors
   refresh_frequency: 0
   timed_refresh_immune_slices: []
   expanded_slices: {}

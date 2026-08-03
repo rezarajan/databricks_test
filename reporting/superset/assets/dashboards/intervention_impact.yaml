@@ -1,0 +1,215 @@
+dashboard_title: Intervention Impact
+description: >-
+  PENDING STREAM B -- pre/post intervention uplift showcase (the shared-interface
+  frozen signature in docs/plans/phase-next.md's "SHARED INTERFACE" section: schools
+  with a profile archetype receive a dated intervention, and treated schools show a
+  gradual attendance/assessment lift vs. matched untreated control schools).
+  gold.mart_intervention_impact does not exist in the warehouse yet (live-verified 31
+  Jul 2026 via SHOW TABLES IN lakehouse.gold) -- every chart here is pre-built against
+  the frozen schema and will render real data the moment Stream B lands the mart, with
+  no changes to this bundle required. A dashboard-level Markdown banner repeats this
+  status for anyone opening the dashboard in Superset directly.
+css: |
+  .dashboard-content .grid-row { margin-bottom: 12px; }
+  .dashboard-component-header { font-weight: 600; letter-spacing: 0.01em; }
+  .header-title, .editable-title { font-weight: 700; }
+slug: intervention-impact
+uuid: 24347979-6fc5-5338-abb4-ddafd45b8932
+position:
+  DASHBOARD_VERSION_KEY: v2
+  ROOT_ID:
+    type: ROOT
+    id: ROOT_ID
+    children:
+    - GRID_ID
+  GRID_ID:
+    type: GRID
+    id: GRID_ID
+    children:
+    - ROW-0
+    - ROW-1
+    - ROW-2
+    - ROW-3
+    parents:
+    - ROOT_ID
+  HEADER_ID:
+    type: HEADER
+    id: HEADER_ID
+    meta:
+      text: Intervention Impact
+  MARKDOWN-pending-stream-b:
+    type: MARKDOWN
+    id: MARKDOWN-pending-stream-b
+    children: []
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-0
+    meta:
+      width: 12
+      height: 15
+      code: >-
+        **PENDING STREAM B** -- `gold.mart_intervention_impact` has not landed in the
+        warehouse yet. This dashboard is pre-built against the frozen schema in
+        `docs/plans/phase-next.md`; every panel below will populate automatically once
+        the mart is built, with no changes to these assets.
+  ROW-0:
+    type: ROW
+    id: ROW-0
+    children:
+    - MARKDOWN-pending-stream-b
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  CHART-ii_big_treated_schools:
+    type: CHART
+    id: CHART-ii_big_treated_schools
+    children: []
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-1
+    meta:
+      width: 6
+      height: 50
+      chartId: 4001
+      uuid: a83ee382-57dc-54c8-aad6-8d540b9d6b27
+      sliceName: ii_big_treated_schools
+  CHART-ii_big_control_schools:
+    type: CHART
+    id: CHART-ii_big_control_schools
+    children: []
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-1
+    meta:
+      width: 6
+      height: 50
+      chartId: 4002
+      uuid: e35359a2-77e3-56aa-b11e-6fde1bf117a4
+      sliceName: ii_big_control_schools
+  ROW-1:
+    type: ROW
+    id: ROW-1
+    children:
+    - CHART-ii_big_treated_schools
+    - CHART-ii_big_control_schools
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  CHART-ii_ts_attendance_treated_vs_control:
+    type: CHART
+    id: CHART-ii_ts_attendance_treated_vs_control
+    children: []
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-2
+    meta:
+      width: 12
+      height: 50
+      chartId: 4003
+      uuid: 7f80df00-941a-5d24-8cad-ad8038df5884
+      sliceName: ii_ts_attendance_treated_vs_control
+  ROW-2:
+    type: ROW
+    id: ROW-2
+    children:
+    - CHART-ii_ts_attendance_treated_vs_control
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  CHART-ii_bar_period_comparison:
+    type: CHART
+    id: CHART-ii_bar_period_comparison
+    children: []
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-3
+    meta:
+      width: 6
+      height: 50
+      chartId: 4004
+      uuid: c451e80e-8649-5d7e-b189-34463041c301
+      sliceName: ii_bar_period_comparison
+  CHART-ii_table_school_detail:
+    type: CHART
+    id: CHART-ii_table_school_detail
+    children: []
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-3
+    meta:
+      width: 6
+      height: 50
+      chartId: 4005
+      uuid: e88faec3-1faa-519c-9d0f-560be1dedc44
+      sliceName: ii_table_school_detail
+  ROW-3:
+    type: ROW
+    id: ROW-3
+    children:
+    - CHART-ii_bar_period_comparison
+    - CHART-ii_table_school_detail
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    meta:
+      background: BACKGROUND_TRANSPARENT
+metadata:
+  color_scheme: supersetColors
+  refresh_frequency: 0
+  timed_refresh_immune_slices: []
+  expanded_slices: {}
+  default_filters: '{}'
+  filter_scopes: {}
+  chart_configuration: {}
+  global_chart_configuration:
+    scope:
+      rootPath:
+      - ROOT_ID
+      excluded: []
+    chartsInScope:
+    - 4001
+    - 4002
+    - 4003
+    - 4004
+    - 4005
+  native_filter_configuration:
+  - id: NATIVE_FILTER-f3ab1bfb-7ba1-5ec3-8bcc-8e2f606893c9
+    name: School Profile
+    filterType: filter_select
+    targets:
+    - datasetUuid: baa4bc81-ce0c-54dc-8c0b-a22a14565f5e
+      column:
+        name: school_profile
+    defaultDataMask:
+      extraFormData: {}
+      filterState: {}
+      ownState: {}
+    controlValues:
+      enableEmptyFilter: false
+      multiSelect: true
+      defaultToFirstItem: false
+      inverseSelection: false
+    scope:
+      rootPath:
+      - ROOT_ID
+      excluded: []
+    type: NATIVE_FILTER
+    description: Scopes the whole dashboard to one or more school_profile archetypes
+      (thriving/steady/struggling/turnaround). Same BEST-EFFORT caveat as the other
+      two dashboards' native filters -- see README.
+    cascadeParentIds: []
+version: 1.0.0
+is_managed_externally: false
+external_url: null

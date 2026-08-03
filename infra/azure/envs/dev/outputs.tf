@@ -67,3 +67,18 @@ output "superset_init_job_id" {
   description = "Superset init job resource ID — trigger with `az containerapp job start` after first apply."
   value       = module.superset.init_job_id
 }
+
+output "lightdash_fqdn" {
+  description = "Lightdash Container App ingress FQDN."
+  value       = module.lightdash.app_fqdn
+}
+
+output "lightdash_site_url" {
+  description = "Lightdash SITE_URL (also usable as LIGHTDASH_URL for the CLI / reporting/lightdash deploy scripts)."
+  value       = module.lightdash.site_url
+}
+
+output "dashapp_fqdn" {
+  description = "Dashapp Container App ingress FQDN."
+  value       = module.dashapp.app_fqdn
+}

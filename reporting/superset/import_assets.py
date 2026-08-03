@@ -94,6 +94,7 @@ EXPECTED_DASHBOARD_SLUGS = [
     "executive-overview",
     "attendance-operations",
     "data-quality",
+    "intervention-impact",
 ]
 
 # In-bundle path (post root-stripping, per get_contents_from_bundle) of the

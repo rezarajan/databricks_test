@@ -305,3 +305,117 @@ variable "superset_max_replicas" {
   type        = number
   default     = 2
 }
+
+# ---------------------------------------------------------------------------
+# Lightdash (Stream C -- dbt-native semantic-layer BI)
+# ---------------------------------------------------------------------------
+
+variable "lightdash_image_repository" {
+  description = "ACR repository (without registry host) the Lightdash image is mirrored to."
+  type        = string
+  default     = "lightdash"
+}
+
+variable "lightdash_image_tag" {
+  description = "Lightdash image tag, mirrored from docker.io/lightdash/lightdash. Pinned to an explicit release -- never `latest` -- per docs/plans/phase-next.md's global rules."
+  type        = string
+  default     = "1.58.0"
+}
+
+variable "lightdash_ingress_external" {
+  description = "Expose Lightdash externally. false keeps ingress internal to the VNet."
+  type        = bool
+  default     = false
+}
+
+variable "lightdash_min_replicas" {
+  description = "Minimum Lightdash replicas. Kept at 1 by default (see lightdash-runtime/README.md's untested/known-gaps note on multi-replica state)."
+  type        = number
+  default     = 1
+}
+
+variable "lightdash_max_replicas" {
+  description = "Maximum Lightdash replicas."
+  type        = number
+  default     = 1
+}
+
+# ---------------------------------------------------------------------------
+# Briefer (Stream D, docs/plans/phase-next.md)
+# ---------------------------------------------------------------------------
+
+variable "briefer_image_repository_prefix" {
+  description = "ACR repository prefix (without registry host) Briefer's first-party images are pushed to -- combined with -web/-api/-ai/-jupyter, e.g. \"briefer-web\"."
+  type        = string
+  default     = "briefer"
+}
+
+variable "briefer_image_tag" {
+  description = "Image tag for briefer-web/briefer-api/briefer-ai. Pinned to the newest tag published by briefercloud on Docker Hub as of 2026-07-31 -- see infra/azure/modules/briefer-runtime/README.md \"Images\" for the maintenance-risk note (no pushes since March 2025)."
+  type        = string
+  default     = "v0.0.111"
+}
+
+variable "briefer_jupyter_image_tag" {
+  description = "Image tag for the DERIVED jupyter image (reporting/briefer/jupyter-image/Dockerfile bakes edu_lakehouse.py + databricks-sql-connector onto briefercloud/briefer-jupyter:v0.0.111) -- not the upstream tag verbatim."
+  type        = string
+  default     = "v0.0.111-edu"
+}
+
+variable "briefer_ingress_external" {
+  description = "Expose Briefer externally. false keeps ingress internal to the VNet."
+  type        = bool
+  default     = false
+}
+
+variable "briefer_min_replicas" {
+  description = "Minimum Briefer app-tier replicas."
+  type        = number
+  default     = 1
+}
+
+variable "briefer_max_replicas" {
+  description = "Maximum Briefer app-tier replicas."
+  type        = number
+  default     = 2
+}
+
+variable "briefer_jupyter_replicas" {
+  description = "Briefer Jupyter runtime replica count (min=max -- kernel state isn't safely shardable, see briefer-runtime/variables.tf)."
+  type        = number
+  default     = 1
+}
+
+# ---------------------------------------------------------------------------
+# Dashapp (Stream E — bespoke Next.js/Tailwind/DaisyUI dashboard)
+# ---------------------------------------------------------------------------
+
+variable "dashapp_image_repository" {
+  description = "ACR repository (without registry host) the dashapp image is pushed to."
+  type        = string
+  default     = "dashapp"
+}
+
+variable "dashapp_image_tag" {
+  description = "Dashapp image tag. Matches reporting/dashapp/package.json's version until a CI pipeline mints immutable tags."
+  type        = string
+  default     = "0.1.0"
+}
+
+variable "dashapp_ingress_external" {
+  description = "Expose the dashapp externally. false keeps ingress internal to the VNet."
+  type        = bool
+  default     = false
+}
+
+variable "dashapp_min_replicas" {
+  description = "Minimum dashapp replicas. 0 allows scale-to-zero for a demo/dev app."
+  type        = number
+  default     = 0
+}
+
+variable "dashapp_max_replicas" {
+  description = "Maximum dashapp replicas."
+  type        = number
+  default     = 2
+}

@@ -25,6 +25,10 @@ variable or committed anywhere.
 | backup_retention_days | number | 7 | Backup retention |
 | geo_redundant_backup_enabled | bool | false | Geo-redundant backups |
 | database_name | string | "superset" | App database name |
+| extra_databases | list(string) | [] | Additional databases to create on the same server (e.g. "sis", "briefer") |
+| enable_logical_replication | bool | false | wal_level=logical + max_worker_processes=16 (CDC) |
+| azure_extensions | list(string) | [] | Extension names to allow-list via the server-wide `azure.extensions` param (e.g. ["VECTOR"] for Briefer's pgvector-dependent migration) |
+| bootstrap_public_access | bool | false | TEMPORARY: open the public endpoint |
 | log_analytics_workspace_id | string | null | Enables diagnostics when set |
 
 ## Outputs

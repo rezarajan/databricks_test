@@ -144,12 +144,26 @@ module "postgres" {
   private_dns_zone_id_postgres = module.network.private_dns_zone_ids["postgres"]
   key_vault_id                 = module.key_vault.id
 
-  sku_name                   = var.postgres_sku_name
-  extra_databases            = ["sis"]
+  sku_name = var.postgres_sku_name
+  # "sis" = the CDC source database (unrelated to app metadata below).
+  # "lightdash" = Lightdash's own app-metadata database, "briefer" = Briefer's
+  # -- both UI tools reuse this SAME flexible server instead of standing up a
+  # second one; see infra/azure/modules/lightdash-runtime/README.md and
+  # infra/azure/modules/briefer-runtime/README.md for the tradeoff/production
+  # note. Same administrator_login/password as the "superset" database
+  # (server-wide credential); each app gets its own KV-referenced secret for
+  # its database exactly like Superset does.
+  extra_databases            = ["sis", "lightdash", "briefer"]
   enable_logical_replication = true
   bootstrap_public_access    = var.postgres_bootstrap_open
   log_analytics_workspace_id = module.log_analytics.id
   enable_diagnostics         = true
+  # Briefer's own `add_embedding_to_datasource_schema_table` Prisma migration
+  # runs `CREATE EXTENSION IF NOT EXISTS vector;` -- Azure Postgres Flexible
+  # Server requires the extension allow-listed server-wide first. Additive/
+  # harmless to other databases on this server (Superset, sis, lightdash)
+  # that don't use it.
+  azure_extensions = ["VECTOR"]
 }
 
 module "redis" {
@@ -273,6 +287,59 @@ locals {
       scope                = module.key_vault.id
     },
   ]
+
+  # Stream C (Lightdash): same two grants as Superset (ACR pull for the
+  # pinned lightdash/lightdash image, KV Secrets User for LIGHTDASH_SECRET +
+  # its Postgres password reference). Kept in its OWN local, appended AFTER
+  # the delegator below -- NOT inserted before it -- so it takes brand-new
+  # trailing indices and does not renumber/disturb any existing assignment
+  # (containers 0-4, Superset 5-6, delegator 7 all stay exactly where they
+  # are). See the big comment on `storage_delegator_role_assignment` for why
+  # index stability matters here (avoids destroy/recreate of live,
+  # already-applied grants on the next apply).
+  lightdash_role_assignments = [
+    {
+      principal_key        = "lightdash"
+      role_definition_name = "AcrPull"
+      scope                = module.acr.id
+    },
+    {
+      principal_key        = "lightdash"
+      role_definition_name = "Key Vault Secrets User"
+      scope                = module.key_vault.id
+    },
+  ]
+
+  # Stream D -- Briefer. Same least-privilege shape as Superset's. Appended
+  # AFTER the delegator (same index-stability rationale as lightdash above).
+  briefer_role_assignments = [
+    {
+      principal_key        = "briefer"
+      role_definition_name = "AcrPull"
+      scope                = module.acr.id
+    },
+    {
+      principal_key        = "briefer"
+      role_definition_name = "Key Vault Secrets User"
+      scope                = module.key_vault.id
+    },
+  ]
+
+  # Stream E: dashapp (reporting/dashapp/). Same least-privilege shape as
+  # Superset's. Appended AFTER the delegator (same index-stability rationale
+  # as lightdash/briefer above).
+  dashapp_role_assignments = [
+    {
+      principal_key        = "dashapp"
+      role_definition_name = "AcrPull"
+      scope                = module.acr.id
+    },
+    {
+      principal_key        = "dashapp"
+      role_definition_name = "Key Vault Secrets User"
+      scope                = module.key_vault.id
+    },
+  ]
 }
 
 module "identity" {
@@ -283,16 +350,25 @@ module "identity" {
   tags                = module.naming.tags
 
   identities = {
-    superset = module.naming.names["identity_superset"]
+    superset  = module.naming.names["identity_superset"]
+    lightdash = module.naming.names["identity_lightdash"]
+    briefer   = module.naming.names["identity_briefer"]
+    dashapp   = module.naming.names["identity_dashapp"]
   }
 
   # Order matters: the identity module keys assignments by list index, so the
-  # delegator MUST stay last to keep existing keys (containers 0-4, Superset
-  # 5-6) stable and take index 7 for itself.
+  # delegator MUST stay last among the PRE-EXISTING groups to keep those keys
+  # (containers 0-4, Superset 5-6, delegator 7) stable. Every new UI-tool
+  # group (lightdash, briefer, dashapp) is appended AFTER the delegator so
+  # each only ever takes new trailing indices and never renumbers an
+  # existing, already-applied grant.
   role_assignments = concat(
     local.storage_role_assignments,
     local.superset_role_assignments,
     local.storage_delegator_role_assignment,
+    local.lightdash_role_assignments,
+    local.briefer_role_assignments,
+    local.dashapp_role_assignments,
   )
 }
 
@@ -354,4 +430,133 @@ module "superset" {
   databricks_host            = module.databricks_workspace.workspace_url
   databricks_http_path       = module.databricks_sql.odbc_params[0].path
   # databricks_catalog / databricks_schema left at module defaults ("lakehouse" / "gold").
+}
+
+# Stream C -- Lightdash (dbt-native semantic-layer BI), self-hosted on its own
+# Container App. See infra/azure/modules/lightdash-runtime/README.md for the
+# full design (no init job needed, reused Postgres, no Databricks env vars on
+# the running container -- the warehouse connection is set at deploy time via
+# reporting/lightdash/scripts/set_warehouse_connection.sh using a KV-stored
+# PAT, PRODUCTION note: OAuth M2M via the runner SP in databricks_runner.tf).
+module "lightdash" {
+  source = "../../modules/lightdash-runtime"
+
+  name_environment = module.naming.names["lightdash_environment"]
+  name_app         = module.naming.names["lightdash_app"]
+
+  resource_group_name = local.resource_group_name
+  location            = var.location
+  tags                = module.naming.tags
+
+  subnet_id_apps             = module.network.subnet_ids["apps"]
+  log_analytics_workspace_id = module.log_analytics.id
+  ingress_external           = var.lightdash_ingress_external
+
+  image            = "${module.acr.login_server}/${var.lightdash_image_repository}:${var.lightdash_image_tag}"
+  acr_login_server = module.acr.login_server
+
+  user_assigned_identity_id = module.identity.identity_ids["lightdash"]
+  key_vault_id              = module.key_vault.id
+
+  # Reuses the Postgres Flexible Server's "lightdash" extra database (added
+  # above) rather than a second server -- see the module README.
+  postgres_host               = module.postgres.server_fqdn
+  postgres_db                 = "lightdash"
+  postgres_user               = module.postgres.administrator_login
+  postgres_password_secret_id = module.postgres.admin_password_secret_id
+
+  min_replicas = var.lightdash_min_replicas
+  max_replicas = var.lightdash_max_replicas
+}
+
+# Stream D -- Briefer (docs/plans/phase-next.md). Own Databricks PAT (not
+# shared with Superset's) so each UI's credential can be rotated/revoked
+# independently -- same out-of-band-minted, KV-stored, DEMO-shortcut pattern
+# as data.azurerm_key_vault_secret.databricks_pat above. Consumed by
+# edu_lakehouse.py inside the Briefer jupyter runtime, not by the app tier
+# (Python blocks execute in jupyter, not api/web).
+data "azurerm_key_vault_secret" "databricks_briefer_pat" {
+  name         = "databricks-briefer-pat"
+  key_vault_id = module.key_vault.id
+}
+
+module "briefer" {
+  source = "../../modules/briefer-runtime"
+
+  name_environment = module.naming.names["briefer_container_apps_env"]
+  name_app         = module.naming.names["briefer_app"]
+  name_jupyter_app = module.naming.names["briefer_jupyter_app"]
+  name_migrate_job = module.naming.names["briefer_migrate_job"]
+
+  resource_group_name = local.resource_group_name
+  location            = var.location
+  tags                = module.naming.tags
+
+  subnet_id_apps             = module.network.subnet_ids["apps"]
+  log_analytics_workspace_id = module.log_analytics.id
+  ingress_external           = var.briefer_ingress_external
+
+  acr_login_server = module.acr.login_server
+  image_web        = "${module.acr.login_server}/${var.briefer_image_repository_prefix}-web:${var.briefer_image_tag}"
+  image_api        = "${module.acr.login_server}/${var.briefer_image_repository_prefix}-api:${var.briefer_image_tag}"
+  image_ai         = "${module.acr.login_server}/${var.briefer_image_repository_prefix}-ai:${var.briefer_image_tag}"
+  image_jupyter    = "${module.acr.login_server}/${var.briefer_image_repository_prefix}-jupyter:${var.briefer_jupyter_image_tag}"
+
+  user_assigned_identity_id = module.identity.identity_ids["briefer"]
+  key_vault_id              = module.key_vault.id
+
+  postgres_host               = module.postgres.server_fqdn
+  postgres_db                 = "briefer"
+  postgres_user               = module.postgres.administrator_login
+  postgres_password_secret_id = module.postgres.admin_password_secret_id
+
+  app_min_replicas     = var.briefer_min_replicas
+  app_max_replicas     = var.briefer_max_replicas
+  jupyter_min_replicas = var.briefer_jupyter_replicas
+  jupyter_max_replicas = var.briefer_jupyter_replicas
+
+  # Databricks SQL warehouse connection, wired onto the jupyter runtime (see
+  # module README "api <-> jupyter"). Same workspace/warehouse Superset uses.
+  databricks_token_secret_id = data.azurerm_key_vault_secret.databricks_briefer_pat.id
+  databricks_host            = module.databricks_workspace.workspace_url
+  databricks_http_path       = module.databricks_sql.odbc_params[0].path
+  # databricks_catalog left at module default ("lakehouse").
+}
+
+# Stream E: bespoke Next.js/Tailwind/DaisyUI dashboard (reporting/dashapp/).
+# Deploys onto the SAME Consumption Container Apps Environment Superset
+# already stands up (module.superset.environment_id) as its own Container
+# App -- distinct name, identity, image, and scale policy, no second
+# environment. Talks to Databricks over the REST Statement Execution API
+# (host + warehouse_id only, no http_path/ODBC) with a KV-backed token that
+# never leaves the server -- see infra/azure/modules/dashapp-runtime/README.md.
+module "dashapp" {
+  source = "../../modules/dashapp-runtime"
+
+  name_app = module.naming.names["dashapp_app"]
+
+  resource_group_name = local.resource_group_name
+  location            = var.location
+  tags                = module.naming.tags
+
+  container_app_environment_id = module.superset.environment_id
+
+  image            = "${module.acr.login_server}/${var.dashapp_image_repository}:${var.dashapp_image_tag}"
+  acr_login_server = module.acr.login_server
+
+  user_assigned_identity_id = module.identity.identity_ids["dashapp"]
+  key_vault_id              = module.key_vault.id
+
+  databricks_host         = module.databricks_workspace.workspace_url
+  databricks_warehouse_id = module.databricks_sql.id
+  # databricks_catalog / *_schema left at module defaults ("lakehouse" / "gold" / "dq").
+
+  # DEMO SHORTCUT: reuses the same out-of-band PAT Superset uses (see the
+  # data source above). PRODUCTION: OAuth M2M against the runner SP --
+  # tracked in the module README, not wired here.
+  databricks_token_secret_id = data.azurerm_key_vault_secret.databricks_pat.id
+
+  min_replicas     = var.dashapp_min_replicas
+  max_replicas     = var.dashapp_max_replicas
+  ingress_external = var.dashapp_ingress_external
 }

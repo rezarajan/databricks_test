@@ -72,3 +72,27 @@ def _custom_password_store(url):
 
 
 SQLALCHEMY_CUSTOM_PASSWORD_STORE = _custom_password_store
+
+# --- Branding / theme polish (Stream F, reporting/superset assets-as-code) ---
+# Cosmetic only -- does not touch any dashboard/chart data or logic. This file
+# is baked into the container image (see ./Dockerfile), so a change here does
+# NOT take effect by re-running import_assets.py (that only pushes assets/
+# YAML via the REST API, never server config); it requires an operator to
+# rebuild + push the image and restart the Azure Container App revision. See
+# reporting/superset/README.md's "Theme" section for the exact command.
+APP_NAME = "Edu Insights"
+LOGO_TOOLTIP = "Education Data Platform -- governed gold-layer analytics"
+LOGO_RIGHT_TEXT = "Gold Layer Analytics"
+
+# THEME_OVERRIDES schema per Superset 4.1.2's superset/config.py (confirmed
+# live against the pinned apache/superset:4.1.2 source, not guessed): a plain
+# dict merged into the Ant Design theme -- {"borderRadius": int, "colors":
+# {"primary"|"secondary"|"grayscale": {"base": "<css color>"}}}.
+THEME_OVERRIDES: dict = {
+    "borderRadius": 6,
+    "colors": {
+        "primary": {"base": "#2563EB"},  # indigo/blue -- primary actions, links
+        "secondary": {"base": "#0D9488"},  # teal -- secondary accents
+        "grayscale": {"base": "#475569"},  # slate -- neutral text/borders
+    },
+}

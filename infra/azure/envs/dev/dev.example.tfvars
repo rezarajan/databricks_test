@@ -31,3 +31,5 @@ databricks_sql_cluster_size = "2X-Small"
 storage_replication_type    = "LRS"
 superset_min_replicas       = 1
 superset_max_replicas       = 2
+dashapp_min_replicas        = 0
+dashapp_max_replicas        = 2

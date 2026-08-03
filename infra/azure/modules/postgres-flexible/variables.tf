@@ -88,6 +88,21 @@ variable "enable_logical_replication" {
   default     = false
 }
 
+variable "azure_extensions" {
+  description = <<-EOT
+    Extension names to allow-list via the server-wide `azure.extensions`
+    parameter (Azure Postgres Flexible Server requires this before `CREATE
+    EXTENSION <name>` works inside any database on the server -- it does not
+    ship every Postgres extension pre-enabled). e.g. ["VECTOR"] for Briefer's
+    Prisma migration `20250105002014_add_embedding_to_datasource_schema_table`,
+    which runs `CREATE EXTENSION IF NOT EXISTS vector;`. Additive/global to the
+    whole server (harmless to other databases that don't use it); empty list
+    (default) changes nothing for existing consumers.
+  EOT
+  type        = list(string)
+  default     = []
+}
+
 variable "bootstrap_public_access" {
   description = "TEMPORARY: open the Postgres public endpoint (password + TLS, Azure-services firewall) so serverless Databricks (Lakeflow Connect gateway) can reach it. Default false = private-endpoint-only. Re-lock for prod (NCC)."
   type        = bool

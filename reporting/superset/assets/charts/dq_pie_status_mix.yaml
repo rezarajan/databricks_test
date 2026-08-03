@@ -1,0 +1,37 @@
+slice_name: Check Status Mix
+description: >-
+  Proportion of dbt check results by status (pass/success/warn/fail/error/...),
+  from dq.check_results, grouped by the raw status column with the dataset's existing
+  total_checks = COUNT(*) metric -- no new status-vocabulary logic (that lives in
+  quality/src/edu_quality/artifacts.py and the dataset's failed/warned/passed metric
+  expressions already in dq_check_results.yaml). Live-checked 31 Jul 2026 -- real data
+  present (warn=7, pass=192, success=27). Same pie params as
+  exec_pie_enrollment_share_district, confirmed against the pinned Superset 4.1.2
+  plugin source (see that chart's description).
+certified_by: null
+certification_details: null
+viz_type: pie
+params:
+  viz_type: pie
+  metric: total_checks
+  groupby:
+  - status
+  adhoc_filters: []
+  row_limit: 50
+  donut: true
+  innerRadius: 40
+  outerRadius: 70
+  show_labels: true
+  labels_outside: true
+  label_type: key_value_percent
+  number_format: SMART_NUMBER
+  show_legend: true
+  legendType: scroll
+  legendOrientation: top
+query_context: null
+cache_timeout: null
+uuid: 76b7b011-06d9-50db-b0a8-67f8c3d71551
+version: 1.0.0
+dataset_uuid: dd4dbc17-781b-5fd9-81eb-4301b074e3b6
+is_managed_externally: false
+external_url: null

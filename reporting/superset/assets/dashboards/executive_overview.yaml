@@ -1,7 +1,11 @@
 dashboard_title: Executive Overview
 description: National attendance, enrolment, and assessment performance with trend indicators,
-  for platform leadership. Queries governed gold marts only.
-css: ''
+  for platform leadership. Queries governed gold marts only. Row 3 adds a gauge + pie
+  view of the same governed metrics for richer at-a-glance variety (Stream F polish).
+css: |
+  .dashboard-content .grid-row { margin-bottom: 12px; }
+  .dashboard-component-header { font-weight: 600; letter-spacing: 0.01em; }
+  .header-title, .editable-title { font-weight: 700; }
 slug: executive-overview
 uuid: ac123c89-4ce0-54e3-bbc6-13ead1023af5
 position:
@@ -17,6 +21,7 @@ position:
     children:
     - ROW-1
     - ROW-2
+    - ROW-3
     parents:
     - ROOT_ID
   HEADER_ID:
@@ -132,8 +137,47 @@ position:
     - GRID_ID
     meta:
       background: BACKGROUND_TRANSPARENT
+  CHART-exec_gauge_national_attendance:
+    type: CHART
+    id: CHART-exec_gauge_national_attendance
+    children: []
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-3
+    meta:
+      width: 6
+      height: 50
+      chartId: 1007
+      uuid: 86f39690-9b7c-5ab3-892c-5fc8f25f6a99
+      sliceName: exec_gauge_national_attendance
+  CHART-exec_pie_enrollment_share_district:
+    type: CHART
+    id: CHART-exec_pie_enrollment_share_district
+    children: []
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-3
+    meta:
+      width: 6
+      height: 50
+      chartId: 1008
+      uuid: 4667c91e-260a-5f4e-ac5c-2c142af01be5
+      sliceName: exec_pie_enrollment_share_district
+  ROW-3:
+    type: ROW
+    id: ROW-3
+    children:
+    - CHART-exec_gauge_national_attendance
+    - CHART-exec_pie_enrollment_share_district
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    meta:
+      background: BACKGROUND_TRANSPARENT
 metadata:
-  color_scheme: ''
+  color_scheme: supersetColors
   refresh_frequency: 0
   timed_refresh_immune_slices: []
   expanded_slices: {}
@@ -152,6 +196,8 @@ metadata:
     - 1004
     - 1005
     - 1006
+    - 1007
+    - 1008
   native_filter_configuration:
   - id: NATIVE_FILTER-46b0cffa-100a-5355-84dd-26e25f660fcd
     name: Academic Year
