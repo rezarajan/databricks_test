@@ -291,3 +291,159 @@ silently coalescing to a default).
   (Toco/Moruga/Cedros/Speyside + Toco RC Primary), which the bearing-arc
   logic in `geo.py` keeps genuinely far from every neighbouring school, not
   just their own.
+
+## Land-constraint revision
+
+Problem: `sample_home_coords` drew distance/bearing with no land test, so
+coastal schools (Toco, Moruga, Cedros, Speyside, Roxborough, the Chaguaramas/
+POS peninsula, etc.) occasionally placed a student's home out in the Gulf of
+Paria or the Atlantic — heatmap cells in the sea.
+
+### Fix
+
+* `geo.py` gains `TRINIDAD_POLYGON` / `TOBAGO_POLYGON` (hand-drawn, coarse
+  (lat, lon) coastline outlines, from the brief's starting vertex lists),
+  `_point_in_polygon` (standard ray-casting/PNPOLY, applied with (lat, lon)
+  in place of (x, y) — consistent substitution, doesn't affect correctness),
+  and `point_on_land(lat, lon)` (true if inside either polygon).
+* `sample_home_coords` now rejection-samples: up to 40 fresh (distance,
+  bearing) draws from the same deterministic `rng_for(seed, "home_coords",
+  student_id)` stream, testing each against `point_on_land`; existing
+  distance-mixture band weights and the coastal bearing-arc restriction are
+  unchanged and still apply to every draw. If unlucky 40 times in a row
+  (never observed live), a second fallback loop (20 more draws) shrinks the
+  distance toward the school itself, which is guaranteed on land — the
+  final draw at shrink_factor 0.0 sets distance to 0, so home == school
+  coordinates, guaranteeing termination. Everything stays on the one
+  deterministic rng stream, so determinism is unaffected — same `--seed` →
+  byte-identical homes.
+
+### Polygon adjustments made
+
+Starting from the brief's vertex lists, checking all 75 real school
+coordinates (post-jitter, from `tt_schools.SCHOOLS`) against the raw
+polygons found 4 schools just outside the coastline outline — all right at
+a vertex where the hand-drawn coastline cut slightly inside the true coast.
+Rather than moving any school (forbidden by the brief), a small local "bump"
+vertex (~50-70m offset, computed by nudging outward from the point along the
+polygon-centroid→point direction until the point tested inside) was
+inserted next to the nearest existing vertex in each case:
+
+* **Trinidad**, after `(10.84, -60.92)`: inserted `(10.8366, -60.941)` —
+  covers Toco Secondary / Toco RC Primary (NE coast).
+* **Trinidad**, after `(10.66, -61.52)`: inserted `(10.6588, -61.5218)` —
+  covers Tranquillity Government Primary (Port of Spain, right at the
+  Chaguaramas-peninsula/POS notch in the outline).
+* **Tobago**, after `(11.26, -60.58)`: inserted `(11.2503, -60.5802)` —
+  covers Roxborough Anglican Primary.
+
+All other 71 schools tested on-land under the brief's polygons unmodified.
+New test `test_tt_schools.test_every_school_lands_on_land` asserts all 75
+schools test on-land (would fail loudly and name the offending school if a
+future school addition needs another local bump — the brief's instruction
+to widen locally rather than move the school is documented directly above
+the polygon constants in `geo.py`).
+
+### Unit tests (`cd datagen && uv run pytest -q`)
+
+New tests: `test_geo.py` — `test_point_on_land_true_for_known_land_points`,
+`test_point_on_land_false_for_known_sea_points`,
+`test_sample_home_coords_lands_on_land_for_every_real_school` (all 75
+schools x 59 student_ids), `test_sample_home_coords_land_constraint_is_deterministic`,
+`test_every_generated_student_home_lands_on_land` (full `build_dataset`
+sweep). `test_tt_schools.py` — `test_every_school_lands_on_land`.
+
+```
+$ uv run pytest -q
+........................................................................ [ 74%]
+.........................                                                [100%]
+97 passed in 542.54s (0:09:02)
+```
+
+97 passed (up from the 79 recorded in the original run above), all green —
+including every existing determinism/distance-mixture/bounds test, which
+still pass unchanged.
+
+`uv run ruff check .` → **All checks passed!**
+
+### Live verification (throwaway Postgres, `seed --seed 42 --scale 0.15 --drop`)
+
+Same pattern as the original run: throwaway `postgres:16` container (`docker
+run --name edu-datagen-geo-verify -p 15433:5432 ...`), NOT the shared kind
+cluster's `postgres-source` on 5433, removed after this run.
+
+```
+$ SIS_PG_HOST=localhost SIS_PG_PORT=15433 SIS_PG_USER=sis \
+  SIS_PG_PASSWORD=sis_dev_password SIS_PG_DATABASE=sis \
+  uv run edu-datagen seed --seed 42 --scale 0.15 --drop
+Generated in-memory dataset: seed=42 scale=0.15 start_year=2025
+  districts                       8
+  schools                        11
+  students                    3,004
+  ...
+Inserted: (same counts, all landed)
+```
+
+**(a) Every school and every student home on land** — Python check using
+`geo.point_on_land` directly against the live rows (not just bounds):
+
+```
+total students: 3004
+off-land homes: 0
+total schools (DB subset, 11 of 75): 11, off-land: 0
+```
+
+**(b) Distance-mixture shape still sensible** (haversine, student's
+most-recent enrollment's school):
+
+```
+students checked for distance mixture: 3000
+beyond 3km from own (most-recent) school: 1044 (34.8%)
+beyond 3km from ANY school: 1020 of 3004 (34.0%)
+
+percentile summary (own-school distance, km):
+  min 0.303  median 2.352  p90 8.005  max 15.076
+```
+
+Matches the shape documented in the original run (min at the 0.3 km floor,
+median inside the 0.3-3.0 km near band, p90 at the mid/far boundary, max
+essentially at the far band's 15 km cap) and is close to the original run's
+34.3%/33.8% beyond-3km figures at this same scale — the land constraint
+pulls a small share of what would have been off-land "far" draws back onto
+land (via rejection-sampling a different bearing/distance, or the shrink
+fallback), without materially changing the mixture's shape. `beyond-ANY` and
+`beyond-OWN` still track closely at scale 0.15 for the same sparse-network
+reason noted in the original run.
+
+**(c) Determinism unchanged**: ran `seed --seed 42 --scale 0.15 --drop`
+twice more from scratch (3 total runs); first 5 students' home coordinates
+were byte-identical across all runs, e.g. `student_id=1 ->
+(10.664218, -61.3343)` every time.
+
+**(d) `tick` still assigns on-land homes to new students**:
+
+```
+$ uv run edu-datagen tick --seed 42 --days 3
+  new enrollments:       2
+```
+
+```
+total students after tick: 3006
+off-land homes: 0
+(3006, 10.663012, -61.531516)
+(3005, 10.65141, -61.507012)
+```
+
+Both new students (3005, 3006) landed on-land via the same `tick`-side
+`geo.sample_home_coords` path.
+
+### What changed vs. what didn't
+
+* Changed: `sample_home_coords`'s internal draw loop (now rejection-sampled
+  against `point_on_land`); `geo.py` gains the two polygons + `point_on_land`
+  + `_point_in_polygon`.
+* Unchanged: `sample_home_coords`'s signature, the distance-mixture band
+  weights/semantics, the coastal bearing-arc restriction, `tick.py`/
+  `model.py` call sites (no edits needed), determinism contract (same seed
+  → same homes), and everything in `transform/`, `reporting/`, `infra/`
+  (untouched, per the parallel proposed-sites work on the marts layer).

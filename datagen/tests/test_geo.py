@@ -118,9 +118,59 @@ def test_rural_and_prestige_bands_widen_the_tail_vs_default():
     assert beyond_3km_both > beyond_3km_prestige
 
 
+def test_point_on_land_true_for_known_land_points():
+    # Port of Spain and Scarborough (Tobago capital) town centres.
+    assert geo.point_on_land(10.66, -61.52)
+    assert geo.point_on_land(11.18, -60.74)
+
+
+def test_point_on_land_false_for_known_sea_points():
+    # Well out in the Gulf of Paria / Atlantic, far from either polygon.
+    assert not geo.point_on_land(10.40, -62.00)
+    assert not geo.point_on_land(11.00, -60.30)
+
+
+def test_sample_home_coords_lands_on_land_for_every_real_school():
+    # The core regression test for this change: for every real school
+    # (including the isolated coastal ones with restricted bearing arcs),
+    # every sampled home over a reasonably large student range must test
+    # on-land -- no heatmap cells in the sea.
+    for s in SCHOOLS:
+        for student_id in range(1, 60):
+            lat, lon = geo.sample_home_coords(
+                42,
+                student_id,
+                s["name"],
+                s["latitude"],
+                s["longitude"],
+                s["district_code"],
+                s["prestige"],
+            )
+            assert geo.point_on_land(lat, lon), (s["name"], student_id, lat, lon)
+
+
+def test_sample_home_coords_land_constraint_is_deterministic():
+    school = SCHOOLS[0]
+    args = (42, 999, school["name"], school["latitude"], school["longitude"], "D-001", True)
+    a = geo.sample_home_coords(*args)
+    b = geo.sample_home_coords(*args)
+    assert a == b
+    assert geo.point_on_land(*a)
+
+
 def test_single_seed_reproducibility_of_home_coords_end_to_end():
     ds1 = build_dataset(seed=42, scale=FAST_SCALE, start_year=2025)
     ds2 = build_dataset(seed=42, scale=FAST_SCALE, start_year=2025)
     homes1 = [(s["home_latitude"], s["home_longitude"]) for s in ds1.students]
     homes2 = [(s["home_latitude"], s["home_longitude"]) for s in ds2.students]
     assert homes1 == homes2
+
+
+def test_every_generated_student_home_lands_on_land():
+    ds = build_dataset(seed=42, scale=FAST_SCALE, start_year=2025)
+    off_land = [
+        (s["student_id"], s["home_latitude"], s["home_longitude"])
+        for s in ds.students
+        if not geo.point_on_land(s["home_latitude"], s["home_longitude"])
+    ]
+    assert off_land == []

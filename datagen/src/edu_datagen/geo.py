@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import random
 
 from edu_datagen.detrand import rng_for
 
@@ -74,6 +75,85 @@ TT_LON_MIN, TT_LON_MAX = -62.1, -60.3
 
 def in_tt_bounds(lat: float, lon: float) -> bool:
     return TT_LAT_MIN <= lat <= TT_LAT_MAX and TT_LON_MIN <= lon <= TT_LON_MAX
+
+
+# --- Coarse land polygons (Trinidad, Tobago) ----------------------------
+#
+# Student homes must land on land, not in the sea -- coastal schools were
+# producing heatmap cells offshore. These are hand-drawn, deliberately
+# coarse (lat, lon) coastline outlines: slightly conservative (i.e. cutting
+# inside the true coastline here and there) is fine, the only hard
+# requirement is that nothing in the sea tests as "on land". Three vertices
+# in each list carry a small local bump (see the trailing comments) so that
+# every one of the 75 real school coordinates in `tt_schools.py` (after
+# jitter) tests on-land -- verified by
+# `test_tt_schools.test_every_school_lands_on_land`. Widen locally if new
+# schools are added and fail that test; never move a school to fit the
+# polygon.
+TRINIDAD_POLYGON: list[tuple[float, float]] = [
+    (10.84, -60.92),
+    (10.8366, -60.941),  # local bump: covers Toco Secondary / Toco RC Primary
+    (10.79, -61.10),
+    (10.77, -61.30),
+    (10.75, -61.50),
+    (10.69, -61.66),
+    (10.65, -61.60),
+    (10.66, -61.52),
+    (10.6588, -61.5218),  # local bump: covers Tranquillity Government Primary
+    (10.57, -61.47),
+    (10.42, -61.48),
+    (10.32, -61.47),
+    (10.28, -61.47),
+    (10.25, -61.62),
+    (10.18, -61.68),
+    (10.07, -61.90),
+    (10.05, -61.85),
+    (10.06, -61.65),
+    (10.08, -61.27),
+    (10.14, -61.02),
+    (10.29, -61.00),
+    (10.50, -61.03),
+    (10.68, -61.03),
+]
+
+TOBAGO_POLYGON: list[tuple[float, float]] = [
+    (11.15, -60.84),
+    (11.20, -60.85),
+    (11.25, -60.78),
+    (11.32, -60.62),
+    (11.36, -60.52),
+    (11.33, -60.49),
+    (11.26, -60.58),
+    (11.2503, -60.5802),  # local bump: covers Roxborough Anglican Primary
+    (11.18, -60.72),
+    (11.14, -60.80),
+]
+
+
+def _point_in_polygon(lat: float, lon: float, polygon: list[tuple[float, float]]) -> bool:
+    """Standard ray-casting point-in-polygon test (PNPOLY), applied with
+    (lat, lon) in place of the usual (x, y) -- consistent throughout, so the
+    substitution doesn't affect correctness."""
+    n = len(polygon)
+    inside = False
+    j = n - 1
+    for i in range(n):
+        lat_i, lon_i = polygon[i]
+        lat_j, lon_j = polygon[j]
+        if ((lon_i > lon) != (lon_j > lon)) and (
+            lat < (lat_j - lat_i) * (lon - lon_i) / (lon_j - lon_i) + lat_i
+        ):
+            inside = not inside
+        j = i
+    return inside
+
+
+def point_on_land(lat: float, lon: float) -> bool:
+    """True if (lat, lon) falls inside the coarse Trinidad or Tobago land
+    polygon. Used to reject student-home draws that land in the sea."""
+    return _point_in_polygon(lat, lon, TRINIDAD_POLYGON) or _point_in_polygon(
+        lat, lon, TOBAGO_POLYGON
+    )
 
 
 # --- School coordinate jitter (seed-independent, stable per school) ----
@@ -145,6 +225,29 @@ def _band_weights(district_code: str, prestige: bool) -> tuple[float, float, flo
     return DEFAULT_BAND_WEIGHTS
 
 
+_MAX_LAND_ATTEMPTS = 40
+_MAX_SHRINK_ATTEMPTS = 20
+
+
+def _draw_bearing(rng: random.Random, school_name: str) -> float:
+    arc = _REMOTE_SCHOOL_BEARING_ARCS.get(school_name)
+    if arc is not None:
+        center, half_width = arc
+        return (center + rng.uniform(-half_width, half_width)) % 360.0
+    return rng.uniform(0.0, 360.0)
+
+
+def _project(
+    school_lat: float, school_lon: float, distance_km: float, bearing_deg: float
+) -> tuple[float, float]:
+    bearing_rad = math.radians(bearing_deg)
+    dlat_km = distance_km * math.cos(bearing_rad)
+    dlon_km = distance_km * math.sin(bearing_rad)
+    lat = school_lat + dlat_km / KM_PER_DEGREE_LAT
+    lon = school_lon + dlon_km / km_per_degree_lon(school_lat)
+    return lat, lon
+
+
 def sample_home_coords(
     seed: int,
     student_id: int,
@@ -160,24 +263,39 @@ def sample_home_coords(
     docstring); direction is uniform 0-360 degrees except for a handful of
     isolated coastal schools (`_REMOTE_SCHOOL_BEARING_ARCS`), where it is
     restricted to an arc facing away from the nearest neighbouring school.
+
+    The (distance, bearing) pair is rejection-sampled against
+    `point_on_land` so coastal schools never place a home in the sea: up to
+    `_MAX_LAND_ATTEMPTS` fresh draws from the same deterministic stream, then
+    (if still unlucky -- practically never, but this must terminate) up to
+    `_MAX_SHRINK_ATTEMPTS` further draws with the distance progressively
+    shrunk toward the school itself, which is guaranteed on land (see
+    `test_tt_schools.test_every_school_lands_on_land`). Everything is drawn
+    from the same `rng_for(seed, "home_coords", student_id)` stream, so the
+    result stays fully deterministic for a given (seed, student_id).
     """
     rng = rng_for(seed, "home_coords", student_id)
-
     weights = _band_weights(district_code, prestige)
     band = rng.choices([_NEAR, _MID, _FAR], weights=list(weights), k=1)[0]
-    distance_km = rng.uniform(band[0], band[1])
 
-    arc = _REMOTE_SCHOOL_BEARING_ARCS.get(school_name)
-    if arc is not None:
-        center, half_width = arc
-        bearing = (center + rng.uniform(-half_width, half_width)) % 360.0
-    else:
-        bearing = rng.uniform(0.0, 360.0)
+    for _ in range(_MAX_LAND_ATTEMPTS):
+        distance_km = rng.uniform(band[0], band[1])
+        bearing = _draw_bearing(rng, school_name)
+        lat, lon = _project(school_lat, school_lon, distance_km, bearing)
+        if point_on_land(lat, lon):
+            return round(lat, 6), round(lon, 6)
 
-    bearing_rad = math.radians(bearing)
-    dlat_km = distance_km * math.cos(bearing_rad)
-    dlon_km = distance_km * math.sin(bearing_rad)
+    # Extremely unlikely to be reached (coastal bands are wide relative to
+    # the land mass), but must terminate deterministically: shrink the draw
+    # toward the school, which `test_tt_schools.test_every_school_lands_on_land`
+    # guarantees is itself on land, so this loop is guaranteed to succeed by
+    # its last step (shrink_factor 0.0 => distance 0 => home == school).
+    for shrink_step in range(1, _MAX_SHRINK_ATTEMPTS + 1):
+        shrink_factor = 1.0 - shrink_step / _MAX_SHRINK_ATTEMPTS
+        distance_km = rng.uniform(band[0], band[1]) * shrink_factor
+        bearing = _draw_bearing(rng, school_name)
+        lat, lon = _project(school_lat, school_lon, distance_km, bearing)
+        if point_on_land(lat, lon):
+            return round(lat, 6), round(lon, 6)
 
-    home_lat = school_lat + dlat_km / KM_PER_DEGREE_LAT
-    home_lon = school_lon + dlon_km / km_per_degree_lon(school_lat)
-    return round(home_lat, 6), round(home_lon, 6)
+    return round(school_lat, 6), round(school_lon, 6)  # pragma: no cover

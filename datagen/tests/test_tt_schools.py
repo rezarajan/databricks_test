@@ -92,6 +92,17 @@ def test_every_school_has_in_bounds_tt_coordinates():
         assert geo.in_tt_bounds(s["latitude"], s["longitude"]), s["name"]
 
 
+def test_every_school_lands_on_land():
+    # Land-constraint revision: sample_home_coords rejection-samples against
+    # geo.point_on_land, and the fallback path shrinks the draw toward the
+    # school itself -- which only terminates correctly if every real school
+    # (post-jitter) tests on-land under the coarse TT polygons. If a new
+    # school fails this, widen the polygon locally (geo.TRINIDAD_POLYGON /
+    # geo.TOBAGO_POLYGON) -- never move the school to fit the polygon.
+    failures = [s["name"] for s in SCHOOLS if not geo.point_on_land(s["latitude"], s["longitude"])]
+    assert failures == [], f"schools off-land under the coarse TT polygons: {failures}"
+
+
 def test_no_two_schools_share_an_exact_coordinate():
     points = {(s["latitude"], s["longitude"]) for s in SCHOOLS}
     assert len(points) == len(SCHOOLS)
