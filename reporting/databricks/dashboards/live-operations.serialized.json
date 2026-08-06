@@ -1,618 +1,615 @@
 {
-  "datasets": [
+ "datasets": [
+  {
+   "name": "live_national_capture_ds",
+   "displayName": "National Capture Rate (Today)",
+   "query": "SELECT SUM(captured_students) * 1.0 / NULLIF(SUM(enrolled_count), 0) AS national_capture_rate\nFROM lakehouse.gold.rt_attendance_today"
+  },
+  {
+   "name": "live_capture_by_school_ds",
+   "displayName": "Attendance Capture by School (Today)",
+   "query": "SELECT school_name, district_name, captured_students, enrolled_count,\n       capture_rate, last_event_time\nFROM lakehouse.gold.rt_attendance_today\nORDER BY capture_rate ASC\nLIMIT 500"
+  },
+  {
+   "name": "live_enrollment_changes_ds",
+   "displayName": "Enrollment Changes Today",
+   "query": "SELECT district_name, new_enrollments, updated_enrollments, deleted_enrollments,\n       total_changes, last_change_time\nFROM lakehouse.gold.rt_enrollment_changes_today\nORDER BY total_changes DESC\nLIMIT 500"
+  }
+ ],
+ "pages": [
+  {
+   "name": "main",
+   "displayName": "Live Operations",
+   "layout": [
     {
-      "name": "live_national_capture_ds",
-      "displayName": "National Capture Rate (Today)",
-      "query": "SELECT SUM(captured_students) * 1.0 / NULLIF(SUM(enrolled_count), 0) AS national_capture_rate\nFROM lakehouse.gold.rt_attendance_today"
+     "widget": {
+      "name": "live_text",
+      "textbox_spec": "# Live Operations\n\nMinutes-fresh, zero pipeline runs -- `gold.rt_attendance_today` / `gold.rt_enrollment_changes_today` read Lakebase's Change Data Feed directly at query time, not the next `dbt build`. capture_rate = students with any attendance event captured today / enrolled roster size. No academic-year filter here: these views are always 'today'.\n\nHow to use: pick a district and/or academic year in the filters below to cross-filter every chart, counter and table on this page; click a bar, line series or legend entry to drill the rest of the page to that value."
+     },
+     "position": {
+      "x": 0,
+      "y": 0,
+      "width": 12,
+      "height": 2
+     }
     },
     {
-      "name": "live_capture_by_school_ds",
-      "displayName": "Attendance Capture by School (Today)",
-      "query": "SELECT school_name, district_name, captured_students, enrolled_count,\n       capture_rate, last_event_time\nFROM lakehouse.gold.rt_attendance_today\nORDER BY capture_rate ASC\nLIMIT 500"
-    },
-    {
-      "name": "live_enrollment_changes_ds",
-      "displayName": "Enrollment Changes Today",
-      "query": "SELECT district_name, new_enrollments, updated_enrollments, deleted_enrollments,\n       total_changes, last_change_time\nFROM lakehouse.gold.rt_enrollment_changes_today\nORDER BY total_changes DESC\nLIMIT 500"
-    }
-  ],
-  "pages": [
-    {
-      "name": "main",
-      "displayName": "Live Operations",
-      "layout": [
-        {
-          "widget": {
-            "name": "live_text",
-            "textbox_spec": "# Live Operations\n\nMinutes-fresh, zero pipeline runs -- `gold.rt_attendance_today` / `gold.rt_enrollment_changes_today` read Lakebase's Change Data Feed directly at query time, not the next `dbt build`. capture_rate = students with any attendance event captured today / enrolled roster size. No academic-year filter here: these views are always 'today'.\n\nHow to use: pick a district and/or academic year in the filters below to cross-filter every chart, counter and table on this page; click a bar, line series or legend entry to drill the rest of the page to that value."
+     "widget": {
+      "name": "live_district_filter",
+      "queries": [
+       {
+        "name": "dashboards/91cac61b0fb506f7d46998fd495b3ee5/datasets/cc5bc2d7a24f78c7348e4377503aa190_district_name",
+        "query": {
+         "datasetName": "live_capture_by_school_ds",
+         "fields": [
+          {
+           "name": "district_name",
+           "expression": "`district_name`"
           },
-          "position": {
-            "x": 0,
-            "y": 0,
-            "width": 12,
-            "height": 2
+          {
+           "name": "district_name_associativity",
+           "expression": "COUNT_IF(`associative_filter_predicate_group`)"
           }
-        },
-        {
-          "widget": {
-            "name": "live_district_filter",
-            "queries": [
-              {
-                "name": "dashboards/91cac61b0fb506f7d46998fd495b3ee5/datasets/cc5bc2d7a24f78c7348e4377503aa190_district_name",
-                "query": {
-                  "datasetName": "live_capture_by_school_ds",
-                  "fields": [
-                    {
-                      "name": "district_name",
-                      "expression": "`district_name`"
-                    },
-                    {
-                      "name": "district_name_associativity",
-                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              },
-              {
-                "name": "dashboards/91cac61b0fb506f7d46998fd495b3ee5/datasets/7fc01cde8a43b63c85abbbc053f898f8_district_name",
-                "query": {
-                  "datasetName": "live_enrollment_changes_ds",
-                  "fields": [
-                    {
-                      "name": "district_name",
-                      "expression": "`district_name`"
-                    },
-                    {
-                      "name": "district_name_associativity",
-                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              }
-            ],
-            "spec": {
-              "version": 2,
-              "widgetType": "filter-multi-select",
-              "encodings": {
-                "fields": [
-                  {
-                    "fieldName": "district_name",
-                    "displayName": "district_name",
-                    "queryName": "dashboards/91cac61b0fb506f7d46998fd495b3ee5/datasets/cc5bc2d7a24f78c7348e4377503aa190_district_name"
-                  },
-                  {
-                    "fieldName": "district_name",
-                    "displayName": "district_name",
-                    "queryName": "dashboards/91cac61b0fb506f7d46998fd495b3ee5/datasets/7fc01cde8a43b63c85abbbc053f898f8_district_name"
-                  }
-                ]
-              },
-              "frame": {
-                "showTitle": true,
-                "title": "District",
-                "showDescription": true,
-                "description": "Filter the school and district tables by district."
-              }
-            }
-          },
-          "position": {
-            "x": 0,
-            "y": 2,
-            "width": 4,
-            "height": 1
-          }
-        },
-        {
-          "widget": {
-            "name": "live_national_capture_w",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "live_national_capture_ds",
-                  "fields": [
-                    {
-                      "name": "max(national_capture_rate)",
-                      "expression": "MAX(`national_capture_rate`)"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              }
-            ],
-            "spec": {
-              "version": 2,
-              "widgetType": "counter",
-              "encodings": {
-                "value": {
-                  "fieldName": "max(national_capture_rate)",
-                  "displayName": "National Capture Rate",
-                  "format": {
-                    "type": "number-percent"
-                  }
-                }
-              },
-              "frame": {
-                "showTitle": true,
-                "title": "National Capture Rate",
-                "showDescription": true,
-                "description": "Students with any attendance event captured today, divided by enrolled roster size."
-              }
-            }
-          },
-          "position": {
-            "x": 0,
-            "y": 3,
-            "width": 3,
-            "height": 6
-          }
-        },
-        {
-          "widget": {
-            "name": "live_capture_by_school_w",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "live_capture_by_school_ds",
-                  "fields": [
-                    {
-                      "name": "school_name",
-                      "expression": "`school_name`"
-                    },
-                    {
-                      "name": "district_name",
-                      "expression": "`district_name`"
-                    },
-                    {
-                      "name": "captured_students",
-                      "expression": "`captured_students`"
-                    },
-                    {
-                      "name": "enrolled_count",
-                      "expression": "`enrolled_count`"
-                    },
-                    {
-                      "name": "capture_rate",
-                      "expression": "`capture_rate`"
-                    },
-                    {
-                      "name": "last_event_time",
-                      "expression": "`last_event_time`"
-                    }
-                  ],
-                  "disaggregated": true
-                }
-              }
-            ],
-            "spec": {
-              "version": 1,
-              "widgetType": "table",
-              "encodings": {
-                "columns": [
-                  {
-                    "fieldName": "school_name",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 100001,
-                    "title": "School Name",
-                    "allowSearch": false,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "School Name"
-                  },
-                  {
-                    "fieldName": "district_name",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 100002,
-                    "title": "District Name",
-                    "allowSearch": false,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "District Name"
-                  },
-                  {
-                    "fieldName": "captured_students",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "integer",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 100003,
-                    "title": "Captured Students",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "Captured Students",
-                    "numberFormat": "0"
-                  },
-                  {
-                    "fieldName": "enrolled_count",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "integer",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 100004,
-                    "title": "Enrolled (roster)",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "Enrolled (roster)",
-                    "numberFormat": "0"
-                  },
-                  {
-                    "fieldName": "capture_rate",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "decimal",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 100005,
-                    "title": "Capture Rate",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "Capture Rate",
-                    "numberFormat": "0.00"
-                  },
-                  {
-                    "fieldName": "last_event_time",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "datetime",
-                    "displayAs": "date",
-                    "visible": true,
-                    "order": 100006,
-                    "title": "Last Event Time",
-                    "allowSearch": false,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "Last Event Time"
-                  }
-                ]
-              },
-              "invisibleColumns": [],
-              "allowHTMLByDefault": false,
-              "itemsPerPage": 25,
-              "paginationSize": "default",
-              "condensed": true,
-              "withRowNumber": false,
-              "frame": {
-                "showTitle": true,
-                "title": "Attendance Capture by School (Today)",
-                "showDescription": true,
-                "description": "Per-school attendance capture today, lowest capture_rate first."
-              }
-            }
-          },
-          "position": {
-            "x": 3,
-            "y": 3,
-            "width": 9,
-            "height": 6
-          }
-        },
-        {
-          "widget": {
-            "name": "live_enrollment_changes_w",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "live_enrollment_changes_ds",
-                  "fields": [
-                    {
-                      "name": "district_name",
-                      "expression": "`district_name`"
-                    },
-                    {
-                      "name": "new_enrollments",
-                      "expression": "`new_enrollments`"
-                    },
-                    {
-                      "name": "updated_enrollments",
-                      "expression": "`updated_enrollments`"
-                    },
-                    {
-                      "name": "deleted_enrollments",
-                      "expression": "`deleted_enrollments`"
-                    },
-                    {
-                      "name": "total_changes",
-                      "expression": "`total_changes`"
-                    },
-                    {
-                      "name": "last_change_time",
-                      "expression": "`last_change_time`"
-                    }
-                  ],
-                  "disaggregated": true
-                }
-              }
-            ],
-            "spec": {
-              "version": 1,
-              "widgetType": "table",
-              "encodings": {
-                "columns": [
-                  {
-                    "fieldName": "district_name",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 100001,
-                    "title": "District Name",
-                    "allowSearch": false,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "District Name"
-                  },
-                  {
-                    "fieldName": "new_enrollments",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "integer",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 100002,
-                    "title": "New",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "New",
-                    "numberFormat": "0"
-                  },
-                  {
-                    "fieldName": "updated_enrollments",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "integer",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 100003,
-                    "title": "Updated",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "Updated",
-                    "numberFormat": "0"
-                  },
-                  {
-                    "fieldName": "deleted_enrollments",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "integer",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 100004,
-                    "title": "Deleted",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "Deleted",
-                    "numberFormat": "0"
-                  },
-                  {
-                    "fieldName": "total_changes",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "integer",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 100005,
-                    "title": "Total Changes",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "Total Changes",
-                    "numberFormat": "0"
-                  },
-                  {
-                    "fieldName": "last_change_time",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "datetime",
-                    "displayAs": "date",
-                    "visible": true,
-                    "order": 100006,
-                    "title": "Last Change Time",
-                    "allowSearch": false,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "Last Change Time"
-                  }
-                ]
-              },
-              "invisibleColumns": [],
-              "allowHTMLByDefault": false,
-              "itemsPerPage": 25,
-              "paginationSize": "default",
-              "condensed": true,
-              "withRowNumber": false,
-              "frame": {
-                "showTitle": true,
-                "title": "Enrollment Changes Today",
-                "showDescription": true,
-                "description": "New/updated/deleted enrollment rows today, by district, most changes first."
-              }
-            }
-          },
-          "position": {
-            "x": 0,
-            "y": 9,
-            "width": 6,
-            "height": 6
-          }
+         ],
+         "disaggregated": false
         }
-      ]
+       },
+       {
+        "name": "dashboards/91cac61b0fb506f7d46998fd495b3ee5/datasets/7fc01cde8a43b63c85abbbc053f898f8_district_name",
+        "query": {
+         "datasetName": "live_enrollment_changes_ds",
+         "fields": [
+          {
+           "name": "district_name",
+           "expression": "`district_name`"
+          },
+          {
+           "name": "district_name_associativity",
+           "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "filter-multi-select",
+       "encodings": {
+        "fields": [
+         {
+          "fieldName": "district_name",
+          "displayName": "district_name",
+          "queryName": "dashboards/91cac61b0fb506f7d46998fd495b3ee5/datasets/cc5bc2d7a24f78c7348e4377503aa190_district_name"
+         },
+         {
+          "fieldName": "district_name",
+          "displayName": "district_name",
+          "queryName": "dashboards/91cac61b0fb506f7d46998fd495b3ee5/datasets/7fc01cde8a43b63c85abbbc053f898f8_district_name"
+         }
+        ]
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "District",
+        "showDescription": true,
+        "description": "Filter the school and district tables by district."
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 2,
+      "width": 4,
+      "height": 1
+     }
+    },
+    {
+     "widget": {
+      "name": "live_national_capture_w",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "live_national_capture_ds",
+         "fields": [
+          {
+           "name": "max(national_capture_rate)",
+           "expression": "MAX(`national_capture_rate`)"
+          }
+         ],
+         "disaggregated": false
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "counter",
+       "encodings": {
+        "value": {
+         "fieldName": "max(national_capture_rate)",
+         "displayName": "National Capture Rate"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "National Capture Rate",
+        "showDescription": true,
+        "description": "Students with any attendance event captured today, divided by enrolled roster size."
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 3,
+      "width": 3,
+      "height": 6
+     }
+    },
+    {
+     "widget": {
+      "name": "live_capture_by_school_w",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "live_capture_by_school_ds",
+         "fields": [
+          {
+           "name": "school_name",
+           "expression": "`school_name`"
+          },
+          {
+           "name": "district_name",
+           "expression": "`district_name`"
+          },
+          {
+           "name": "captured_students",
+           "expression": "`captured_students`"
+          },
+          {
+           "name": "enrolled_count",
+           "expression": "`enrolled_count`"
+          },
+          {
+           "name": "capture_rate",
+           "expression": "`capture_rate`"
+          },
+          {
+           "name": "last_event_time",
+           "expression": "`last_event_time`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 1,
+       "widgetType": "table",
+       "encodings": {
+        "columns": [
+         {
+          "fieldName": "school_name",
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "type": "string",
+          "displayAs": "string",
+          "visible": true,
+          "order": 100001,
+          "title": "School Name",
+          "allowSearch": false,
+          "alignContent": "left",
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "displayName": "School Name"
+         },
+         {
+          "fieldName": "district_name",
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "type": "string",
+          "displayAs": "string",
+          "visible": true,
+          "order": 100002,
+          "title": "District Name",
+          "allowSearch": false,
+          "alignContent": "left",
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "displayName": "District Name"
+         },
+         {
+          "fieldName": "captured_students",
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "type": "integer",
+          "displayAs": "number",
+          "visible": true,
+          "order": 100003,
+          "title": "Captured Students",
+          "allowSearch": false,
+          "alignContent": "right",
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "displayName": "Captured Students",
+          "numberFormat": "0"
+         },
+         {
+          "fieldName": "enrolled_count",
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "type": "integer",
+          "displayAs": "number",
+          "visible": true,
+          "order": 100004,
+          "title": "Enrolled (roster)",
+          "allowSearch": false,
+          "alignContent": "right",
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "displayName": "Enrolled (roster)",
+          "numberFormat": "0"
+         },
+         {
+          "fieldName": "capture_rate",
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "type": "decimal",
+          "displayAs": "number",
+          "visible": true,
+          "order": 100005,
+          "title": "Capture Rate",
+          "allowSearch": false,
+          "alignContent": "right",
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "displayName": "Capture Rate",
+          "numberFormat": "0.00"
+         },
+         {
+          "fieldName": "last_event_time",
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "type": "datetime",
+          "displayAs": "date",
+          "visible": true,
+          "order": 100006,
+          "title": "Last Event Time",
+          "allowSearch": false,
+          "alignContent": "left",
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "displayName": "Last Event Time"
+         }
+        ]
+       },
+       "invisibleColumns": [],
+       "allowHTMLByDefault": false,
+       "itemsPerPage": 25,
+       "paginationSize": "default",
+       "condensed": true,
+       "withRowNumber": false,
+       "frame": {
+        "showTitle": true,
+        "title": "Attendance Capture by School (Today)",
+        "showDescription": true,
+        "description": "Per-school attendance capture today, lowest capture_rate first."
+       }
+      }
+     },
+     "position": {
+      "x": 3,
+      "y": 3,
+      "width": 9,
+      "height": 6
+     }
+    },
+    {
+     "widget": {
+      "name": "live_enrollment_changes_w",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "live_enrollment_changes_ds",
+         "fields": [
+          {
+           "name": "district_name",
+           "expression": "`district_name`"
+          },
+          {
+           "name": "new_enrollments",
+           "expression": "`new_enrollments`"
+          },
+          {
+           "name": "updated_enrollments",
+           "expression": "`updated_enrollments`"
+          },
+          {
+           "name": "deleted_enrollments",
+           "expression": "`deleted_enrollments`"
+          },
+          {
+           "name": "total_changes",
+           "expression": "`total_changes`"
+          },
+          {
+           "name": "last_change_time",
+           "expression": "`last_change_time`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 1,
+       "widgetType": "table",
+       "encodings": {
+        "columns": [
+         {
+          "fieldName": "district_name",
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "type": "string",
+          "displayAs": "string",
+          "visible": true,
+          "order": 100001,
+          "title": "District Name",
+          "allowSearch": false,
+          "alignContent": "left",
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "displayName": "District Name"
+         },
+         {
+          "fieldName": "new_enrollments",
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "type": "integer",
+          "displayAs": "number",
+          "visible": true,
+          "order": 100002,
+          "title": "New",
+          "allowSearch": false,
+          "alignContent": "right",
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "displayName": "New",
+          "numberFormat": "0"
+         },
+         {
+          "fieldName": "updated_enrollments",
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "type": "integer",
+          "displayAs": "number",
+          "visible": true,
+          "order": 100003,
+          "title": "Updated",
+          "allowSearch": false,
+          "alignContent": "right",
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "displayName": "Updated",
+          "numberFormat": "0"
+         },
+         {
+          "fieldName": "deleted_enrollments",
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "type": "integer",
+          "displayAs": "number",
+          "visible": true,
+          "order": 100004,
+          "title": "Deleted",
+          "allowSearch": false,
+          "alignContent": "right",
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "displayName": "Deleted",
+          "numberFormat": "0"
+         },
+         {
+          "fieldName": "total_changes",
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "type": "integer",
+          "displayAs": "number",
+          "visible": true,
+          "order": 100005,
+          "title": "Total Changes",
+          "allowSearch": false,
+          "alignContent": "right",
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "displayName": "Total Changes",
+          "numberFormat": "0"
+         },
+         {
+          "fieldName": "last_change_time",
+          "booleanValues": [
+           "false",
+           "true"
+          ],
+          "imageUrlTemplate": "{{ @ }}",
+          "imageTitleTemplate": "{{ @ }}",
+          "imageWidth": "",
+          "imageHeight": "",
+          "linkUrlTemplate": "{{ @ }}",
+          "linkTextTemplate": "{{ @ }}",
+          "linkTitleTemplate": "{{ @ }}",
+          "linkOpenInNewTab": true,
+          "type": "datetime",
+          "displayAs": "date",
+          "visible": true,
+          "order": 100006,
+          "title": "Last Change Time",
+          "allowSearch": false,
+          "alignContent": "left",
+          "allowHTML": false,
+          "highlightLinks": false,
+          "useMonospaceFont": false,
+          "preserveWhitespace": false,
+          "displayName": "Last Change Time"
+         }
+        ]
+       },
+       "invisibleColumns": [],
+       "allowHTMLByDefault": false,
+       "itemsPerPage": 25,
+       "paginationSize": "default",
+       "condensed": true,
+       "withRowNumber": false,
+       "frame": {
+        "showTitle": true,
+        "title": "Enrollment Changes Today",
+        "showDescription": true,
+        "description": "New/updated/deleted enrollment rows today, by district, most changes first."
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 9,
+      "width": 6,
+      "height": 6
+     }
     }
-  ]
+   ]
+  }
+ ]
 }
