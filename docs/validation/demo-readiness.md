@@ -110,3 +110,17 @@ Verified: 110/110 widget queries executed live with rows (0 failures,
 and published revisions confirmed to carry filters + aggregated queries +
 descriptions (spot-checked Student Watchlist, District Operations, School
 Access Map — 3 maps intact).
+
+## dbt as a Databricks job (2026-08-06)
+
+User ask: "how are the dbt tasks run? I don't see them in Databricks."
+dbt had only ever run from the operator's shell. Now: Lakeflow job
+`edu-dbt-build` (id 351833126605169, tofu: envs/dev/dbt_job.tf) — native
+dbt task, serverless CLI compute (dbt-databricks==1.9.8 env), SQL on the
+shared warehouse, project from the public Git mirror (integrate/viz-layer,
+transform/dbt), daily 03:15 America/Port_of_Spain + on-demand, queued.
+First-run findings fixed: (1) the task generates its own profiles.yml with
+single target `databricks_cluster` — do NOT pass --target; (2) a committed
+scripts/.venv (1,187 files) spammed copy errors into every run sandbox —
+purged + gitignored. Second run: TERMINATED SUCCESS, PASS=420 WARN=7
+ERROR=0 (dbt 1.10 adds NO-OP=11 for target-disabled models).
