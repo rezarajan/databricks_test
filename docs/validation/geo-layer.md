@@ -282,3 +282,23 @@ datasets return rows. Outside-3km-any (latest AY) is now 3,842 students —
 slightly lower than the pre-constraint 4,097 because far tails that
 previously landed in the sea now resolve to real coastal land nearer to
 schools.
+
+## Real-coastline revision (2026-08-06, third pass — authoritative polygon)
+
+The dashboard still showed offshore points where the hand-drawn outlines
+diverged from the real coast (they even blessed a test point that is
+actually in Rockly Bay). Land enforcement now uses the AUTHORITATIVE
+national boundary — geoBoundaries gbOpen TTO ADM0 (OSM-derived, 12,337
+vertices, CC-BY), shipped in the datagen package — via shapely: strict
+containment for verification, and a ~220 m negative-buffer mask for home
+SAMPLING so home-derived aggregates stay comfortably ashore. St. James
+Secondary's coordinate (on the Mucurapo foreshore per the real coast) was
+corrected to the actual campus.
+
+After reseed + CDF recovery + rebuild (PASS=420 ERROR=0), the strict proof
+against the REAL polygon over every rendered point from the live marts:
+**872/872 coverage cells, 75/75 schools, 5/5 proposed sites — 0 offshore.**
+Visual confirmation: docs/validation/assets/land-proof-map.png (also
+published as a Claude artifact). Re-verified: k-floor 5, sites >=3 km from
+existing schools, 0 PII columns in gold/pub, School Access Map 8/8
+datasets. Outside-3km-any is now 3,792 students (25.5%).
