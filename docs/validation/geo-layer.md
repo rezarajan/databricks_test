@@ -247,3 +247,17 @@ Record actual PASS/WARN/ERROR counts for the 4 new/changed models here
 * `dbt compile --target local --select mart_student_school_distance mart_school_coverage dim_school` — **PASS**, `mart_geo_coverage_cells`/`mart_proposed_school_sites` correctly excluded ("does not match any enabled nodes" — expected, Databricks-only guard working on `--target local`).
 * `dbt compile --target databricks` — **UNTESTED** (no live/reachable Databricks host in this sandbox; the compile attempt was killed after it hung trying to open a real network connection to the dummy host rather than erroring immediately). `dbt build --target databricks` in slice K/Azure-track fashion is the real proof and is deferred to the orchestrator's live run, same as every other Databricks-only model in this project (`models/rt/*.sql`).
 * `dbt build` (either target) — **UNTESTED** by this slice; orchestrator runs it and should fill in §6 above.
+
+
+## Results (live run, 2026-08-06, post dbt build PASS=420 ERROR=0)
+
+| Check | Result |
+|---|---|
+| Home-coordinate columns in gold/pub (information_schema) | **0** — direct PII boundary holds |
+| k-suppression floor on mart_geo_coverage_cells | min(student_count) = **5** |
+| Students outside 3 km of ANY school (latest AY) | **4,097** (25.9%; 74.1% within 3 km) |
+| Coverage cells (suppressed) | 1,849 total; 838 latest-AY on the map |
+| Proposed sites | 5/AY; **0** violations of the >=3 km-from-existing-school rule (min 3.67 km) |
+| Persona scoping (demo-supervisor-victoria) | distance mart: 1 district / 5,017 rows; coverage cells: 1 district |
+| School Access Map datasets | 8/8 SUCCEEDED with rows (75 schools, 838 cells, 5 sites) |
+| Feed-forwarding after destination renames | tick (15,240 rows) visible in rt view on first poll |

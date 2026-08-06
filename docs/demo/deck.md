@@ -37,14 +37,14 @@ Ministry of Education, Trinidad & Tobago — technology demo
 SIS (Lakebase Postgres)  →  Change Data Feed  →  Lakehouse (bronze→silver→gold)
         ↑ schools                 ~15 s                dbt + Unity Catalog
                                                             ↓
-                              Lightdash (self-serve BI)  +  Briefer (notebooks)
+                       Lightdash (self-serve BI)  +  Databricks AI/BI (incl. maps)
 ```
 
 - **Source**: managed Postgres (Lakebase) — the SIS system of record
 - **Ingestion**: built-in Change Data Feed — zero CDC infrastructure
 - **Modelling**: dbt — every metric defined once, tested, versioned
 - **Governance**: Unity Catalog — groups, grants, row filters
-- **BI**: Lightdash (production candidate) + Briefer notebooks
+- **BI**: Lightdash (production candidate) + native Databricks AI/BI mirrors (with maps), both 100% as-code
 
 ---
 
@@ -140,7 +140,7 @@ No pipeline run. No overnight batch. The change feed *is* the pipeline.
 | | Verdict |
 |---|---|
 | **Lightdash** | ★ **Promote to production.** dbt-native: our governed metrics ARE the BI semantic layer. Dashboards-as-code, self-serve "explore from here". |
-| **Briefer** | **Keep** for analyst notebooks — SQL + Python + AI blocks on the same warehouse. |
+| Briefer | **Retired.** Content has no IaC surface (no export/import API) — fails the everything-as-code bar. |
 | Superset | Reference implementation; retained for comparison. |
 | Bespoke app (dashapp) | **Retired.** Off-the-shelf tools deliver more, with none of the build/security burden of hand-rolling. |
 
@@ -152,6 +152,17 @@ No pipeline run. No overnight batch. The change feed *is* the pipeline.
 - **Zero CDC infrastructure**: Change Data Feed replaced a Debezium-class stack + connector pipelines
 - **Everything as code**: infra (OpenTofu), transformations (dbt), dashboards (YAML), data (seeded generator)
 - **One governance plane**: Unity Catalog groups/grants/filters serve every tool identically
+
+---
+
+## Demo walk 6 — the map: where should the next school go?
+
+**School Access Map** (Databricks AI/BI)
+
+- All **75 schools** plotted; underserved density as ~0.7 km cells (never individual homes — cells under 5 students are suppressed)
+- **4,097 students (26%) live beyond 3 km of any school** — rural coasts and dense underserved pockets
+- **5 proposed school sites**, each ≥3 km from every existing school, ranked by students served
+- Student home locations are PII: raw coordinates never leave the admin-only layer; the map is built from k-anonymous aggregates, and district supervisors see only their district
 
 ---
 

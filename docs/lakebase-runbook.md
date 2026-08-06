@@ -101,11 +101,20 @@ order by 1, 2;   -- expect STREAMING for all 11 sis.* tables
 
 ## 5. Operational gotchas
 
-* **`--drop` reseeds wedge the feed**: `DROP SCHEMA sis CASCADE` while the
-  feed runs leaves tables `SKIPPED`. Recycle the feed afterwards:
-  `tofu apply -replace='databricks_postgres_cdf_config.sis[0]'` (the config
-  is immutable; recreation re-snapshots — expect duplicated `insert` rows
-  in the history tables, which staging's latest-state dedup absorbs).
+* **`--drop` reseeds wedge the feed — full recovery procedure** (proven
+  2026-08-06; simple config recycling is NOT enough because the extension
+  keeps per-OID state and a `--drop` reuses primary keys, leaving ghost
+  rows):
+  1. Delete the cdf-config (`DELETE .../cdf-configs/sis`).
+  2. Truncate the 11 `lakehouse.bronze_lb.lb_*_history` tables.
+  3. Recreate the cdf-config. The feed re-registers the NEW table OIDs but
+     the old destination names still exist, so the re-snapshot lands in
+     collision-suffixed `lb_*_history_1` tables.
+  4. Once `_1` counts match the source: `DROP` each (empty) original and
+     `ALTER TABLE ... RENAME` the `_1` table into the canonical name —
+     destination renames are explicitly feed-safe per the Lakebase docs.
+  5. Re-import the config into tofu state
+     (`tofu state rm ... && tofu import ...`) so the plan converges.
 * The database RESOURCE id is `databricks-postgres` (hyphens) even though
   the PG dbname is `databricks_postgres` — API/tofu paths use the id.
 * New tables need `REPLICA IDENTITY FULL` (datagen sets it on create) and

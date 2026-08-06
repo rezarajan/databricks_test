@@ -253,3 +253,23 @@ Phase 2: G → H/I (parallel) → J → K → L.
   full untargeted plan now converges. NEW docs/lakebase-runbook.md: how to
   view Lakebase (workspace app, SQL/Tables editors, CDF tab), query
   bronze_lb instead, psql credential minting, wal2delta status SQL, gotchas.
+* 2026-08-06 (bug-squash + geo phase): LIGHTDASH RENDER FIX — chart YAMLs
+  used the doubled {model}_{column}_{metricKey} id convention vs the live
+  {model}_{metricKey}; mapped 36 dangling ids against the live explores
+  (761 fields) and verified BY EXECUTION: 38/38 charts across all 10
+  dashboards run. BRIEFER RETIRED via tofu (23 destroys — content has no
+  IaC surface, upstream #55). DATABRICKS AI/BI MIRRORS: 10 Lakeview
+  dashboards as databricks_dashboard resources (viewer credentials → UC RLS
+  per viewer; staff-persona CAN_READ), all 38 dataset SQLs verified by
+  execution (1 Spark analyzer edge fixed: no dim join + group by + scalar
+  subquery on row-filtered marts). GEO LAYER: contract + datagen coords
+  (75 schools town-level, student homes mixture-sampled), Lakebase reseeded,
+  CDF recovered via truncate+resnapshot+collision-suffix swap (runbook
+  updated with the full procedure), dbt build PASS=420 ERROR=0 incl.
+  mart_student_school_distance / mart_school_coverage / H3 k-suppressed
+  mart_geo_coverage_cells / greedy mart_proposed_school_sites; School
+  Access Map dashboard (3 symbol maps) live, 8/8 datasets verified. PII
+  PROVEN: 0 home-coord columns in gold/pub; k-floor=5; supervisor persona
+  sees exactly 1 district in geo marts. 4,097 students (26%) beyond 3 km of
+  any school; 5 proposed sites all >=3.67 km from existing schools.
+  Evidence: docs/validation/geo-layer.md.

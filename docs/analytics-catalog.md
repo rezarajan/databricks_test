@@ -20,7 +20,7 @@ schools carries named, described interventions).
 
 | Persona | UC group | Scope | Surfaces |
 |---|---|---|---|
-| **Platform Administrator** (Ministry HQ) | `edu-admins` | Everything: all districts, student-level detail, `dq.*` data quality, pipeline health | All Lightdash dashboards + Briefer + DQ dashboard |
+| **Platform Administrator** (Ministry HQ) | `edu-admins` | Everything: all districts, student-level detail, `dq.*` data quality, pipeline health | All Lightdash + Databricks dashboards + DQ dashboard |
 | **District Supervisor** | `edu-district-supervisors` (+ per-user `district_scope` attribute) | Only rows for schools **in their district**, down to student level within it | District Operations, School Deep-Dive, Student Watchlist, Gender Equity (scoped) |
 | **School Principal** | `edu-principals` (+ `school_scope`) | Only their school, student-level within it | School Deep-Dive, Student Watchlist (scoped) |
 | **Public / Parent** | `edu-public` | **Aggregates only** — national + district + published-school-level rates; **no student rows, no gender-by-school small cells, no DQ** | Public Snapshot dashboard |
@@ -113,7 +113,7 @@ Governed definitions live once, in dbt (`macros/metrics.sql` + model meta).
 6. **Pre/post + control** (intervention DiD curves, `months_since_start` axis).
 7. **Drill to student** (school → grade → student watchlist; admin/scoped only).
 8. **Self-serve explore** (Lightdash "explore from here" off any governed metric).
-9. **Notebook analytics** (Briefer: SQL + Python + AI blocks on the same warehouse).
+9. **Native warehouse dashboards** (Databricks AI/BI mirrors incl. symbol maps, viewer-credentialed).
 10. **Real-time feed** (CDF-fed: today's attendance capture by school, live enrollment changes; freshness measured in minutes, not daily batch).
 11. **Access-scoped query** (same dashboard, different persona → different rows; the RLS proof).
 
@@ -145,9 +145,9 @@ a believable ramp (`1−exp(−t/4.5)`) toward `steady` levels post-start.
 | 9 | **Public Snapshot** | Public/Parent | national + district attendance & participation aggregates, published school-level annual rates (suppressed cells < 10 students) |
 | 10 | **Live Operations** (real-time) | Admin/Supervisor | today's attendance-capture % by school, events landed last hour, enrollment changes today |
 
-Briefer mirrors #1/#7 as notebook/report pages (SQL blocks on the
-`Lakehouse (Databricks SQL)` datasource + Python visualization blocks) and
-hosts the ad-hoc analytics story.
+Every dashboard above is ALSO mirrored natively in Databricks AI/BI
+(Lakeview, 100% tofu) plus the geo-only #11 School Access Map — see
+reporting/databricks/README.md.
 
 ## 7. Real-time (CDF) use-cases
 

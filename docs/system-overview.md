@@ -36,9 +36,10 @@ flowchart LR
 
     subgraph BI["Analytics UIs — Azure Container Apps"]
         LD["Lightdash ★\nproduction candidate\ngoverned self-serve BI\n(dbt-native semantic layer)"]
-        BF["Briefer\nSQL/Python/AI notebooks\n+ reports"]
         SS["Superset\n(bake-off reference)"]
     end
+
+    DBD["Databricks AI/BI dashboards\n(11 Lakeview mirrors + School\nAccess Map, viewer-credentialed,\n100% tofu)"]
 
     subgraph GOV["Governance — Unity Catalog"]
         GRP["Persona groups:\nedu-admins\nedu-district-supervisors\nedu-principals\nedu-public"]
@@ -52,7 +53,7 @@ flowchart LR
     BR --> RT
     DBT -.builds.-> SIL & GOLD & DQ & PUB & RT
     GOLD & DQ & PUB & RT --> WH["Databricks SQL\nserverless warehouse"]
-    WH --> LD & BF & SS
+    WH --> LD & SS & DBD
     GRP --> RF -.enforced on.-> GOLD
     GRP -.schema grants.-> DQ & PUB
 ```
@@ -68,10 +69,11 @@ flowchart LR
 | Serving | SQL warehouse | Databricks SQL serverless | workspace | Shared by all BI tools + persona demo queries |
 | Governance | Unity Catalog | metastore `lakehouse` catalog | account/workspace | Schema grants per persona; row-filter UDFs on gold reading `gold.access_scope`; `dq` admin-only; `pub` public-safe aggregates |
 | BI (promote) | **Lightdash** | Container App `ca-…-lightdash` (+MinIO sidecars) | Azure Container Apps | dbt-native semantic layer; dashboards-as-code (`reporting/lightdash/`); production-promotion candidate |
-| BI | Briefer | Container Apps `…-briefer` (web/api/ai/nginx) + internal `…-briefer-jup` | Azure | Native `databrickssql` datasource (verified online); notebook/report demo content |
+| BI | Databricks AI/BI (Lakeview) | `databricks_dashboard` resources, `/Shared/edu-dashboards` | Databricks | 10 mirrors of the Lightdash suite + School Access Map (symbol maps); viewer credentials → UC row filters bind per viewer |
+| Retired | Briefer | — | — | Retired 2026-08-06: content not configurable through IaC (no export/import API) |
 | BI (reference) | Superset | Container App `…-superset` | Azure | Kept as bake-off reference |
 | Retired | dashapp (bespoke Next.js/DaisyUI) | — | — | Retired 2026-08-06: off-the-shelf tools won; hand-rolling a BI frontend isn't worth the build+security burden |
-| Metadata DBs | BI app metadata | Azure PG Flexible Server | Azure | Superset/Lightdash/Briefer app state only — **no SIS data** |
+| Metadata DBs | BI app metadata | Azure PG Flexible Server | Azure | Superset/Lightdash app state only — **no SIS data** |
 | Secrets | Key Vault `kv-edu-dev-eus-01` | Azure | Azure | All app + demo-SP credentials |
 | IaC | OpenTofu | `infra/azure/` | local state (dev) | Modules + `envs/dev` composition; Lakebase + access model + BI runtimes all declared |
 
