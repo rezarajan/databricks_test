@@ -185,6 +185,37 @@ exposures:
     meta:
       owner: education-analytics
 
+  - name: school_access_map
+    label: School Access Map
+    type: dashboard
+    maturity: low
+    url: https://<databricks_workspace_url>/dashboardsv3/school-access-map
+    description: >-
+      Databricks AI/BI Lakeview dashboard (docs/analytics-catalog.md §9):
+      geospatial "which students are outside 3 km of any school, and where
+      should new schools go" showcase -- KPI counters, three symbol-map
+      layers (all schools / H3 underserved-density grid / proposed sites),
+      a proposed-sites table, and outside-3km-by-district bar. All dataset
+      SQL queries gold marts only, so Unity Catalog row filters + H3-cell
+      k-suppression hold for every viewer.
+      reporting/databricks/dashboards/school-access-map.serialized.json.
+      NOTE: depends_on deliberately omits ref('mart_geo_coverage_cells') /
+      ref('mart_proposed_school_sites') -- both are
+      `config(enabled=target.type=='databricks')` (H3 built-ins have no
+      Trino equivalent), and an exposure's ref() to a disabled node is a
+      hard `dbt parse` error on `--target local` (same reason
+      live_operations, below, omits its rt_* refs). The underlying models
+      are still gold.mart_geo_coverage_cells / gold.mart_proposed_school_sites
+      (models/marts/_marts.yml).
+    depends_on:
+      - ref('dim_school')
+      - ref('mart_student_school_distance')
+    owner:
+      name: Education Analytics
+      email: education-analytics@example.com
+    meta:
+      owner: education-analytics
+
   - name: live_operations
     label: Live Operations
     type: dashboard

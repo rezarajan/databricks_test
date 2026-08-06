@@ -41,6 +41,11 @@ select
     s.school_type,
     s.school_profile,
     s.denomination,
+    -- Approximate, town-level WGS84 campus coordinates (institutional fact,
+    -- NOT PII -- docs/analytics-catalog.md §9). Map layer 1 (all 75 schools)
+    -- of the "School Access Map" dashboard reads these directly.
+    s.latitude,
+    s.longitude,
     s.opened_on,
     -- No mapping row found -> not treated as a confirmed mismatch (nothing to
     -- compare against), documented via the null-safe coalesce below.
