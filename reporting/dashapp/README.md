@@ -1,4 +1,14 @@
-# edu-dashapp — bespoke DaisyUI analytics front-end
+# edu-dashapp — bespoke DaisyUI analytics front-end [RETIRED]
+
+> **RETIRED 2026-08-06 (post-bake-off decision).** The Container App
+> (`ca-edu-dev-eus-01-dashapp`) has been destroyed and the tofu module
+> unwired from `infra/azure/envs/dev`. Rationale: the live bake-off showed
+> better off-the-shelf solutions — Lightdash (the production-promotion
+> candidate) and Briefer — that deliver the same dashboards plus governed
+> self-serve exploration without the cost of hand-rolling and maintaining a
+> bespoke BI frontend (its own auth, filters, chart code, SSR/data plumbing,
+> and security review burden). Code and the `dashapp-runtime` module are
+> kept for reference only.
 
 Stream E of `docs/plans/phase-next.md`. A hand-built **Next.js 16 (App
 Router) + Tailwind CSS v4 + DaisyUI 5** dashboard over the shared Databricks

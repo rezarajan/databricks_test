@@ -536,40 +536,9 @@ module "briefer" {
   # databricks_catalog left at module default ("lakehouse").
 }
 
-# Stream E: bespoke Next.js/Tailwind/DaisyUI dashboard (reporting/dashapp/).
-# Deploys onto the SAME Consumption Container Apps Environment Superset
-# already stands up (module.superset.environment_id) as its own Container
-# App -- distinct name, identity, image, and scale policy, no second
-# environment. Talks to Databricks over the REST Statement Execution API
-# (host + warehouse_id only, no http_path/ODBC) with a KV-backed token that
-# never leaves the server -- see infra/azure/modules/dashapp-runtime/README.md.
-module "dashapp" {
-  source = "../../modules/dashapp-runtime"
-
-  name_app = module.naming.names["dashapp_app"]
-
-  resource_group_name = local.resource_group_name
-  location            = var.location
-  tags                = module.naming.tags
-
-  container_app_environment_id = module.superset.environment_id
-
-  image            = "${module.acr.login_server}/${var.dashapp_image_repository}:${var.dashapp_image_tag}"
-  acr_login_server = module.acr.login_server
-
-  user_assigned_identity_id = module.identity.identity_ids["superset"] # shared identity: operator lacks UAA to grant a dedicated one (see module.identity note)
-  key_vault_id              = module.key_vault.id
-
-  databricks_host         = module.databricks_workspace.workspace_url
-  databricks_warehouse_id = module.databricks_sql.id
-  # databricks_catalog / *_schema left at module defaults ("lakehouse" / "gold" / "dq").
-
-  # DEMO SHORTCUT: reuses the same out-of-band PAT Superset uses (see the
-  # data source above). PRODUCTION: OAuth M2M against the runner SP --
-  # tracked in the module README, not wired here.
-  databricks_token_secret_id = data.azurerm_key_vault_secret.databricks_pat.id
-
-  min_replicas     = var.dashapp_min_replicas
-  max_replicas     = var.dashapp_max_replicas
-  ingress_external = var.dashapp_ingress_external
-}
+# Stream E (dashapp) RETIRED 2026-08-06: the bespoke Next.js/DaisyUI
+# dashboard lost the bake-off — better off-the-shelf solutions (Lightdash,
+# the production-promotion candidate) exist that don't require hand-rolling
+# and maintaining our own BI frontend. Code kept at reporting/dashapp/ for
+# reference; runtime module at modules/dashapp-runtime/. The Container App
+# was destroyed by removing this module block.
