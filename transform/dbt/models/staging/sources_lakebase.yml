@@ -89,3 +89,19 @@ sources:
           - name: _pg_xid
           - name: _timestamp
           - name: _sort_by
+
+      # The remaining sis.* history tables: consumed by every stg_sis__* model
+      # when the dbt var lakeflow_ingestion_mode = 'lakebase_cdf'
+      # (macros/bronze_source.sql maps the CDF shape onto the cdc envelope).
+      # Name-only entries: source columns mirror platform/contracts/
+      # source-schema.sql plus the five _pg_*/_timestamp/_sort_by system
+      # columns documented on lb_attendance_events_history above.
+      - name: lb_districts_history
+      - name: lb_schools_history
+      - name: lb_school_district_map_history
+      - name: lb_students_history
+      - name: lb_classes_history
+      - name: lb_assessments_history
+      - name: lb_assessment_results_history
+      - name: lb_interventions_history
+      - name: lb_dq_injected_defects_history

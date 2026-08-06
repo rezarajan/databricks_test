@@ -1,0 +1,69 @@
+name: National Top 20
+description: >-
+  Top 20 schools nationally by composite_score, latest academic year --
+  prestige/thriving schools visibly top (docs/analytics-catalog.md,
+  "Performance archetypes mirror reality"). mart_school_rankings is already
+  at school x academic_year grain, so every field is a plain dimension (no
+  aggregation).
+tableName: mart_school_rankings
+updatedAt: "2026-08-06T00:00:00.000Z"
+metricQuery:
+  exploreName: mart_school_rankings
+  dimensions:
+    - mart_school_rankings_national_rank
+    - mart_school_rankings_school_name
+    - mart_school_rankings_school_type
+    - mart_school_rankings_school_profile
+    - mart_school_rankings_composite_score
+    - mart_school_rankings_percentile
+    - mart_school_rankings_has_active_intervention
+  metrics: []
+  filters:
+    dimensions:
+      id: 6a1c2f3e-5555-4a11-9a11-000000000050
+      and:
+        - id: 6a1c2f3e-5555-4a11-9a11-000000000051
+          target:
+            fieldId: mart_school_rankings_academic_year
+          values:
+            - "2026"
+          operator: equals
+        - id: 6a1c2f3e-5555-4a11-9a11-000000000052
+          target:
+            fieldId: mart_school_rankings_national_rank
+          values:
+            - 20
+          operator: lessThanOrEqual
+  sorts:
+    - fieldId: mart_school_rankings_national_rank
+      descending: false
+  limit: 20
+  metricOverrides: {}
+  tableCalculations: []
+  additionalMetrics: []
+  customDimensions: []
+chartConfig:
+  type: table
+  config:
+    columns: {}
+    metricsAsRows: false
+    showSubtotals: false
+    hideRowNumbers: false
+    showTableNames: true
+    showResultsTotal: false
+    showRowCalculation: false
+    showColumnCalculation: false
+    conditionalFormattings: []
+dashboardSlug: performance-league
+spaceSlug: education
+slug: league-table-top20
+tableConfig:
+  columnOrder:
+    - mart_school_rankings_national_rank
+    - mart_school_rankings_school_name
+    - mart_school_rankings_school_type
+    - mart_school_rankings_school_profile
+    - mart_school_rankings_composite_score
+    - mart_school_rankings_percentile
+    - mart_school_rankings_has_active_intervention
+version: 1

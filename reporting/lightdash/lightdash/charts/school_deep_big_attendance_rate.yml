@@ -1,0 +1,40 @@
+name: School Attendance Rate
+description: >-
+  Latest academic year's attendance rate for the caller's school(s).
+  Supervisor/Principal persona: Unity Catalog row filter
+  (school_row_filter) narrows this to the caller's own school (Principal) or
+  district's schools (Supervisor).
+tableName: mart_metrics_attendance_school
+updatedAt: "2026-08-06T00:00:00.000Z"
+metricQuery:
+  exploreName: mart_metrics_attendance_school
+  dimensions:
+    - mart_metrics_attendance_school_school_name
+    - mart_metrics_attendance_school_academic_year
+  metrics:
+    - mart_metrics_attendance_school_attendance_rate_attendance_rate_headline
+  filters: {}
+  sorts:
+    - fieldId: mart_metrics_attendance_school_academic_year
+      descending: true
+  limit: 10
+  metricOverrides: {}
+  tableCalculations: []
+  additionalMetrics: []
+  customDimensions: []
+chartConfig:
+  type: big_number
+  config:
+    label: Attendance Rate (latest academic year)
+    selectedField: mart_metrics_attendance_school_attendance_rate_attendance_rate_headline
+    showBigNumberLabel: true
+    showComparison: false
+dashboardSlug: school-deep-dive
+spaceSlug: education
+slug: school-deep-big-attendance-rate
+tableConfig:
+  columnOrder:
+    - mart_metrics_attendance_school_school_name
+    - mart_metrics_attendance_school_academic_year
+    - mart_metrics_attendance_school_attendance_rate_attendance_rate_headline
+version: 1

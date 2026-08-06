@@ -1,0 +1,158 @@
+version: 2
+
+# Real-time (CDF-fed) operational views (docs/analytics-catalog.md §7).
+# DATABRICKS-ONLY: each model's own `config(enabled=...)` guards on
+# `target.type == 'databricks'` (dbt_project.yml's `rt:` block sets
+# +schema: gold, +materialized: view for both). On `--target local` these
+# nodes are parsed but disabled -- never compiled/run -- so `dbt parse`/
+# `dbt build --target local` stays fully green without Lakebase.
+
+models:
+  - name: rt_attendance_today
+    description: >-
+      Today's per-school attendance capture, read live off Lakebase CDF
+      (models/staging/sources_lakebase.yml) -- minutes-fresh, not tied to a
+      batch `dbt build`. Feeds dashboard 10 "Live Operations"'s
+      today's-capture-rate tile. Grain -- school_id (one row per school,
+      "today" implicit).
+    meta:
+      owner: education-analytics
+      joins:
+        - join: dim_school
+          sql_on: "${rt_attendance_today.school_id} = ${dim_school.school_id}"
+          relationship: many-to-one
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: school_id
+        data_type: bigint
+        description: FK dim_school.
+        data_tests: [not_null, unique]
+      - name: school_name
+        data_type: "{% if target.type == 'databricks' %}string{% else %}varchar{% endif %}"
+        data_tests: [not_null]
+        meta:
+          dimension:
+            label: School Name
+      - name: district_id
+        data_type: bigint
+      - name: district_name
+        data_type: "{% if target.type == 'databricks' %}string{% else %}varchar{% endif %}"
+        meta:
+          dimension:
+            label: District Name
+      - name: captured_students
+        data_type: bigint
+        description: Distinct students with a non-deleted attendance event recorded today.
+        data_tests: [not_null]
+        meta:
+          metrics:
+            total_captured_students:
+              type: sum
+              label: Total Captured Students (Today)
+      - name: enrolled_count
+        data_type: bigint
+        description: >-
+          Most recent academic_year's enrolled_count from
+          mart_metrics_attendance_school (approximate roster denominator --
+          see model SQL header).
+        meta:
+          metrics:
+            total_enrolled_today:
+              type: sum
+              label: Total Enrolled (roster denominator)
+      - name: capture_rate
+        data_type: double
+        description: captured_students / enrolled_count.
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+              config:
+                where: "capture_rate is not null"
+        meta:
+          dimension:
+            format: percent
+            label: Capture Rate (Today)
+          metrics:
+            national_capture_rate:
+              type: number
+              label: National Capture Rate (Today)
+              description: >-
+                total_captured_students / total_enrolled_today --
+                grain-correct SUM-based rollup across schools, never an AVG
+                of the per-school capture_rate column.
+              sql: "${total_captured_students} / NULLIF(${total_enrolled_today}, 0)"
+              format: percent
+      - name: last_event_time
+        data_type: "{% if target.type == 'databricks' %}timestamp{% else %}timestamp(6) with time zone{% endif %}"
+        description: Latest attendance event _timestamp received today for this school; NULL if none yet.
+        meta:
+          dimension:
+            type: date
+            label: Last Event Time
+
+  - name: rt_enrollment_changes_today
+    description: >-
+      Today's enrollment insert/update/delete counts by district, read live
+      off Lakebase CDF. Feeds dashboard 10 "Live Operations"'s enrollment
+      churn tile. Grain -- district_id ("today" implicit).
+    meta:
+      owner: education-analytics
+      joins:
+        - join: dim_district
+          sql_on: "${rt_enrollment_changes_today.district_id} = ${dim_district.district_id}"
+          relationship: many-to-one
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: district_id
+        data_type: bigint
+        data_tests: [unique]
+      - name: district_name
+        data_type: "{% if target.type == 'databricks' %}string{% else %}varchar{% endif %}"
+        meta:
+          dimension:
+            label: District Name
+      - name: new_enrollments
+        data_type: bigint
+        data_tests: [not_null]
+        meta:
+          metrics:
+            total_new_enrollments:
+              type: sum
+              label: New Enrollments (Today)
+      - name: updated_enrollments
+        data_type: bigint
+        data_tests: [not_null]
+        meta:
+          metrics:
+            total_updated_enrollments:
+              type: sum
+              label: Updated Enrollments (Today)
+      - name: deleted_enrollments
+        data_type: bigint
+        data_tests: [not_null]
+        meta:
+          metrics:
+            total_deleted_enrollments:
+              type: sum
+              label: Deleted Enrollments (Today)
+      - name: total_changes
+        data_type: bigint
+        data_tests: [not_null]
+        meta:
+          metrics:
+            total_changes_sum:
+              type: sum
+              label: Total Enrollment Changes (Today)
+      - name: last_change_time
+        data_type: "{% if target.type == 'databricks' %}timestamp{% else %}timestamp(6) with time zone{% endif %}"
+        description: Latest enrollment change _timestamp received today for this district.
+        meta:
+          dimension:
+            type: date
+            label: Last Change Time

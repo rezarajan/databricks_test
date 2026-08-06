@@ -66,3 +66,146 @@ exposures:
       email: education-analytics@example.com
     meta:
       owner: education-analytics
+
+  # Lightdash dashboard suite (docs/analytics-catalog.md §6), content-as-code
+  # in reporting/lightdash/lightdash/{charts,dashboards}/*.yml. URL resolves
+  # to the live Container App FQDN (`tofu output lightdash_fqdn`,
+  # infra/azure/envs/dev/outputs.tf) -- see reporting/lightdash/README.md.
+
+  - name: intervention_impact
+    label: Intervention Impact
+    type: dashboard
+    maturity: medium
+    url: https://<lightdash_fqdn>/projects/education/dashboards/intervention-impact
+    description: >-
+      Pre/post/control diff-in-differences showcase: treated-school count,
+      attendance/assessment uplift curves per programme, and a school-profile
+      x period detail table. Dashboard 7 (docs/analytics-catalog.md §6).
+    depends_on:
+      - ref('mart_intervention_impact')
+    owner:
+      name: Education Analytics
+      email: education-analytics@example.com
+    meta:
+      owner: education-analytics
+
+  - name: district_operations
+    label: District Operations
+    type: dashboard
+    maturity: medium
+    url: https://<lightdash_fqdn>/projects/education/dashboards/district-operations
+    description: >-
+      District Supervisor persona (RLS-scoped): district KPI row, school
+      leaderboard within the district, daily attendance trend, and a
+      chronic-absenteeism table. Dashboard 2 (docs/analytics-catalog.md §6).
+    depends_on:
+      - ref('mart_metrics_attendance_district')
+      - ref('mart_metrics_attendance_school')
+      - ref('agg_attendance_district_daily')
+    owner:
+      name: Education Analytics
+      email: education-analytics@example.com
+    meta:
+      owner: education-analytics
+
+  - name: school_deep_dive
+    label: School Deep-Dive
+    type: dashboard
+    maturity: medium
+    url: https://<lightdash_fqdn>/projects/education/dashboards/school-deep-dive
+    description: >-
+      Supervisor/Principal persona (RLS-scoped): school KPIs, grade
+      breakdown, gender split, and daily trend vs. district average.
+      Dashboard 3 (docs/analytics-catalog.md §6).
+    depends_on:
+      - ref('mart_metrics_attendance_school')
+      - ref('mart_attendance_gender')
+      - ref('agg_attendance_school_daily')
+      - ref('agg_attendance_district_daily')
+    owner:
+      name: Education Analytics
+      email: education-analytics@example.com
+    meta:
+      owner: education-analytics
+
+  - name: student_watchlist
+    label: Student Watchlist
+    type: dashboard
+    maturity: medium
+    url: https://<lightdash_fqdn>/projects/education/dashboards/student-watchlist
+    description: >-
+      Admin/Supervisor/Principal persona (RLS-scoped, student grain): days
+      absent, attendance %, latest assessment score, and risk_band per
+      student. Dashboard 4 (docs/analytics-catalog.md §6) -- the "drill to
+      student" archetype.
+    depends_on:
+      - ref('mart_student_watchlist')
+    owner:
+      name: Education Analytics
+      email: education-analytics@example.com
+    meta:
+      owner: education-analytics
+
+  - name: gender_equity
+    label: Gender Equity
+    type: dashboard
+    maturity: medium
+    url: https://<lightdash_fqdn>/projects/education/dashboards/gender-equity
+    description: >-
+      Admin/Supervisor persona: national + district gender-gap KPIs (F-M
+      attendance and score), M/F attendance + score by district (grouped
+      bars), and school-grain M/F cohort comparison. Dashboard 5
+      (docs/analytics-catalog.md §6).
+    depends_on:
+      - ref('mart_metrics_overall')
+      - ref('mart_metrics_attendance_district')
+      - ref('mart_attendance_gender')
+      - ref('mart_attendance_gender_district')
+    owner:
+      name: Education Analytics
+      email: education-analytics@example.com
+    meta:
+      owner: education-analytics
+
+  - name: performance_league
+    label: School Performance League
+    type: dashboard
+    maturity: medium
+    url: https://<lightdash_fqdn>/projects/education/dashboards/performance-league
+    description: >-
+      Admin persona (+ a published subset public via pub_school_annual):
+      national top-20 / bottom-10 leaderboards by composite score, and rank
+      vs. school_profile scatter -- prestige (thriving) schools visibly top.
+      Dashboard 6 (docs/analytics-catalog.md §6).
+    depends_on:
+      - ref('mart_school_rankings')
+    owner:
+      name: Education Analytics
+      email: education-analytics@example.com
+    meta:
+      owner: education-analytics
+
+  - name: live_operations
+    label: Live Operations
+    type: dashboard
+    maturity: low
+    url: https://<lightdash_fqdn>/projects/education/dashboards/live-operations
+    description: >-
+      Admin/Supervisor persona: today's attendance-capture % by school and
+      enrollment changes today by district, read live off Lakebase CDF
+      (minutes-fresh, Databricks-only -- see models/rt/*.sql). Dashboard 10
+      (docs/analytics-catalog.md §6/§7). NOTE: depends_on deliberately omits
+      ref('rt_attendance_today')/ref('rt_enrollment_changes_today') -- both
+      models are `config(enabled=target.type=='databricks')`, and an
+      exposure's `ref()` to a disabled node is a hard `dbt parse` error
+      (unlike a model-to-model ref, which just cascades the disable). The
+      underlying models are still gold.rt_attendance_today /
+      gold.rt_enrollment_changes_today (models/rt/_rt.yml).
+    depends_on:
+      - ref('mart_metrics_attendance_school')
+      - ref('dim_district')
+    owner:
+      name: Education Analytics
+      email: education-analytics@example.com
+    meta:
+      owner: education-analytics

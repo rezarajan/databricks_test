@@ -1,0 +1,47 @@
+name: School Leaderboard (Within District)
+description: >-
+  Per-school attendance/assessment headline KPIs, best schools first.
+  mart_metrics_attendance_school carries its own school_name/district_name
+  (denormalized) and its own row filter, so a district supervisor sees only
+  their district's schools here with no extra join needed.
+tableName: mart_metrics_attendance_school
+updatedAt: "2026-08-06T00:00:00.000Z"
+metricQuery:
+  exploreName: mart_metrics_attendance_school
+  dimensions:
+    - mart_metrics_attendance_school_school_name
+    - mart_metrics_attendance_school_academic_year
+  metrics:
+    - mart_metrics_attendance_school_attendance_rate_attendance_rate_headline
+    - mart_metrics_attendance_school_avg_assessment_pct_avg_assessment_pct_headline
+  filters: {}
+  sorts:
+    - fieldId: mart_metrics_attendance_school_attendance_rate_attendance_rate_headline
+      descending: true
+  limit: 100
+  metricOverrides: {}
+  tableCalculations: []
+  additionalMetrics: []
+  customDimensions: []
+chartConfig:
+  type: table
+  config:
+    columns: {}
+    metricsAsRows: false
+    showSubtotals: false
+    hideRowNumbers: false
+    showTableNames: true
+    showResultsTotal: false
+    showRowCalculation: false
+    showColumnCalculation: false
+    conditionalFormattings: []
+dashboardSlug: district-operations
+spaceSlug: education
+slug: district-ops-table-school-leaderboard
+tableConfig:
+  columnOrder:
+    - mart_metrics_attendance_school_school_name
+    - mart_metrics_attendance_school_academic_year
+    - mart_metrics_attendance_school_attendance_rate_attendance_rate_headline
+    - mart_metrics_attendance_school_avg_assessment_pct_avg_assessment_pct_headline
+version: 1

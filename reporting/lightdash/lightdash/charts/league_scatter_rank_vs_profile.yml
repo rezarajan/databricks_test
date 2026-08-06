@@ -1,0 +1,74 @@
+name: Composite Score vs Rank
+description: >-
+  Scatter of composite_score against national_rank, latest academic year --
+  rank vs. profile (docs/analytics-catalog.md §6 dashboard 6). SIMPLIFICATION:
+  color-by-school_profile is a single manual "Explore from here" step (drag
+  school_profile onto the chart's series/color) rather than hand-authored
+  here -- Lightdash content-as-code multi-series-by-dimension scatter configs
+  were not validated against a live instance (see reporting/lightdash/README.md's
+  "UNTESTED" section), so this ships as a single-series scatter to stay
+  schema-safe.
+tableName: mart_school_rankings
+updatedAt: "2026-08-06T00:00:00.000Z"
+metricQuery:
+  exploreName: mart_school_rankings
+  dimensions:
+    - mart_school_rankings_school_name
+    - mart_school_rankings_school_profile
+    - mart_school_rankings_composite_score
+    - mart_school_rankings_national_rank
+  metrics: []
+  filters:
+    dimensions:
+      id: 6a1c2f3e-5555-4a11-9a11-000000000070
+      and:
+        - id: 6a1c2f3e-5555-4a11-9a11-000000000071
+          target:
+            fieldId: mart_school_rankings_academic_year
+          values:
+            - "2026"
+          operator: equals
+  sorts:
+    - fieldId: mart_school_rankings_national_rank
+      descending: false
+  limit: 500
+  metricOverrides: {}
+  tableCalculations: []
+  additionalMetrics: []
+  customDimensions: []
+chartConfig:
+  type: cartesian
+  config:
+    layout:
+      xField: mart_school_rankings_composite_score
+      yField:
+        - mart_school_rankings_national_rank
+      showGridX: true
+    eChartsConfig:
+      yAxis:
+        - name: National Rank
+      xAxis:
+        - name: Composite Score
+      legend:
+        show: false
+        type: plain
+        orient: horizontal
+      series:
+        - type: scatter
+          color: "#7262FF"
+          encode:
+            xRef:
+              field: mart_school_rankings_composite_score
+            yRef:
+              field: mart_school_rankings_national_rank
+          yAxisIndex: 0
+dashboardSlug: performance-league
+spaceSlug: education
+slug: league-scatter-rank-vs-profile
+tableConfig:
+  columnOrder:
+    - mart_school_rankings_school_name
+    - mart_school_rankings_school_profile
+    - mart_school_rankings_composite_score
+    - mart_school_rankings_national_rank
+version: 1

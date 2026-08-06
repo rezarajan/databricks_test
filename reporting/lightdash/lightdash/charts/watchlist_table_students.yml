@@ -1,0 +1,73 @@
+name: Student Watchlist
+description: >-
+  Student-grain table: days absent/present, attendance %, latest assessment
+  score, chronic-absentee flag, and risk_band. Lowest attendance first (the
+  "drill to student" archetype, docs/analytics-catalog.md §4.7). Already at
+  mart_student_watchlist's natural grain (student x academic_year), so every
+  field here is a plain dimension, not an aggregated metric -- no GROUP BY.
+  Admin/Supervisor/Principal persona, RLS-scoped (school_row_filter).
+tableName: mart_student_watchlist
+updatedAt: "2026-08-06T00:00:00.000Z"
+metricQuery:
+  exploreName: mart_student_watchlist
+  dimensions:
+    - mart_student_watchlist_student_code
+    - mart_student_watchlist_first_name
+    - mart_student_watchlist_last_name
+    - mart_student_watchlist_gender
+    - mart_student_watchlist_school_name
+    - mart_student_watchlist_grade_level
+    - mart_student_watchlist_academic_year
+    - mart_student_watchlist_days_absent
+    - mart_student_watchlist_days_present
+    - mart_student_watchlist_attendance_rate
+    - mart_student_watchlist_latest_assessment_avg
+    - mart_student_watchlist_risk_band
+  metrics: []
+  filters: {}
+  sorts:
+    - fieldId: mart_student_watchlist_attendance_rate
+      descending: false
+  limit: 500
+  metricOverrides: {}
+  tableCalculations: []
+  additionalMetrics: []
+  customDimensions: []
+chartConfig:
+  type: table
+  config:
+    columns: {}
+    metricsAsRows: false
+    showSubtotals: false
+    hideRowNumbers: false
+    showTableNames: true
+    showResultsTotal: false
+    showRowCalculation: false
+    showColumnCalculation: false
+    conditionalFormattings:
+      - color: "#E4572E"
+        rules:
+          - id: 6a1c2f3e-2222-4a11-9a11-000000000021
+            values:
+              - high
+            operator: equals
+        target:
+          fieldId: mart_student_watchlist_risk_band
+dashboardSlug: student-watchlist
+spaceSlug: education
+slug: watchlist-table-students
+tableConfig:
+  columnOrder:
+    - mart_student_watchlist_student_code
+    - mart_student_watchlist_first_name
+    - mart_student_watchlist_last_name
+    - mart_student_watchlist_gender
+    - mart_student_watchlist_school_name
+    - mart_student_watchlist_grade_level
+    - mart_student_watchlist_academic_year
+    - mart_student_watchlist_days_absent
+    - mart_student_watchlist_days_present
+    - mart_student_watchlist_attendance_rate
+    - mart_student_watchlist_latest_assessment_avg
+    - mart_student_watchlist_risk_band
+version: 1

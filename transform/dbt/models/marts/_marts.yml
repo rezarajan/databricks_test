@@ -121,6 +121,16 @@ models:
           - not_null
           - accepted_values:
               values: ['thriving', 'steady', 'struggling', 'turnaround']
+      - name: denomination
+        data_type: *string_type
+        description: >-
+          School board/denomination (Government/Catholic/Anglican/
+          Presbyterian/Hindu/Muslim/Methodist -- T&T reality). Feeds
+          mart_school_rankings.
+        data_tests: [not_null]
+        meta:
+          dimension:
+            label: Denomination
       - name: opened_on
         data_type: date
         description: Date the school opened.
@@ -429,7 +439,8 @@ models:
   - name: agg_attendance_school_daily
     description: >-
       Attendance aggregated to school x attendance_date, derived from
-      fct_attendance.
+      fct_attendance. Carries school_name/district_name (denormalized) so it
+      can hold its own Unity Catalog row filter (school_row_filter).
     meta:
       owner: education-analytics
       joins:
@@ -447,6 +458,27 @@ models:
           - relationships:
               to: ref('dim_school')
               field: school_id
+      - name: school_name
+        data_type: *string_type
+        description: Denormalized from dim_school -- RLS filter column.
+        data_tests: [not_null]
+        meta:
+          dimension:
+            label: School Name
+      - name: district_id
+        data_type: bigint
+        data_tests:
+          - relationships:
+              to: ref('dim_district')
+              field: district_id
+              config:
+                severity: warn
+      - name: district_name
+        data_type: *string_type
+        description: Denormalized from dim_district -- RLS filter column.
+        meta:
+          dimension:
+            label: District Name
       - name: attendance_date
         data_type: date
         data_tests: [not_null]
@@ -524,7 +556,9 @@ models:
   - name: agg_attendance_district_daily
     description: >-
       Attendance aggregated to district x attendance_date, rolled up from
-      agg_attendance_school_daily via dim_school.
+      agg_attendance_school_daily via dim_school. Carries district_name
+      (denormalized) so it can hold its own Unity Catalog row filter
+      (district_row_filter).
     meta:
       owner: education-analytics
       joins:
@@ -542,6 +576,13 @@ models:
           - relationships:
               to: ref('dim_district')
               field: district_id
+      - name: district_name
+        data_type: *string_type
+        description: Denormalized from dim_district -- RLS filter column.
+        data_tests: [not_null]
+        meta:
+          dimension:
+            label: District Name
       - name: attendance_date
         data_type: date
         data_tests: [not_null]
@@ -807,7 +848,9 @@ models:
     description: >-
       Attendance rate and assessment participation rate per student per
       academic year (cross-domain participation mart). Grain -- student_id x
-      academic_year. Feeds the three mart_metrics_* rollups.
+      academic_year. Feeds the three mart_metrics_* rollups. Carries
+      school_name/district_name (denormalized) for its own Unity Catalog row
+      filter (school_row_filter).
     meta:
       owner: education-analytics
       joins:
@@ -860,12 +903,24 @@ models:
           - relationships:
               to: ref('dim_school')
               field: school_id
+      - name: school_name
+        data_type: *string_type
+        description: Denormalized from dim_school -- RLS filter column.
+        meta:
+          dimension:
+            label: School Name
       - name: district_id
         data_type: bigint
         data_tests:
           - relationships:
               to: ref('dim_district')
               field: district_id
+      - name: district_name
+        data_type: *string_type
+        description: Denormalized from dim_district -- RLS filter column.
+        meta:
+          dimension:
+            label: District Name
       - name: present_count
         data_type: bigint
         data_tests: [not_null]
@@ -996,6 +1051,8 @@ models:
       magnitude to enrolled_count (a distinct-student count) -- the
       present<=enrolled-style invariant is instead enforced, at the grain
       where it is dimensionally valid, on agg_attendance_school_daily.
+      Carries school_name/district_name (denormalized) for its own Unity
+      Catalog row filter (school_row_filter).
     meta:
       owner: education-analytics
       joins:
@@ -1013,6 +1070,27 @@ models:
           - relationships:
               to: ref('dim_school')
               field: school_id
+      - name: school_name
+        data_type: *string_type
+        description: Denormalized from dim_school -- RLS filter column.
+        data_tests: [not_null]
+        meta:
+          dimension:
+            label: School Name
+      - name: district_id
+        data_type: bigint
+        data_tests:
+          - relationships:
+              to: ref('dim_district')
+              field: district_id
+              config:
+                severity: warn
+      - name: district_name
+        data_type: *string_type
+        description: Denormalized from dim_district -- RLS filter column.
+        meta:
+          dimension:
+            label: District Name
       - name: academic_year
         data_type: *string_type
         data_tests: [not_null]
@@ -1120,7 +1198,12 @@ models:
     description: >-
       Governed attendance + assessment metrics rolled up to district x
       academic_year. See mart_metrics_attendance_school for the shared metric
-      definitions and present_count/absent_count grain note.
+      definitions and present_count/absent_count grain note. Also carries
+      physical F/M attendance-rate + avg-assessment-score columns and their
+      F-M gap (docs/analytics-catalog.md §3 "Gender gap") -- design decision
+      documented in mart_metrics_overall.sql's header comment. Carries
+      district_name (denormalized) for its own Unity Catalog row filter
+      (district_row_filter).
     meta:
       owner: education-analytics
       joins:
@@ -1138,6 +1221,13 @@ models:
           - relationships:
               to: ref('dim_district')
               field: district_id
+      - name: district_name
+        data_type: *string_type
+        description: Denormalized from dim_district -- RLS filter column.
+        data_tests: [not_null]
+        meta:
+          dimension:
+            label: District Name
       - name: academic_year
         data_type: *string_type
         data_tests: [not_null]
@@ -1230,6 +1320,82 @@ models:
             avg_assessment_pct_headline:
               type: max
               label: Avg Assessment Score (headline KPI)
+              format: percent
+      - name: attendance_rate_f
+        data_type: double
+        description: Attendance rate restricted to gender='F'.
+        meta:
+          dimension:
+            format: percent
+            label: Attendance Rate (Female)
+          metrics:
+            attendance_rate_f_headline:
+              type: max
+              label: Attendance Rate F (headline KPI)
+              description: Grain-correct MAX pass-through alias (1 row per district x year).
+              format: percent
+      - name: attendance_rate_m
+        data_type: double
+        description: Attendance rate restricted to gender='M'.
+        meta:
+          dimension:
+            format: percent
+            label: Attendance Rate (Male)
+          metrics:
+            attendance_rate_m_headline:
+              type: max
+              label: Attendance Rate M (headline KPI)
+              description: Grain-correct MAX pass-through alias (1 row per district x year).
+              format: percent
+      - name: attendance_rate_gap_f_m
+        data_type: double
+        description: attendance_rate_f - attendance_rate_m. Gender Equity dashboard KPI.
+        meta:
+          dimension:
+            format: percent
+            label: Attendance Rate Gap (F-M)
+          metrics:
+            attendance_rate_gap_f_m_headline:
+              type: max
+              label: Attendance Rate Gap F-M (headline KPI)
+              description: Grain-correct MAX pass-through alias (1 row per district x year).
+              format: percent
+      - name: avg_assessment_pct_f
+        data_type: double
+        description: Avg assessment score restricted to gender='F'.
+        meta:
+          dimension:
+            format: percent
+            label: Avg Assessment Score (Female)
+          metrics:
+            avg_assessment_pct_f_headline:
+              type: max
+              label: Avg Assessment Score F (headline KPI)
+              format: percent
+      - name: avg_assessment_pct_m
+        data_type: double
+        description: Avg assessment score restricted to gender='M'.
+        meta:
+          dimension:
+            format: percent
+            label: Avg Assessment Score (Male)
+          metrics:
+            avg_assessment_pct_m_headline:
+              type: max
+              label: Avg Assessment Score M (headline KPI)
+              format: percent
+      - name: avg_assessment_pct_gap_f_m
+        data_type: double
+        description: avg_assessment_pct_f - avg_assessment_pct_m. Gender Equity dashboard KPI.
+        meta:
+          dimension:
+            format: percent
+            label: Avg Assessment Score Gap (F-M)
+          metrics:
+            avg_assessment_pct_gap_f_m_headline:
+              type: max
+              label: Avg Assessment Score Gap F-M (headline KPI)
+              description: Grain-correct MAX pass-through alias (1 row per district x year).
               format: percent
     data_tests:
       - dbt_utils.unique_combination_of_columns:
@@ -1339,6 +1505,88 @@ models:
             avg_assessment_pct_headline:
               type: max
               label: Avg Assessment Score (headline KPI)
+              format: percent
+      - name: attendance_rate_f
+        data_type: double
+        description: National attendance rate restricted to gender='F'.
+        meta:
+          dimension:
+            format: percent
+            label: Attendance Rate (Female)
+          metrics:
+            attendance_rate_f_headline:
+              type: max
+              label: Attendance Rate F (headline KPI)
+              description: Grain-correct MAX pass-through alias (1 row per academic_year).
+              format: percent
+      - name: attendance_rate_m
+        data_type: double
+        description: National attendance rate restricted to gender='M'.
+        meta:
+          dimension:
+            format: percent
+            label: Attendance Rate (Male)
+          metrics:
+            attendance_rate_m_headline:
+              type: max
+              label: Attendance Rate M (headline KPI)
+              description: Grain-correct MAX pass-through alias (1 row per academic_year).
+              format: percent
+      - name: attendance_rate_gap_f_m
+        data_type: double
+        description: >-
+          attendance_rate_f - attendance_rate_m, national grain. Gender
+          Equity dashboard headline KPI (docs/analytics-catalog.md §3
+          "Gender gap (attendance)").
+        meta:
+          dimension:
+            format: percent
+            label: Attendance Rate Gap (F-M)
+          metrics:
+            attendance_rate_gap_f_m_headline:
+              type: max
+              label: Attendance Rate Gap F-M (headline KPI)
+              description: Grain-correct MAX pass-through alias (1 row per academic_year).
+              format: percent
+      - name: avg_assessment_pct_f
+        data_type: double
+        description: National avg assessment score restricted to gender='F'.
+        meta:
+          dimension:
+            format: percent
+            label: Avg Assessment Score (Female)
+          metrics:
+            avg_assessment_pct_f_headline:
+              type: max
+              label: Avg Assessment Score F (headline KPI)
+              format: percent
+      - name: avg_assessment_pct_m
+        data_type: double
+        description: National avg assessment score restricted to gender='M'.
+        meta:
+          dimension:
+            format: percent
+            label: Avg Assessment Score (Male)
+          metrics:
+            avg_assessment_pct_m_headline:
+              type: max
+              label: Avg Assessment Score M (headline KPI)
+              format: percent
+      - name: avg_assessment_pct_gap_f_m
+        data_type: double
+        description: >-
+          avg_assessment_pct_f - avg_assessment_pct_m, national grain.
+          Gender Equity dashboard headline KPI (docs/analytics-catalog.md §3
+          "Gender gap (score)").
+        meta:
+          dimension:
+            format: percent
+            label: Avg Assessment Score Gap (F-M)
+          metrics:
+            avg_assessment_pct_gap_f_m_headline:
+              type: max
+              label: Avg Assessment Score Gap F-M (headline KPI)
+              description: Grain-correct MAX pass-through alias (1 row per academic_year).
               format: percent
 
   # --------------------------------------------------- showcase mart -------
@@ -1515,3 +1763,700 @@ models:
           expression: "period != 'control' or (intervention_start is null and months_since_start is null)"
       - dbt_utils.expression_is_true:
           expression: "period = 'control' or intervention_start is not null"
+
+  # ------------------------------------------------------ gender equity ----
+  - name: mart_attendance_gender
+    description: >-
+      Attendance + assessment metrics by academic_year x district x school x
+      gender (docs/analytics-catalog.md §6 dashboards 3/5). Grain --
+      academic_year x school_id x gender. Built directly off
+      mart_student_participation (SUM-based ratios via macros/metrics.sql,
+      never an AVG() of a precomputed rate) so it rolls up cleanly to
+      mart_attendance_gender_district (district grain) by re-summing
+      present/absent/recorded_count -- a student's school assignment for the
+      year is exclusive, so no double counting on that rollup. Carries
+      school_name/district_name (denormalized) for its own Unity Catalog row
+      filter (school_row_filter).
+    meta:
+      owner: education-analytics
+      joins:
+        - join: dim_school
+          sql_on: "${mart_attendance_gender.school_id} = ${dim_school.school_id}"
+          relationship: many-to-one
+        - join: dim_district
+          sql_on: "${mart_attendance_gender.district_id} = ${dim_district.district_id}"
+          relationship: many-to-one
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: academic_year
+        data_type: *string_type
+        data_tests: [not_null]
+        meta:
+          dimension:
+            label: Academic Year
+      - name: district_id
+        data_type: bigint
+        data_tests:
+          - relationships:
+              to: ref('dim_district')
+              field: district_id
+      - name: district_name
+        data_type: *string_type
+        description: Denormalized from dim_district -- RLS filter column.
+        meta:
+          dimension:
+            label: District Name
+      - name: school_id
+        data_type: bigint
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_school')
+              field: school_id
+      - name: school_name
+        data_type: *string_type
+        description: Denormalized from dim_school -- RLS filter column.
+        data_tests: [not_null]
+        meta:
+          dimension:
+            label: School Name
+      - name: gender
+        data_type: *string_type
+        description: One of F/M/X (dim_student.gender).
+        data_tests: [not_null]
+        meta:
+          dimension:
+            label: Gender
+      - name: enrolled_count
+        data_type: bigint
+        data_tests: [not_null]
+        meta:
+          metrics:
+            total_enrolled:
+              type: sum
+              label: Total Enrolled
+      - name: present_count
+        data_type: bigint
+        data_tests: [not_null]
+        meta:
+          metrics:
+            total_present:
+              type: sum
+              label: Total Present
+      - name: absent_count
+        data_type: bigint
+        data_tests: [not_null]
+        meta:
+          metrics:
+            total_absent:
+              type: sum
+              label: Total Absent
+      - name: recorded_count
+        data_type: bigint
+        data_tests: [not_null]
+        meta:
+          metrics:
+            total_recorded:
+              type: sum
+              label: Total Recorded
+            attendance_rate_pct:
+              type: number
+              label: Attendance Rate
+              description: >-
+                total_present / total_recorded -- grain-correct rollup
+                (matches macros.metric_attendance_rate); use this metric
+                (not an AVG of attendance_rate) when re-grouping across
+                schools/districts in an explore.
+              sql: "${total_present} / NULLIF(${total_recorded}, 0)"
+              format: percent
+      - name: attendance_rate
+        data_type: double
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+        meta:
+          dimension:
+            format: percent
+            label: Attendance Rate (school x gender grain)
+          metrics:
+            attendance_rate_headline:
+              type: max
+              label: Attendance Rate (headline KPI)
+              description: Grain-correct MAX pass-through alias (1 row per school x year x gender).
+              format: percent
+      - name: chronic_absentee_rate
+        data_type: double
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+        meta:
+          dimension:
+            format: percent
+            label: Chronic Absenteeism Rate
+          metrics:
+            chronic_absentee_rate_headline:
+              type: max
+              label: Chronic Absenteeism Rate (headline KPI)
+              format: percent
+      - name: avg_assessment_pct
+        data_type: double
+        meta:
+          dimension:
+            format: percent
+            label: Avg Assessment Score
+          metrics:
+            avg_assessment_pct_unweighted:
+              type: average
+              label: Avg Assessment Score (unweighted)
+              description: >-
+                Unweighted AVG() across students at this mart's natural
+                grain (same caveat as agg_assessment_school).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [academic_year, school_id, gender]
+
+  - name: mart_attendance_gender_district
+    description: >-
+      District-grain rollup of mart_attendance_gender. Grain -- academic_year
+      x district_id x gender. Carries district_name (denormalized) for its
+      own Unity Catalog row filter (district_row_filter).
+    meta:
+      owner: education-analytics
+      joins:
+        - join: dim_district
+          sql_on: "${mart_attendance_gender_district.district_id} = ${dim_district.district_id}"
+          relationship: many-to-one
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: academic_year
+        data_type: *string_type
+        data_tests: [not_null]
+        meta:
+          dimension:
+            label: Academic Year
+      - name: district_id
+        data_type: bigint
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_district')
+              field: district_id
+      - name: district_name
+        data_type: *string_type
+        description: Denormalized from dim_district -- RLS filter column.
+        data_tests: [not_null]
+        meta:
+          dimension:
+            label: District Name
+      - name: gender
+        data_type: *string_type
+        description: One of F/M/X (dim_student.gender).
+        data_tests: [not_null]
+        meta:
+          dimension:
+            label: Gender
+      - name: enrolled_count
+        data_type: bigint
+        data_tests: [not_null]
+        meta:
+          metrics:
+            total_enrolled:
+              type: sum
+              label: Total Enrolled
+      - name: present_count
+        data_type: bigint
+        data_tests: [not_null]
+        meta:
+          metrics:
+            total_present:
+              type: sum
+              label: Total Present
+      - name: absent_count
+        data_type: bigint
+        data_tests: [not_null]
+        meta:
+          metrics:
+            total_absent:
+              type: sum
+              label: Total Absent
+      - name: recorded_count
+        data_type: bigint
+        data_tests: [not_null]
+        meta:
+          metrics:
+            total_recorded:
+              type: sum
+              label: Total Recorded
+            attendance_rate_pct:
+              type: number
+              label: Attendance Rate
+              description: >-
+                total_present / total_recorded -- grain-correct rollup
+                (matches macros.metric_attendance_rate).
+              sql: "${total_present} / NULLIF(${total_recorded}, 0)"
+              format: percent
+      - name: attendance_rate
+        data_type: double
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+        meta:
+          dimension:
+            format: percent
+            label: Attendance Rate (district x gender grain)
+          metrics:
+            attendance_rate_headline:
+              type: max
+              label: Attendance Rate (headline KPI)
+              description: Grain-correct MAX pass-through alias (1 row per district x year x gender).
+              format: percent
+      - name: chronic_absentee_rate
+        data_type: double
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+        meta:
+          dimension:
+            format: percent
+            label: Chronic Absenteeism Rate
+          metrics:
+            chronic_absentee_rate_headline:
+              type: max
+              label: Chronic Absenteeism Rate (headline KPI)
+              format: percent
+      - name: avg_assessment_pct
+        data_type: double
+        meta:
+          dimension:
+            format: percent
+            label: Avg Assessment Score
+          metrics:
+            avg_assessment_pct_unweighted:
+              type: average
+              label: Avg Assessment Score (unweighted)
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [academic_year, district_id, gender]
+
+  # ----------------------------------------------------- performance league -
+  - name: mart_school_rankings
+    description: >-
+      One row per school x academic_year: composite performance score,
+      national + within-school-type rank, and percentile. Feeds dashboard 6
+      "School Performance League" (docs/analytics-catalog.md §6) -- see
+      mart_school_rankings.sql's header comment for the normalization/
+      composite-score formula. Carries district_name/school_name for its
+      own Unity Catalog row filter (school_row_filter).
+    meta:
+      owner: education-analytics
+      joins:
+        - join: dim_school
+          sql_on: "${mart_school_rankings.school_id} = ${dim_school.school_id}"
+          relationship: many-to-one
+        - join: dim_district
+          sql_on: "${mart_school_rankings.district_id} = ${dim_district.district_id}"
+          relationship: many-to-one
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: school_id
+        data_type: bigint
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_school')
+              field: school_id
+      - name: school_name
+        data_type: *string_type
+        data_tests: [not_null]
+        meta:
+          dimension:
+            label: School Name
+      - name: district_id
+        data_type: bigint
+        data_tests:
+          - relationships:
+              to: ref('dim_district')
+              field: district_id
+      - name: district_name
+        data_type: *string_type
+        meta:
+          dimension:
+            label: District Name
+      - name: academic_year
+        data_type: *string_type
+        data_tests: [not_null]
+        meta:
+          dimension:
+            label: Academic Year
+      - name: school_type
+        data_type: *string_type
+        description: One of primary/secondary/combined (dim_school.school_type).
+        meta:
+          dimension:
+            label: School Type
+      - name: school_profile
+        data_type: *string_type
+        description: thriving/steady/struggling/turnaround (dim_school.school_profile).
+        data_tests:
+          - accepted_values:
+              values: ['thriving', 'steady', 'struggling', 'turnaround']
+        meta:
+          dimension:
+            label: School Profile
+      - name: denomination
+        data_type: *string_type
+        meta:
+          dimension:
+            label: Denomination
+      - name: enrolled_count
+        data_type: bigint
+        data_tests: [not_null]
+        meta:
+          metrics:
+            total_enrolled:
+              type: sum
+              label: Total Enrolled
+      - name: attendance_rate
+        data_type: double
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+        meta:
+          dimension:
+            format: percent
+            label: Attendance Rate
+      - name: avg_assessment_pct
+        data_type: double
+        meta:
+          dimension:
+            format: percent
+            label: Avg Assessment Score
+      - name: composite_score
+        data_type: double
+        description: >-
+          0.6 x normalized avg assessment score + 0.4 x normalized
+          attendance rate, min-max normalized against the national pool of
+          schools that academic_year.
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+        meta:
+          dimension:
+            label: Composite Score
+          metrics:
+            avg_composite_score:
+              type: average
+              label: Avg Composite Score
+      - name: has_active_intervention
+        data_type: boolean
+        description: true when the school has a row in sis.interventions.
+        data_tests: [not_null]
+        meta:
+          dimension:
+            label: Has Active Intervention
+      - name: rank_within_type
+        data_type: bigint
+        description: Rank (1 = best) within school_type, for that academic_year.
+        data_tests: [not_null]
+        meta:
+          dimension:
+            label: Rank Within School Type
+      - name: national_rank
+        data_type: bigint
+        description: Rank (1 = best) nationally, for that academic_year.
+        data_tests: [not_null]
+        meta:
+          dimension:
+            label: National Rank
+      - name: percentile
+        data_type: double
+        description: 100 = top performer nationally that year, 0 = bottom.
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 100
+              inclusive: true
+        meta:
+          dimension:
+            label: Percentile
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [school_id, academic_year]
+
+  # --------------------------------------------------- student watchlist ---
+  - name: mart_student_watchlist
+    description: >-
+      Student-grain watchlist: days absent/present, attendance rate, latest
+      assessment average, chronic-absentee flag, and a risk_band. Feeds
+      dashboard 4 "Student Watchlist" (docs/analytics-catalog.md §6) -- the
+      "drill to student" archetype, admin/scoped-persona only. Grain --
+      student_id x academic_year. See mart_student_watchlist.sql's header
+      comment for the risk_band thresholds (documented judgment call).
+      Carries district_name/school_name for its own Unity Catalog row filter
+      (school_row_filter).
+    meta:
+      owner: education-analytics
+      joins:
+        - join: dim_school
+          sql_on: "${mart_student_watchlist.school_id} = ${dim_school.school_id}"
+          relationship: many-to-one
+        - join: dim_student
+          sql_on: "${mart_student_watchlist.student_id} = ${dim_student.student_id}"
+          relationship: many-to-one
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: student_id
+        data_type: bigint
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_student')
+              field: student_id
+        meta:
+          metrics:
+            student_count:
+              type: count_distinct
+              label: Student Count
+              description: Distinct students on the watchlist, groupable by any dimension (e.g. risk_band).
+      - name: student_code
+        data_type: *string_type
+        description: NULL on purpose for some rows (missing_identifier DQ case).
+      - name: first_name
+        data_type: *string_type
+      - name: last_name
+        data_type: *string_type
+      - name: gender
+        data_type: *string_type
+        description: One of F/M/X.
+        meta:
+          dimension:
+            label: Gender
+      - name: school_id
+        data_type: bigint
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_school')
+              field: school_id
+      - name: school_name
+        data_type: *string_type
+        description: Denormalized from dim_school -- RLS filter column.
+        data_tests: [not_null]
+        meta:
+          dimension:
+            label: School Name
+      - name: district_name
+        data_type: *string_type
+        description: Denormalized from dim_district -- RLS filter column.
+        meta:
+          dimension:
+            label: District Name
+      - name: grade_level
+        data_type: integer
+        description: Grade/form number for the student's representative class that year.
+        meta:
+          dimension:
+            label: Grade Level
+      - name: class_name
+        data_type: *string_type
+        meta:
+          dimension:
+            label: Class Name
+      - name: academic_year
+        data_type: *string_type
+        data_tests: [not_null]
+        meta:
+          dimension:
+            label: Academic Year
+      - name: days_present
+        data_type: bigint
+        data_tests: [not_null]
+        meta:
+          metrics:
+            total_days_present:
+              type: sum
+              label: Total Days Present
+      - name: days_absent
+        data_type: bigint
+        data_tests: [not_null]
+        meta:
+          metrics:
+            total_days_absent:
+              type: sum
+              label: Total Days Absent
+      - name: attendance_rate
+        data_type: double
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+        meta:
+          dimension:
+            format: percent
+            label: Attendance Rate
+          metrics:
+            avg_attendance_rate:
+              type: average
+              label: Avg Attendance Rate
+              description: >-
+                Unweighted average of the per-student attendance_rate column
+                -- an approximation when grouped coarser than this mart's
+                student x academic_year grain (e.g. by grade_level), same
+                caveat as agg_assessment_school's avg_assessment_pct_unweighted.
+      - name: latest_assessment_avg
+        data_type: double
+        description: >-
+          Avg score_pct across results sat on the student's most recent
+          assessment result_date this academic_year; NULL if none sat yet.
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+              config:
+                where: "latest_assessment_avg is not null"
+        meta:
+          dimension:
+            format: percent
+            label: Latest Assessment Avg
+      - name: chronic_absentee_flag
+        data_type: boolean
+        description: true when attendance_rate < chronic_absenteeism_threshold (default 0.9).
+        data_tests: [not_null]
+        meta:
+          dimension:
+            label: Chronic Absentee Flag
+          metrics:
+            chronic_absentee_count:
+              type: count
+              label: Chronic Absentee Count
+              filters:
+                - chronic_absentee_flag: true
+      - name: risk_band
+        data_type: *string_type
+        description: One of high/medium/low (see model header comment for thresholds).
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['high', 'medium', 'low']
+        meta:
+          dimension:
+            label: Risk Band
+          metrics:
+            high_risk_student_count:
+              type: count
+              label: High-Risk Student Count
+              filters:
+                - risk_band: 'high'
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [student_id, academic_year]
+
+  # --------------------------------------------------- intervention directory
+  - name: mart_intervention_directory
+    description: >-
+      One row per named intervention programme (docs/analytics-catalog.md
+      §5) -- pairs mart_intervention_impact's DiD curves with human-readable
+      name/description for dashboard 7 "Intervention Impact"'s programme
+      table. Grain -- intervention_id. Carries district_name/school_name for
+      its own Unity Catalog row filter (school_row_filter).
+    meta:
+      owner: education-analytics
+      joins:
+        - join: dim_school
+          sql_on: "${mart_intervention_directory.school_id} = ${dim_school.school_id}"
+          relationship: many-to-one
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: intervention_id
+        data_type: bigint
+        description: Primary key.
+        data_tests: [not_null, unique]
+      - name: school_id
+        data_type: bigint
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_school')
+              field: school_id
+      - name: school_name
+        data_type: *string_type
+        description: Denormalized from dim_school -- RLS filter column.
+        data_tests: [not_null]
+        meta:
+          dimension:
+            label: School Name
+      - name: district_name
+        data_type: *string_type
+        description: Denormalized from dim_district -- RLS filter column.
+        meta:
+          dimension:
+            label: District Name
+      - name: intervention_name
+        data_type: *string_type
+        description: >-
+          Named programme, e.g. 'Literacy Boost T&T' / 'Attendance Matters'
+          (docs/analytics-catalog.md §5).
+        data_tests: [not_null]
+        meta:
+          dimension:
+            label: Intervention Name
+      - name: intervention_type
+        data_type: *string_type
+        description: One of literacy/attendance/nutrition/curriculum/social-emotional.
+        data_tests: [not_null]
+        meta:
+          dimension:
+            label: Intervention Type
+      - name: description
+        data_type: *string_type
+        description: Tooltip/dashboard copy describing the programme and its targeting criteria.
+        data_tests: [not_null]
+        meta:
+          dimension:
+            label: Description
+      - name: start_date
+        data_type: date
+        data_tests: [not_null]
+        meta:
+          dimension:
+            type: date
+            label: Start Date
+            time_intervals: ['MONTH', 'QUARTER', 'YEAR']
+      - name: months_active
+        data_type: integer
+        description: Months elapsed between start_date and today.
+        data_tests: [not_null]
+        meta:
+          dimension:
+            label: Months Active
+          metrics:
+            avg_months_active:
+              type: average
+              label: Avg Months Active
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [intervention_id]

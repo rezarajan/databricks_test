@@ -1,9 +1,13 @@
+{{ config(post_hook=apply_school_row_filter()) }}
+
 {#
   Grain: student x academic_year. The finest-grain cross-domain participation
   mart: attendance rate and assessment participation rate side by side per
   student per year. Feeds mart_metrics_attendance_school/district/overall,
   which roll this same grain up using the SAME metrics.sql macros so the
-  math never drifts between grains.
+  math never drifts between grains. post_hook wired via SQL-file config()
+  (macros/row_filters.sql) -- see agg_attendance_school_daily.sql's header
+  comment for why not a .yml properties-file config.
 #}
 
 with enrollment_year as (
@@ -76,7 +80,12 @@ select
     -- academic_year remains the human-readable label used everywhere else.
     cast(j.academic_year || '-01-01' as date) as academic_year_start_date,
     j.school_id,
+    -- school_name/district_name denormalized on so this mart carries its own
+    -- Unity Catalog row filter (macros/row_filters.sql's school_row_filter,
+    -- ON (district_name, school_name)) at its natural student grain.
+    s.school_name,
     s.district_id,
+    dist.district_name,
     j.present_count,
     j.absent_count,
     j.recorded_count,
@@ -88,3 +97,4 @@ select
     j.avg_assessment_pct
 from joined j
 left join {{ ref('dim_school') }} s on j.school_id = s.school_id
+left join {{ ref('dim_district') }} dist on s.district_id = dist.district_id

@@ -1,0 +1,42 @@
+version: 2
+
+seeds:
+  - name: access_scope
+    description: >-
+      Row-level-security scope mapping consumed by the `district_row_filter`/
+      `school_row_filter` UDFs (macros/row_filters.sql, Databricks/Unity
+      Catalog only). One row per non-admin demo persona service principal
+      (docs/analytics-catalog.md §1); `edu-admins` group members bypass this
+      table entirely (see the UDFs). The `edu-public` persona intentionally
+      has NO row here -- it gets no `gold.*` access at all, only `pub.*`
+      (grants, not row filters). `principal` values are the Databricks
+      service principal application-id UUIDs from
+      `infra/azure/envs/dev/access_model.tf`'s `demo_persona_principals`
+      output (verified live: `demo-principal-qrc` ->
+      1065649f-499c-4198-b1cc-2c2811a8c0f4, `demo-supervisor-victoria` ->
+      17a4d3e8-5e1e-484a-8824-727b95c4bb0c).
+    meta:
+      owner: education-analytics
+    config:
+      schema: gold
+    columns:
+      - name: principal
+        description: >-
+          The querying identity as `current_user()` resolves it on
+          Databricks -- for a service principal, its application-id UUID.
+        data_tests: [not_null]
+      - name: scope_type
+        description: Either 'district' or 'school'.
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['district', 'school']
+      - name: scope_value
+        description: >-
+          A `dim_district.district_name` (when scope_type='district') or
+          `dim_school.school_name` (when scope_type='school') literal --
+          exact string match against the row-filter UDF's argument.
+        data_tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [principal, scope_type, scope_value]

@@ -1,3 +1,5 @@
+{{ config(post_hook=apply_school_row_filter()) }}
+
 {#
   gold.mart_intervention_impact -- the SHARED INTERFACE frozen in
   docs/plans/phase-next.md ("SHARED INTERFACE -- the intervention-impact

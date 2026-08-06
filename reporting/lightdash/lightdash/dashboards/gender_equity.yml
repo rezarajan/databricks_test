@@ -1,0 +1,61 @@
+name: Gender Equity
+description: >-
+  Admin/Supervisor persona (docs/analytics-catalog.md §6 dashboard 5):
+  national + district gender-gap KPIs (F-M attendance and score), M/F
+  attendance by district (grouped bars), and a gap trend. School-grain M/F
+  comparison lives on the School Deep-Dive dashboard's Gender Split table
+  (mart_attendance_gender) -- see mart_metrics_overall.sql's header comment
+  for why the gap column itself is only materialized at national/district
+  grain.
+updatedAt: "2026-08-06T00:00:00.000Z"
+
+tiles:
+  - x: 0
+    y: 0
+    h: 6
+    w: 9
+    type: saved_chart
+    properties:
+      belongsToDashboard: true
+      chartName: National Attendance Gap (F-M)
+      chartSlug: gender-big-attendance-gap
+
+  - x: 9
+    y: 0
+    h: 6
+    w: 9
+    type: saved_chart
+    properties:
+      belongsToDashboard: true
+      chartName: National Assessment Score Gap (F-M)
+      chartSlug: gender-big-score-gap
+
+  - x: 18
+    y: 0
+    h: 6
+    w: 18
+    type: saved_chart
+    properties:
+      belongsToDashboard: true
+      chartName: Attendance Gap Trend (F-M)
+      chartSlug: gender-ts-gap-trend
+
+  - x: 0
+    y: 6
+    h: 10
+    w: 36
+    type: saved_chart
+    properties:
+      belongsToDashboard: true
+      chartName: Attendance Rate by District (F vs M)
+      chartSlug: gender-bar-attendance-by-district
+
+filters:
+  metrics: []
+  dimensions: []
+  tableCalculations: []
+
+tabs: []
+spaceSlug: education
+slug: gender-equity
+version: 1

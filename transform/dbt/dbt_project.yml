@@ -22,6 +22,16 @@ clean-targets:
 # - `generate_schema_name` (macros/get_custom_schema.sql) is overridden so the
 #   schema a model lands in is EXACTLY its `+schema` config (silver/gold/dq),
 #   never prefixed with the target's default schema.
+
+# Row-level security (Databricks/Unity Catalog only -- macros/row_filters.sql).
+# Each hook macro internally guards on `target.type == 'databricks'` and
+# renders a harmless `select 1` on every other target (Trino/local), per the
+# macro's own header comment, so `dbt parse`/`dbt build --target local` never
+# sees an empty/invalid on-run-start statement.
+on-run-start:
+  - "{{ create_district_row_filter_udf() }}"
+  - "{{ create_school_row_filter_udf() }}"
+
 vars:
   # Ingestion-tool dispatch for macros/bronze_source.sql (Stream A,
   # feat/ingestion-lakeflow-query). "cdc" (default) reads bronze.* as landed
@@ -50,3 +60,23 @@ models:
       +schema: gold
     dq:
       +schema: dq
+    # Public/parent aggregates (docs/analytics-catalog.md §C) -- thin,
+    # small-cell-suppressing re-exposals of already-governed gold marts.
+    # Views (cheap, always reflect the latest gold build; no RLS here --
+    # `pub` is the ONE schema granted wholesale to edu-public, so grants
+    # alone are the access boundary, not row filters).
+    pub:
+      +schema: pub
+      +materialized: view
+    # Real-time (CDF-fed) operational views (docs/analytics-catalog.md §7).
+    # Land in `gold` (rt_* naming) per instructions; each model individually
+    # guards `enabled` on `target.type == 'databricks'` (Lakebase CDF has no
+    # local/Trino equivalent) so `dbt parse --target local` stays clean.
+    rt:
+      +schema: gold
+      +materialized: view
+
+seeds:
+  education:
+    # gold.access_scope -- the RLS principal->scope mapping (macros/row_filters.sql).
+    +schema: gold

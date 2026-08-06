@@ -1,0 +1,116 @@
+version: 2
+
+# Public/parent aggregate views (docs/analytics-catalog.md §1/§C). This is
+# the ONE schema granted wholesale to the edu-public persona -- access is
+# grants-based, not row-filter-based (no macros/row_filters.sql post-hooks
+# here, unlike the scoped gold marts in _marts.yml). Not contract-enforced
+# (views over already gold-contracted marts; CLAUDE.md's "contracts
+# enforced on gold" applies to the gold schema, and `pub` is a deliberately
+# separate, narrower layer) -- but every model still carries description,
+# owner, and not_null/relationships/range tests per the general standard.
+
+models:
+  - name: pub_national_annual
+    description: >-
+      National attendance + participation aggregates by academic_year.
+      Public Snapshot dashboard (docs/analytics-catalog.md §6 dashboard 9).
+    meta:
+      owner: education-analytics
+    columns:
+      - name: academic_year
+        description: Calendar-year-style label, e.g. '2025'.
+        data_tests: [not_null, unique]
+      - name: enrolled_count
+        data_tests: [not_null]
+      - name: attendance_rate
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+      - name: assessment_participation_rate
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+      - name: avg_assessment_pct
+
+  - name: pub_district_annual
+    description: >-
+      District attendance + participation aggregates by academic_year.
+      Public Snapshot dashboard.
+    meta:
+      owner: education-analytics
+    columns:
+      - name: district_name
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_district')
+              field: district_name
+      - name: academic_year
+        data_tests: [not_null]
+      - name: enrolled_count
+        data_tests: [not_null]
+      - name: attendance_rate
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+      - name: assessment_participation_rate
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+      - name: avg_assessment_pct
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [district_name, academic_year]
+
+  - name: pub_school_annual
+    description: >-
+      Published SCHOOL-level annual attendance + participation aggregates,
+      SUPPRESSED where enrolled_count < 10 (small-cell suppression -- see
+      the model SQL header). Public Snapshot dashboard.
+    meta:
+      owner: education-analytics
+    columns:
+      - name: school_name
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_school')
+              field: school_name
+      - name: district_name
+        data_tests:
+          - relationships:
+              to: ref('dim_district')
+              field: district_name
+      - name: academic_year
+        data_tests: [not_null]
+      - name: enrolled_count
+        description: Always >= 10 in this view (suppression threshold).
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 10
+              inclusive: true
+      - name: attendance_rate
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+      - name: assessment_participation_rate
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+              inclusive: true
+      - name: avg_assessment_pct
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [school_name, academic_year]

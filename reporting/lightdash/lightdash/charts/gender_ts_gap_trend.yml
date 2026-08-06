@@ -1,0 +1,53 @@
+name: Attendance Gap Trend (F-M)
+description: >-
+  National attendance-rate gap (F-M) by academic_year -- the gap-trend line
+  (docs/analytics-catalog.md §6 dashboard 5).
+tableName: mart_metrics_overall
+updatedAt: "2026-08-06T00:00:00.000Z"
+metricQuery:
+  exploreName: mart_metrics_overall
+  dimensions:
+    - mart_metrics_overall_academic_year
+  metrics:
+    - mart_metrics_overall_attendance_rate_gap_f_m_attendance_rate_gap_f_m_headline
+  filters: {}
+  sorts:
+    - fieldId: mart_metrics_overall_academic_year
+      descending: false
+  limit: 500
+  metricOverrides: {}
+  tableCalculations: []
+  additionalMetrics: []
+  customDimensions: []
+chartConfig:
+  type: cartesian
+  config:
+    layout:
+      xField: mart_metrics_overall_academic_year
+      yField:
+        - mart_metrics_overall_attendance_rate_gap_f_m_attendance_rate_gap_f_m_headline
+      showGridX: false
+    eChartsConfig:
+      yAxis:
+        - name: Attendance Rate Gap (F-M)
+      legend:
+        show: false
+        type: plain
+        orient: horizontal
+      series:
+        - type: line
+          color: "#7262FF"
+          encode:
+            xRef:
+              field: mart_metrics_overall_academic_year
+            yRef:
+              field: mart_metrics_overall_attendance_rate_gap_f_m_attendance_rate_gap_f_m_headline
+          yAxisIndex: 0
+dashboardSlug: gender-equity
+spaceSlug: education
+slug: gender-ts-gap-trend
+tableConfig:
+  columnOrder:
+    - mart_metrics_overall_academic_year
+    - mart_metrics_overall_attendance_rate_gap_f_m_attendance_rate_gap_f_m_headline
+version: 1

@@ -1,0 +1,78 @@
+name: Attendance Rate by District (F vs M)
+description: >-
+  Female vs male attendance rate per district, latest academic year --
+  grouped bars, the M/F cohort-comparison archetype
+  (docs/analytics-catalog.md §4.4) at district grain. Both series are
+  governed MAX pass-through aliases on gold.mart_metrics_attendance_district
+  (attendance_rate_f_headline / attendance_rate_m_headline).
+tableName: mart_metrics_attendance_district
+updatedAt: "2026-08-06T00:00:00.000Z"
+metricQuery:
+  exploreName: mart_metrics_attendance_district
+  dimensions:
+    - mart_metrics_attendance_district_district_name
+  metrics:
+    - mart_metrics_attendance_district_attendance_rate_f_attendance_rate_f_headline
+    - mart_metrics_attendance_district_attendance_rate_m_attendance_rate_m_headline
+  filters:
+    dimensions:
+      id: 6a1c2f3e-4444-4a11-9a11-000000000040
+      and:
+        - id: 6a1c2f3e-4444-4a11-9a11-000000000041
+          target:
+            fieldId: mart_metrics_attendance_district_academic_year
+          values:
+            - "2026"
+          operator: equals
+  sorts:
+    - fieldId: mart_metrics_attendance_district_district_name
+      descending: false
+  limit: 500
+  metricOverrides: {}
+  tableCalculations: []
+  additionalMetrics: []
+  customDimensions: []
+chartConfig:
+  type: cartesian
+  config:
+    layout:
+      xField: mart_metrics_attendance_district_district_name
+      yField:
+        - mart_metrics_attendance_district_attendance_rate_f_attendance_rate_f_headline
+        - mart_metrics_attendance_district_attendance_rate_m_attendance_rate_m_headline
+      showGridX: false
+    eChartsConfig:
+      yAxis:
+        - name: Attendance Rate
+      legend:
+        show: true
+        type: plain
+        orient: horizontal
+      series:
+        - type: bar
+          color: "#7262FF"
+          encode:
+            xRef:
+              field: mart_metrics_attendance_district_district_name
+            yRef:
+              field: mart_metrics_attendance_district_attendance_rate_f_attendance_rate_f_headline
+          name: Female
+          yAxisIndex: 0
+        - type: bar
+          color: "#E4572E"
+          encode:
+            xRef:
+              field: mart_metrics_attendance_district_district_name
+            yRef:
+              field: mart_metrics_attendance_district_attendance_rate_m_attendance_rate_m_headline
+          name: Male
+          yAxisIndex: 0
+dashboardSlug: gender-equity
+spaceSlug: education
+slug: gender-bar-attendance-by-district
+tableConfig:
+  columnOrder:
+    - mart_metrics_attendance_district_district_name
+    - mart_metrics_attendance_district_attendance_rate_f_attendance_rate_f_headline
+    - mart_metrics_attendance_district_attendance_rate_m_attendance_rate_m_headline
+version: 1
