@@ -153,7 +153,7 @@ module "postgres" {
   # note. Same administrator_login/password as the "superset" database
   # (server-wide credential); each app gets its own KV-referenced secret for
   # its database exactly like Superset does.
-  extra_databases            = ["sis", "lightdash", "briefer"]
+  extra_databases            = ["sis", "lightdash"] # briefer db dropped with the app (2026-08-06)
   enable_logical_replication = true
   bootstrap_public_access    = var.postgres_bootstrap_open
   log_analytics_workspace_id = module.log_analytics.id
@@ -306,21 +306,6 @@ locals {
     },
   ]
 
-  # Stream D -- Briefer. Same least-privilege shape as Superset's. Appended
-  # AFTER the delegator (same index-stability rationale as lightdash above).
-  briefer_role_assignments = [
-    {
-      principal_key        = "briefer"
-      role_definition_name = "AcrPull"
-      scope                = module.acr.id
-    },
-    {
-      principal_key        = "briefer"
-      role_definition_name = "Key Vault Secrets User"
-      scope                = module.key_vault.id
-    },
-  ]
-
   # Stream E: dashapp (reporting/dashapp/). Same least-privilege shape as
   # Superset's. Appended AFTER the delegator (same index-stability rationale
   # as lightdash/briefer above).
@@ -348,7 +333,6 @@ module "identity" {
   identities = {
     superset  = module.naming.names["identity_superset"]
     lightdash = module.naming.names["identity_lightdash"]
-    briefer   = module.naming.names["identity_briefer"]
     dashapp   = module.naming.names["identity_dashapp"]
   }
 
@@ -474,59 +458,15 @@ module "lightdash" {
   max_replicas = var.lightdash_max_replicas
 }
 
-# Stream D -- Briefer (docs/plans/phase-next.md). Own Databricks PAT (not
-# shared with Superset's) so each UI's credential can be rotated/revoked
-# independently -- same out-of-band-minted, KV-stored, DEMO-shortcut pattern
-# as data.azurerm_key_vault_secret.databricks_pat above. Consumed by
-# edu_lakehouse.py inside the Briefer jupyter runtime, not by the app tier
-# (Python blocks execute in jupyter, not api/web).
-data "azurerm_key_vault_secret" "databricks_briefer_pat" {
-  name         = "databricks-briefer-pat"
-  key_vault_id = module.key_vault.id
-}
-
-module "briefer" {
-  source = "../../modules/briefer-runtime"
-
-  name_environment = module.naming.names["briefer_container_apps_env"]
-  name_app         = module.naming.names["briefer_app"]
-  name_jupyter_app = module.naming.names["briefer_jupyter_app"]
-  name_migrate_job = module.naming.names["briefer_migrate_job"]
-
-  resource_group_name = local.resource_group_name
-  location            = var.location
-  tags                = module.naming.tags
-
-  # Reuse the shared Container App Environment (one env per subnet — see lightdash).
-  container_app_environment_id = module.superset.environment_id
-  ingress_external             = var.briefer_ingress_external
-
-  acr_login_server = module.acr.login_server
-  image_web        = "${module.acr.login_server}/${var.briefer_image_repository_prefix}-web:${var.briefer_image_tag}"
-  image_api        = "${module.acr.login_server}/${var.briefer_image_repository_prefix}-api:${var.briefer_image_tag}"
-  image_ai         = "${module.acr.login_server}/${var.briefer_image_repository_prefix}-ai:${var.briefer_image_tag}"
-  image_jupyter    = "${module.acr.login_server}/${var.briefer_image_repository_prefix}-jupyter:${var.briefer_jupyter_image_tag}"
-
-  user_assigned_identity_id = module.identity.identity_ids["superset"] # shared identity (operator lacks UAA; see module.identity note)
-  key_vault_id              = module.key_vault.id
-
-  postgres_host               = module.postgres.server_fqdn
-  postgres_db                 = "briefer"
-  postgres_user               = module.postgres.administrator_login
-  postgres_password_secret_id = module.postgres.admin_password_secret_id
-
-  app_min_replicas     = var.briefer_min_replicas
-  app_max_replicas     = var.briefer_max_replicas
-  jupyter_min_replicas = var.briefer_jupyter_replicas
-  jupyter_max_replicas = var.briefer_jupyter_replicas
-
-  # Databricks SQL warehouse connection, wired onto the jupyter runtime (see
-  # module README "api <-> jupyter"). Same workspace/warehouse Superset uses.
-  databricks_token_secret_id = data.azurerm_key_vault_secret.databricks_briefer_pat.id
-  databricks_host            = module.databricks_workspace.workspace_url
-  databricks_http_path       = module.databricks_sql.odbc_params[0].path
-  # databricks_catalog left at module default ("lakehouse").
-}
+# Stream D (Briefer) RETIRED 2026-08-06 (user decision): Briefer cannot be
+# configured entirely through IaC -- its notebook/report/dashboard CONTENT has
+# no export/import or API surface (upstream briefercloud/briefer#55), so the
+# demo content was a manual click-path. That fails the everything-as-code
+# bar. The briefer + briefer-jup Container Apps, migrate job, generated KV
+# secrets, and the briefer app database were destroyed by removing the module
+# block here. Code kept for reference: infra/azure/modules/briefer-runtime/,
+# reporting/briefer/. The out-of-band KV secret databricks-briefer-pat
+# remains at rest (revoke/delete manually if desired).
 
 # Stream E (dashapp) RETIRED 2026-08-06: the bespoke Next.js/DaisyUI
 # dashboard lost the bake-off — better off-the-shelf solutions (Lightdash,

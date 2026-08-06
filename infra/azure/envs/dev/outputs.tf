@@ -73,7 +73,3 @@ output "lightdash_site_url" {
   value       = module.lightdash.site_url
 }
 
-output "briefer_fqdn" {
-  description = "Briefer Container App ingress FQDN."
-  value       = module.briefer.app_fqdn
-}

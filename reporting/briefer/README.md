@@ -1,4 +1,13 @@
-# Briefer content (Stream D)
+# Briefer content (Stream D) [RETIRED]
+
+> **RETIRED 2026-08-06 (user decision).** Briefer cannot be configured
+> entirely through IaC: its notebook/report/dashboard content has no
+> export/import or API surface (upstream briefercloud/briefer#55), leaving a
+> manual click-path as the only content-deployment mechanism — which fails
+> the platform's everything-as-code bar. The Container Apps
+> (`ca-…-briefer`, `ca-…-briefer-jup`), migrate job, generated Key Vault
+> secrets, unused identity, and the `briefer` app database were destroyed
+> via tofu (23 resources). Code kept for reference only.
 
 Self-hosted [Briefer](https://github.com/briefercloud/briefer) ("Notion for
 data": notebooks, Notion-like reports, dashboards, multiplayer editing),
