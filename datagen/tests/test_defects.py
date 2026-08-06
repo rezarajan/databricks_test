@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+import pytest
+
 from edu_datagen.defects import inject_late_arriving, scaled_defect_counts
 from edu_datagen.generate import generate_dataset
 from edu_datagen.idalloc import IdAllocator
@@ -31,8 +33,17 @@ def test_scaled_defect_counts_scale_half():
     assert counts["missing_identifier"] == round(25 * 0.5)
 
 
-def test_generate_dataset_defect_totals_at_scale_one():
-    ds, achieved = generate_dataset(seed=42, scale=1.0, start_year=2025)
+# generate_dataset(scale=1.0) builds the real ~20k-student population (see
+# docs/analytics-catalog.md overhaul brief); it's deterministic, so every
+# test below that needs the real scale=1.0 defect counts shares ONE build
+# via this module-scoped fixture rather than re-generating it per test.
+@pytest.fixture(scope="module")
+def scale_one_dataset():
+    return generate_dataset(seed=42, scale=1.0, start_year=2025)
+
+
+def test_generate_dataset_defect_totals_at_scale_one(scale_one_dataset):
+    ds, achieved = scale_one_dataset
 
     by_type: dict[str, int] = {}
     for d in ds.dq_injected_defects:
@@ -56,12 +67,15 @@ def test_generate_dataset_defect_totals_at_scale_one():
     assert achieved["district_mismatch"] == 2
 
 
-def test_duplicate_students_are_real_new_rows_with_matching_natural_key():
-    ds, _ = generate_dataset(seed=42, scale=1.0, start_year=2025)
+def test_duplicate_students_are_real_new_rows_with_matching_natural_key(scale_one_dataset):
+    ds, _ = scale_one_dataset
     students_by_id = {s["student_id"]: s for s in ds.students}
 
-    dup_defects = [d for d in ds.dq_injected_defects if d["table_name"] == "students"
-                   and d["defect_type"] == "duplicate_record"]
+    dup_defects = [
+        d
+        for d in ds.dq_injected_defects
+        if d["table_name"] == "students" and d["defect_type"] == "duplicate_record"
+    ]
     assert len(dup_defects) == 30
     for d in dup_defects:
         new_row = students_by_id[int(d["record_pk"])]
@@ -70,8 +84,8 @@ def test_duplicate_students_are_real_new_rows_with_matching_natural_key():
         assert len(siblings) >= 2
 
 
-def test_missing_identifier_students_have_null_code():
-    ds, _ = generate_dataset(seed=42, scale=1.0, start_year=2025)
+def test_missing_identifier_students_have_null_code(scale_one_dataset):
+    ds, _ = scale_one_dataset
     missing_defects = [
         d for d in ds.dq_injected_defects if d["defect_type"] == "missing_identifier"
     ]
@@ -81,8 +95,8 @@ def test_missing_identifier_students_have_null_code():
         assert students_by_id[int(d["record_pk"])]["student_code"] is None
 
 
-def test_invalid_attendance_status_values():
-    ds, _ = generate_dataset(seed=42, scale=1.0, start_year=2025)
+def test_invalid_attendance_status_values(scale_one_dataset):
+    ds, _ = scale_one_dataset
     attendance_by_id = {a["attendance_id"]: a for a in ds.attendance_events}
     invalid_defects = [
         d for d in ds.dq_injected_defects if d["defect_type"] == "invalid_attendance_status"
@@ -92,8 +106,8 @@ def test_invalid_attendance_status_values():
         assert attendance_by_id[int(d["record_pk"])]["status"] in ("X", "UNKNOWN", "")
 
 
-def test_orphaned_fk_targets_nonexistent_students():
-    ds, _ = generate_dataset(seed=42, scale=1.0, start_year=2025)
+def test_orphaned_fk_targets_nonexistent_students(scale_one_dataset):
+    ds, _ = scale_one_dataset
     real_student_ids = {s["student_id"] for s in ds.students}
     attendance_by_id = {a["attendance_id"]: a for a in ds.attendance_events}
     results_by_id = {r["result_id"]: r for r in ds.assessment_results}
@@ -109,8 +123,8 @@ def test_orphaned_fk_targets_nonexistent_students():
         assert row["student_id"] not in real_student_ids
 
 
-def test_district_mismatch_disagrees_with_map():
-    ds, _ = generate_dataset(seed=42, scale=1.0, start_year=2025)
+def test_district_mismatch_disagrees_with_map(scale_one_dataset):
+    ds, _ = scale_one_dataset
     mismatch_defects = [
         d for d in ds.dq_injected_defects if d["defect_type"] == "district_mismatch"
     ]
@@ -124,7 +138,7 @@ def test_district_mismatch_disagrees_with_map():
 
 
 def test_late_arriving_is_roughly_two_percent():
-    ds = build_dataset(seed=42, scale=1.0, start_year=2025)
+    ds = build_dataset(seed=42, scale=0.05, start_year=2025)
     n_attendance_before_defects = len(ds.attendance_events)
 
     ids = IdAllocator()

@@ -27,13 +27,23 @@ if TYPE_CHECKING:
 
 SCHOOL_PROFILES = ("thriving", "steady", "struggling", "turnaround")
 
-# Target population share for each STARTING archetype. 'turnaround' is never
-# assigned directly here -- it is derived later by promoting a subset of
-# 'struggling' schools (select_interventions).
+# Target population share for each STARTING archetype, applied only to
+# non-prestige schools (see assign_school_profiles): every real "prestige"
+# school (tt_schools.py, docs/analytics-catalog.md overhaul brief) is always
+# 'thriving' by hardcoded fact, never by this weighted draw. 'turnaround' is
+# never assigned directly here -- it is derived later by promoting a subset
+# of 'struggling' schools (select_interventions).
 PROFILE_WEIGHTS: dict[str, float] = {
     "thriving": 0.25,
     "steady": 0.40,
     "struggling": 0.35,
+}
+
+# Renormalized share of 'struggling' vs 'steady' among NON-prestige schools
+# (thriving is excluded -- prestige is the only path to 'thriving').
+_NON_PRESTIGE_WEIGHTS: dict[str, float] = {
+    "struggling": PROFILE_WEIGHTS["struggling"],
+    "steady": PROFILE_WEIGHTS["steady"],
 }
 
 # profile -> (attendance additive bias, month-to-month volatility [gauss sigma])
@@ -52,19 +62,69 @@ PROFILE_ABILITY: dict[str, tuple[float, float]] = {
     "turnaround": (-10.0, 7.0),
 }
 
-INTERVENTION_TYPES = (
-    "attendance_task_force",
-    "tutoring_program",
-    "leadership_change",
-    "extended_learning_time",
-)
-
-INTERVENTION_DESCRIPTIONS: dict[str, str] = {
-    "attendance_task_force": "Dedicated attendance officer plus family outreach program.",
-    "tutoring_program": "Small-group after-school tutoring for core subjects.",
-    "leadership_change": "New principal appointed with a district turnaround mandate.",
-    "extended_learning_time": "Extended school day plus additional instructional blocks.",
+# Named, described intervention programmes (docs/analytics-catalog.md §5).
+# `intervention_type` is a programme CATEGORY (not a free label): one of
+# literacy | attendance | nutrition | curriculum | social_emotional, per
+# platform/contracts/source-schema.sql. `school_types` restricts which
+# school_type a programme is believable for (e.g. STEM Uplift's CSEC labs
+# only make sense for a secondary school; Literacy Boost T&T targets Std
+# 1-3, a primary-only grade band). Programmes not restricted by school_type
+# apply to any (including synthetic test fixtures whose school_type isn't
+# 'primary'/'secondary').
+NAMED_INTERVENTIONS: dict[str, dict[str, object]] = {
+    "Literacy Boost T&T": {
+        "intervention_type": "literacy",
+        "description": (
+            "Reading-specialist coaching + levelled readers for Std 1–3; "
+            "targets schools with SEA English scores in the bottom quartile."
+        ),
+        "school_types": {"primary"},
+    },
+    "Attendance Matters": {
+        "intervention_type": "attendance",
+        "description": (
+            "SMS nudges to parents + attendance officers assigned; targets "
+            "schools with chronic absenteeism > 20%."
+        ),
+        "school_types": None,
+    },
+    "School Feeding Plus": {
+        "intervention_type": "nutrition",
+        "description": (
+            "Expanded School Nutrition Programme breakfast coverage; targets "
+            "schools in low-income catchments."
+        ),
+        "school_types": None,
+    },
+    "STEM Uplift": {
+        "intervention_type": "curriculum",
+        "description": (
+            "CSEC Math/Science lab refits + teacher PD; targets secondary "
+            "schools with Math pass rates < 40%."
+        ),
+        "school_types": {"secondary"},
+    },
+    "Guidance Plus": {
+        "intervention_type": "social_emotional",
+        "description": (
+            "Additional guidance officers + peer-mentoring; targets schools "
+            "with high suspension/dropout indicators."
+        ),
+        "school_types": None,
+    },
 }
+
+INTERVENTION_TYPES = tuple(sorted({v["intervention_type"] for v in NAMED_INTERVENTIONS.values()}))
+
+
+def _eligible_programmes(school_type: str | None) -> list[str]:
+    names = []
+    for name, info in NAMED_INTERVENTIONS.items():
+        allowed = info["school_types"]
+        if allowed is None or school_type in allowed:
+            names.append(name)
+    return names
+
 
 # Deterministic window treated schools start their intervention within.
 # Narrow enough that the Term-2 (August) assessment sitting of the SAME
@@ -97,34 +157,50 @@ def _ts(d: date) -> datetime:
 def assign_school_profiles(seed: int, schools: list[dict]) -> None:
     """Assigns `school_profile` to every school IN PLACE, deterministically.
 
-    Counts are derived from PROFILE_WEIGHTS and rounded so they always sum to
-    len(schools); any rounding remainder is handed to 'struggling' first, so
-    small-scale runs (e.g. tests at scale << 1.0) still get at least one
-    struggling school to try to pair for intervention/control.
+    Real "prestige" schools (`school["_prestige"] is True` -- see
+    tt_schools.py) are always 'thriving': this is a hardcoded fact about
+    those specific real schools, not a weighted draw. Every other school
+    (including plain synthetic test fixtures with no `_prestige` key, which
+    `.get(...)` treats as non-prestige) is split 'struggling'/'steady' using
+    PROFILE_WEIGHTS's struggling:steady ratio, so the population-level shape
+    (~25% thriving overall once prestige schools are counted in a full real
+    run) still resembles the original weighted design.
+
+    Counts are derived and rounded so they always sum to len(schools); any
+    rounding remainder is handed to 'struggling' first, so small-scale runs
+    (e.g. tests at scale << 1.0) still get at least one struggling school to
+    try to pair for intervention/control.
     """
     n = len(schools)
     if n == 0:
         return
-    counts = {k: int(n * w) for k, w in PROFILE_WEIGHTS.items()}
-    remaining = n - sum(counts.values())
-    cycle = ["struggling", "steady", "thriving"]
+
+    prestige_schools = [s for s in schools if s.get("_prestige")]
+    other_schools = [s for s in schools if not s.get("_prestige")]
+    for s in prestige_schools:
+        s["school_profile"] = "thriving"
+
+    n_other = len(other_schools)
+    if n_other == 0:
+        return
+
+    total_w = sum(_NON_PRESTIGE_WEIGHTS.values())
+    counts = {k: int(n_other * (w / total_w)) for k, w in _NON_PRESTIGE_WEIGHTS.items()}
+    remaining = n_other - sum(counts.values())
+    cycle = ["struggling", "steady"]
     i = 0
     while remaining > 0:
         counts[cycle[i % len(cycle)]] += 1
         remaining -= 1
         i += 1
 
-    labels = (
-        ["thriving"] * counts["thriving"]
-        + ["steady"] * counts["steady"]
-        + ["struggling"] * counts["struggling"]
-    )
+    labels = ["struggling"] * counts["struggling"] + ["steady"] * counts["steady"]
     # Rounding above is exact by construction; guard defensively anyway.
-    while len(labels) < n:
+    while len(labels) < n_other:
         labels.append("struggling")
-    labels = labels[:n]
+    labels = labels[:n_other]
 
-    order = sorted(schools, key=lambda s: s["school_id"])
+    order = sorted(other_schools, key=lambda s: s["school_id"])
     rng = rng_for(seed, "school_profiles", "shuffle")
     rng.shuffle(order)
     for school, profile in zip(order, labels, strict=True):
@@ -156,21 +232,36 @@ def select_interventions(seed: int, ids: IdAllocator, schools: list[dict]) -> li
     for school in sorted(treated_schools, key=lambda s: s["school_id"]):
         school["school_profile"] = "turnaround"
         school_rng = rng_for(seed, "interventions", "detail", school["school_id"])
-        offset_days = school_rng.randint(0, max(window_days, 0))
-        start_date = INTERVENTION_WINDOW_START + timedelta(days=offset_days)
-        intervention_type = school_rng.choice(INTERVENTION_TYPES)
-        created = _ts(start_date)
-        rows.append(
-            {
-                "intervention_id": ids.next("interventions"),
-                "school_id": school["school_id"],
-                "intervention_type": intervention_type,
-                "start_date": start_date,
-                "description": INTERVENTION_DESCRIPTIONS[intervention_type],
-                "created_at": created,
-                "updated_at": created,
-            }
-        )
+
+        eligible = _eligible_programmes(school.get("school_type"))
+        # 1-2 named programmes per turnaround school (docs/analytics-catalog.md
+        # requirement 2), skewed toward 1 so most schools show a single clear
+        # programme while some show a combined push.
+        n_programmes = 2 if (len(eligible) >= 2 and school_rng.random() < 0.35) else 1
+        picks = school_rng.sample(eligible, k=min(n_programmes, len(eligible)))
+
+        # Earliest start_date must be appended FIRST: build_school_ctx (below)
+        # and db.school_context both resolve "the" driving intervention for
+        # the post-intervention ramp as the earliest start_date per school
+        # (db.school_context ORDERs BY start_date ASC before build_school_ctx
+        # setdefault()s; here we replicate that by construction).
+        offsets = sorted(school_rng.randint(0, max(window_days, 0)) for _ in range(len(picks)))
+        for name, offset_days in zip(picks, offsets, strict=True):
+            start_date = INTERVENTION_WINDOW_START + timedelta(days=offset_days)
+            info = NAMED_INTERVENTIONS[name]
+            created = _ts(start_date)
+            rows.append(
+                {
+                    "intervention_id": ids.next("interventions"),
+                    "school_id": school["school_id"],
+                    "intervention_name": name,
+                    "intervention_type": info["intervention_type"],
+                    "start_date": start_date,
+                    "description": info["description"],
+                    "created_at": created,
+                    "updated_at": created,
+                }
+            )
     return rows
 
 

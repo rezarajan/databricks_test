@@ -54,6 +54,12 @@ models:
           - not_null
           - accepted_values:
               values: ['thriving', 'steady', 'struggling', 'turnaround']
+      - name: denomination
+        description: >-
+          School board/denomination (T&T reality), e.g. Government/Catholic/
+          Anglican/Presbyterian/Hindu/Muslim/Methodist.
+        data_tests:
+          - not_null
 
   - name: stg_sis__school_district_map
     description: >-
@@ -102,14 +108,39 @@ models:
           - relationships:
               to: ref('stg_sis__schools')
               field: school_id
-      - name: intervention_type
+      - name: intervention_name
         description: >-
-          e.g. attendance_task_force / tutoring_program / leadership_change /
-          extended_learning_time.
+          Named programme (docs/analytics-catalog.md §5): one of 'Literacy
+          Boost T&T', 'Attendance Matters', 'School Feeding Plus',
+          'STEM Uplift', 'Guidance Plus'.
         data_tests:
           - not_null
+          - accepted_values:
+              values:
+                - 'Literacy Boost T&T'
+                - 'Attendance Matters'
+                - 'School Feeding Plus'
+                - 'STEM Uplift'
+                - 'Guidance Plus'
+      - name: intervention_type
+        description: >-
+          Programme category: literacy / attendance / nutrition / curriculum
+          / social_emotional.
+        data_tests:
+          - not_null
+          - accepted_values:
+              values:
+                - literacy
+                - attendance
+                - nutrition
+                - curriculum
+                - social_emotional
       - name: start_date
         description: Date the intervention began.
+        data_tests:
+          - not_null
+      - name: description
+        description: One-line programme summary shown in dashboards.
         data_tests:
           - not_null
 
@@ -265,7 +296,7 @@ models:
       - name: subject
         data_tests:
           - accepted_values:
-              values: ['mathematics', 'english', 'science']
+              values: ['mathematics', 'english', 'science', 'social_studies']
               config:
                 severity: warn
       - name: max_score

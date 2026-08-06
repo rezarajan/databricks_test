@@ -205,3 +205,24 @@ Phase 2: G → H/I (parallel) → J → K → L.
   workspace + login created. Known gaps unchanged: Lightdash DQ dashboard
   (rpt_dq_* deferred), mart_student_participation metric-name clashes.
   Evidence: docs/validation/viz-layer-azure-live.md.
+* 2026-08-06 (demo-readiness phase, in progress): Lightdash named PRODUCTION
+  CANDIDATE; dashapp RETIRED (Container App destroyed, module unwired, README
+  note). Briefer datasource bug FIXED: native databrickssql datasource created
+  via API against dbsql warehouse, ping -> online. New
+  docs/analytics-catalog.md governs metrics/dashboards/personas/real-time.
+  Access model LIVE + PROVEN: account groups (edu-admins/-district-supervisors/
+  -principals/-public) + 3 demo SPs (KV-stored OAuth secrets); catalog grants
+  tightened (account-users blanket grant REMOVED); public persona denied on
+  gold/dq, staff personas scoped. LAKEBASE MIGRATION: project edu-sis-dev
+  (PG17, autoscaling 0.5-2CU) + CDF feed sis -> lakehouse.bronze_lb ARMED via
+  tofu (databricks_postgres_cdf_config; database resource id is
+  databricks-postgres w/ hyphens); psql connectivity via
+  /api/2.0/postgres/credentials proven; scripts/lakebase-datagen.sh +
+  just lakebase-seed/tick wrappers; bronze_source() gained mode lakebase_cdf;
+  legacy ingestion DESTROYED (lakeflow pipeline+job+connection, edu-cdc
+  notebook+job) with stub headers left in envs/dev. Contract updated
+  (platform-contract.md CURRENT section; source-schema.sql: denomination,
+  intervention_name, description NOT NULL). In flight: datagen T&T overhaul
+  (real schools/districts, gender effects, named interventions, local verify)
+  and dbt P3b (gender/rankings/watchlist marts, UC row filters, pub views,
+  rt_* CDF views, new Lightdash dashboard suite).

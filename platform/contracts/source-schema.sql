@@ -10,7 +10,7 @@ CREATE TABLE sis.districts (
     district_id   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     district_code TEXT NOT NULL,          -- natural key, e.g. 'D-001'
     district_name TEXT NOT NULL,
-    region        TEXT NOT NULL,          -- e.g. 'North', 'South', 'East', 'West'
+    region        TEXT NOT NULL,          -- 'Trinidad' | 'Tobago'
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -32,6 +32,10 @@ CREATE TABLE sis.schools (
     -- ramp; matched 'struggling' schools with no intervention row are the
     -- untreated controls.
     school_profile TEXT NOT NULL,
+    -- School board/denomination (T&T reality: Government + denominational
+    -- boards). e.g. 'Government' | 'Catholic' | 'Anglican' | 'Presbyterian'
+    -- | 'Hindu' | 'Muslim' | 'Seventh-day Adventist' | 'Private'.
+    denomination TEXT NOT NULL,
     opened_on   DATE NOT NULL,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -96,7 +100,7 @@ CREATE TABLE sis.assessments (
     assessment_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     assessment_code TEXT NOT NULL,        -- e.g. 'MATH-2025-T1'
     assessment_name TEXT NOT NULL,
-    subject       TEXT NOT NULL,          -- 'mathematics' | 'english' | 'science'
+    subject       TEXT NOT NULL,          -- 'mathematics' | 'english' | 'science' | 'social_studies'
     academic_year TEXT NOT NULL,
     term          INT NOT NULL,           -- 1..3
     max_score     NUMERIC(6,2) NOT NULL,
@@ -123,9 +127,14 @@ CREATE TABLE sis.assessment_results (
 CREATE TABLE sis.interventions (
     intervention_id   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     school_id         BIGINT NOT NULL,    -- logical FK to sis.schools (unenforced, consistent with other sis.* tables)
-    intervention_type TEXT NOT NULL,      -- e.g. 'attendance_task_force' | 'tutoring_program' | 'leadership_change' | 'extended_learning_time'
+    -- Named programme (docs/analytics-catalog.md §5): 'Literacy Boost T&T' |
+    -- 'Attendance Matters' | 'School Feeding Plus' | 'STEM Uplift' |
+    -- 'Guidance Plus'. Dashboards show the name; `description` carries the
+    -- one-line programme summary.
+    intervention_name TEXT NOT NULL,
+    intervention_type TEXT NOT NULL,      -- programme category: 'literacy' | 'attendance' | 'nutrition' | 'curriculum' | 'social_emotional'
     start_date        DATE NOT NULL,      -- date the intervention began; post-intervention lift ramps up gradually from here
-    description       TEXT,
+    description       TEXT NOT NULL,
     created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
 );

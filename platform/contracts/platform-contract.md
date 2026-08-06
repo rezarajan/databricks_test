@@ -74,6 +74,26 @@ intermediate-state capture between scheduled runs — is documented in
 `docs/lakeflow-query-ingestion-runbook.md`, along with the full rationale and
 the fallback procedure (`edu_cdc_job.tf`, kept paused).
 
+**CURRENT (2026-08-06) — Lakebase Change Data Feed (Azure, the live path):**
+the SIS system-of-record moved to a Databricks **Lakebase Autoscaling**
+project (`edu-sis-dev`, wire-compatible Postgres 17; tables in the mandatory
+`databricks_postgres` database, schema `sis`, contract otherwise unchanged).
+Its built-in Change Data Feed (`wal2delta`) captures every insert/update/
+delete from the WAL and appends it to
+`lakehouse.bronze_lb.lb_<source_table>_history` (~15 s flush) with system
+columns `_pg_change_type` (`insert`/`update_preimage`/`update_postimage`/
+`delete`), `_pg_lsn`, `_pg_xid`, `_timestamp`, `_sort_by` (monotonic total
+order). This is the RICHEST shape — true c/u/d semantics *and* hard-delete
+capture — and `bronze_source()` mode `lakebase_cdf` maps it exactly onto the
+`cdc-envelope.md` contract (insert→`c`, update_postimage→`u`, delete→`d`,
+preimages filtered; `_sort_by`→`_cdc_lsn`; `_timestamp`→`_cdc_extracted_at`).
+Requirements: every source table has `REPLICA IDENTITY FULL` (datagen sets
+this on create) and empty tables are skipped by the feed until first insert.
+The retired paths (Lakeflow query connector, wal2json edu-cdc job) were
+destroyed 2026-08-06 — see the stub headers in
+`infra/azure/envs/dev/{lakeflow_ingestion,edu_cdc_job}.tf`. The local kind
+stack still runs vanilla Postgres + mode `cdc`.
+
 ## Identity/ownership conventions
 
 * Every dbt model has `meta.owner` (team slug, e.g. `data-platform`,

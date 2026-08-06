@@ -25,7 +25,14 @@ from edu_datagen.defects import (
 from edu_datagen.detrand import rng_for
 from edu_datagen.idalloc import IdAllocator
 from edu_datagen.model import Dataset, attendance_row_for_day
-from edu_datagen.namesdata import LAST_NAMES
+from edu_datagen.namesdata import (
+    AGE_AT_GRADE_START,
+    FIRST_NAMES_F,
+    FIRST_NAMES_M,
+    FIRST_NAMES_X,
+    LAST_NAMES,
+)
+from edu_datagen.tt_schools import SCHOOL_BY_CODE
 
 STUDENT_UPDATES_PER_TICK = 3
 NEW_ENROLLMENTS_PER_TICK = 2
@@ -59,6 +66,7 @@ def build_new_attendance(
     academic_year: str,
     pending: list[tuple[date, int]],
     school_ctx_by_id: dict[int, dict] | None = None,
+    gender_by_student: dict[int, str] | None = None,
 ) -> list[dict]:
     """Pure: attendance rows for each active enrollment x each pending day.
 
@@ -66,8 +74,13 @@ def build_new_attendance(
     continues the same believable story (profile bias + post-intervention
     ramp) for the days `tick` adds; defaults to a neutral context so
     existing callers/tests that don't track profiles are unaffected.
+
+    `gender_by_student` (see db.gender_by_student) continues the gender
+    attendance effect (edu_datagen.gender_effects); defaults to no effect so
+    existing callers/tests that don't track gender are unaffected.
     """
     school_ctx_by_id = school_ctx_by_id or {}
+    gender_by_student = gender_by_student or {}
     out = []
     for day, _term in pending:
         for enr in active_enrollments:
@@ -76,9 +89,10 @@ def build_new_attendance(
             if enr.get("withdrawn_on") and day > enr["withdrawn_on"]:
                 continue
             school_ctx = school_ctx_by_id.get(enr["school_id"])
+            gender = gender_by_student.get(enr["student_id"])
             out.append(
                 attendance_row_for_day(
-                    seed, ids, enr["student_id"], enr, academic_year, day, school_ctx
+                    seed, ids, enr["student_id"], enr, academic_year, day, school_ctx, gender
                 )
             )
     return out
@@ -109,9 +123,7 @@ def maybe_inject_tick_defects(
     if gate.random() < 0.2:
         inject_duplicate_attendance(ds, ids, seed, n=1, injected_at=injected_at)
     if gate.random() < 0.15:
-        inject_orphaned_fk(
-            ds, ids, seed, n_attendance=1, n_results=0, injected_at=injected_at
-        )
+        inject_orphaned_fk(ds, ids, seed, n_attendance=1, n_results=0, injected_at=injected_at)
     return ds.attendance_events, ds.dq_injected_defects
 
 
@@ -195,8 +207,9 @@ def run_tick(conn, seed: int, days: int = 1) -> TickResult:
 
     active_enr = db.active_enrollments(conn, year)
     school_ctx_by_id = db.school_context(conn)
+    genders = db.gender_by_student(conn)
     new_attendance = build_new_attendance(
-        seed, ids, active_enr, year, pending, school_ctx_by_id
+        seed, ids, active_enr, year, pending, school_ctx_by_id, genders
     )
 
     anchor = pending[-1][0] if pending else (last_date or date.today())
@@ -265,16 +278,32 @@ def run_tick(conn, seed: int, days: int = 1) -> TickResult:
         )
         for cls in picks:
             new_student_id = ids.next("students")
-            gender = enr_rng.choice(["F", "M", "X"])
-            first = enr_rng.choice(LAST_NAMES)  # simple, avoids importing gendered lists here
+            # Respect the school's single-sex constraint (datagen-only
+            # concept, not a DB column -- re-derived from school_code via
+            # tt_schools.SCHOOL_BY_CODE; see tt_schools.py docstring).
+            school_gender = SCHOOL_BY_CODE.get(cls.get("school_code"), {}).get("gender", "coed")
+            if school_gender == "boys":
+                gender = "M"
+            elif school_gender == "girls":
+                gender = "F"
+            else:
+                gender = enr_rng.choice(["F", "M", "X"])
+            if gender == "F":
+                first = enr_rng.choice(FIRST_NAMES_F)
+            elif gender == "M":
+                first = enr_rng.choice(FIRST_NAMES_M)
+            else:
+                first = enr_rng.choice(FIRST_NAMES_X)
             last = enr_rng.choice(LAST_NAMES)
+            age = AGE_AT_GRADE_START.get(cls.get("grade_level"), 12)
+            dob = date(int(year) - age, 6, 15)
             new_students_rows.append(
                 {
                     "student_id": new_student_id,
                     "student_code": f"STU-{new_student_id:06d}",
                     "first_name": first,
                     "last_name": last,
-                    "date_of_birth": date(int(year) - 12, 6, 15),
+                    "date_of_birth": dob,
                     "gender": gender,
                     "created_at": injected_at,
                     "updated_at": injected_at,

@@ -35,7 +35,7 @@ sources:
           - name: district_name
             description: Display name of the district.
           - name: region
-            description: One of North/South/East/West.
+            description: One of Trinidad/Tobago.
           - name: created_at
             description: Source row creation timestamp.
           - name: updated_at
@@ -78,6 +78,10 @@ sources:
               on a gradual post-intervention improvement ramp; matched
               'struggling' schools with no intervention row are the untreated
               controls (see gold.mart_intervention_impact).
+          - name: denomination
+            description: >-
+              School board/denomination, e.g. Government/Catholic/Anglican/
+              Presbyterian/Hindu/Muslim/Methodist (T&T reality).
           - name: opened_on
             description: Date the school opened.
           - name: created_at
@@ -120,10 +124,15 @@ sources:
             description: Source surrogate primary key.
           - name: school_id
             description: Logical FK to sis.schools (unenforced at source).
+          - name: intervention_name
+            description: >-
+              Named programme (docs/analytics-catalog.md §5), e.g. 'Literacy
+              Boost T&T' / 'Attendance Matters' / 'School Feeding Plus' /
+              'STEM Uplift' / 'Guidance Plus'.
           - name: intervention_type
             description: >-
-              e.g. attendance_task_force / tutoring_program /
-              leadership_change / extended_learning_time.
+              Programme category: literacy / attendance / nutrition /
+              curriculum / social_emotional.
           - name: start_date
             description: >-
               Date the intervention began; post-intervention lift ramps up
@@ -246,7 +255,7 @@ sources:
             description: Natural key, e.g. 'MATH-2025-T1'.
           - name: assessment_name
           - name: subject
-            description: One of mathematics/english/science.
+            description: One of mathematics/english/science/social_studies.
           - name: academic_year
           - name: term
             description: 1..3.

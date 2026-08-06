@@ -99,16 +99,6 @@ import {
 # time_sleep.runner_app_replication: SKIPPED per rule (time_sleep resources
 # hold no importable remote state -- next apply just re-waits 60s, harmless).
 
-import {
-  to = databricks_notebook.cdc_stream
-  id = "/Shared/edu/cdc_stream"
-}
-
-import {
-  to = databricks_job.cdc
-  id = "511427796135708"
-}
-
 # databricks_connection.sis_postgres_query: MANUAL -- confirmed EXISTS
 # (connection_id b2c08776-6a85-4d4e-b138-e3327323e978, name "edu-sis-postgres-query",
 # USERNAME_PASSWORD credential type) but CANNOT be imported with this provider
@@ -127,16 +117,6 @@ import {
 # (databricks_pipeline.sis_query_ingestion, databricks_job.sis_query_ingestion_schedule
 # -- both DO import cleanly on their own, they just depend on this connection
 # existing by name in config).
-
-import {
-  to = databricks_pipeline.sis_query_ingestion
-  id = "1e38ab12-fcbd-42cd-ae99-8e224adcc508"
-}
-
-import {
-  to = databricks_job.sis_query_ingestion_schedule
-  id = "355794021730821"
-}
 
 import {
   to = databricks_notebook.seed_sis

@@ -13,17 +13,18 @@ from datetime import UTC, date, datetime, timedelta
 
 from edu_datagen.calendar_util import term_calendar
 from edu_datagen.detrand import rng_for
+from edu_datagen.gender_effects import gender_attendance_bump, gender_score_bump, gender_score_sigma
 from edu_datagen.idalloc import IdAllocator
 from edu_datagen.namesdata import (
+    AGE_AT_GRADE_START,
     FIRST_NAMES_F,
     FIRST_NAMES_M,
     FIRST_NAMES_X,
     GRADE_RANGES,
     LAST_NAMES,
-    REGIONS,
-    SCHOOL_TYPES,
     SECTION_LETTERS,
     SUBJECTS,
+    grade_label,
 )
 from edu_datagen.profiles import (
     assign_school_profiles,
@@ -31,13 +32,19 @@ from edu_datagen.profiles import (
     school_time_effect,
     select_interventions,
 )
+from edu_datagen.tt_schools import DISTRICTS, SCHOOLS
 
 # Fixed, non-wall-clock cutoff for the "in progress" second academic year:
 # only terms 1-2 (of 3) are seeded; term 3 is left for `tick` to fill in.
 # This keeps `seed` fully deterministic regardless of the real calendar date.
 IN_PROGRESS_MAX_TERM = 2
 
-SUBJECT_CODE = {"mathematics": "MATH", "english": "ENG", "science": "SCI"}
+SUBJECT_CODE = {
+    "mathematics": "MATH",
+    "english": "ENG",
+    "science": "SCI",
+    "social_studies": "SOSC",
+}
 
 
 @dataclass
@@ -107,19 +114,21 @@ def student_ability(seed: int, student_id: int) -> float:
     return max(5.0, min(99.0, r.gauss(65, 15)))
 
 
-def gen_districts(seed: int, ids: IdAllocator, n_districts: int) -> list[dict]:
-    rng = rng_for(seed, "districts")
-    regions = rng.sample(REGIONS, k=min(n_districts, len(REGIONS)))
+def gen_districts(seed: int, ids: IdAllocator) -> list[dict]:
+    """The 8 real MoE districts (tt_schools.DISTRICTS) -- always generated in
+    full regardless of `--scale`; they are cheap (8 rows) and every real
+    school in tt_schools.SCHOOLS references one of these district_codes, so
+    subsampling districts independently of schools would risk orphaning a
+    sampled school. `--scale` instead subsamples SCHOOLS (see gen_schools)."""
     now = _ts(date(2020, 1, 1))
     out = []
-    for i in range(1, n_districts + 1):
-        region = regions[(i - 1) % len(regions)]
+    for d in DISTRICTS:
         out.append(
             {
                 "district_id": ids.next("districts"),
-                "district_code": f"D-{i:03d}",
-                "district_name": f"{region} District",
-                "region": region,
+                "district_code": d["code"],
+                "district_name": d["name"],
+                "region": d["region"],
                 "created_at": now,
                 "updated_at": now,
             }
@@ -127,28 +136,49 @@ def gen_districts(seed: int, ids: IdAllocator, n_districts: int) -> list[dict]:
     return out
 
 
-def gen_schools(seed: int, ids: IdAllocator, districts: list[dict], n_schools: int) -> list[dict]:
+# Founding-era bounds used only to generate a plausible `opened_on`; real
+# prestige schools skew older (many T&T "prestige" schools were founded in
+# the colonial era), everything else is more recent.
+_PRESTIGE_OPENED_YEAR_RANGE = (1850, 1960)
+_OTHER_OPENED_YEAR_RANGE = (1960, 2015)
+
+
+def gen_schools(seed: int, ids: IdAllocator, districts: list[dict], scale: float) -> list[dict]:
+    """Builds `sis.schools` rows from the real T&T catalogue
+    (tt_schools.SCHOOLS). At scale >= 1.0 every real school is included; at
+    scale < 1.0 (small-scale tests) a deterministic seeded subset is used so
+    tests stay fast without inventing any school.
+    """
+    district_id_by_code = {d["district_code"]: d["district_id"] for d in districts}
     rng = rng_for(seed, "schools")
+
+    n_schools = min(len(SCHOOLS), max(1, round(len(SCHOOLS) * scale)))
+    selected = list(SCHOOLS) if n_schools >= len(SCHOOLS) else rng.sample(SCHOOLS, k=n_schools)
+    selected = sorted(selected, key=lambda s: s["code"])
+
     out = []
-    type_weights = [0.45, 0.35, 0.20]
-    for i in range(1, n_schools + 1):
-        district = districts[(i - 1) % len(districts)]
-        school_type = rng.choices(SCHOOL_TYPES, weights=type_weights, k=1)[0]
-        opened_year = rng.randint(1975, 2020)
-        opened_on = date(opened_year, rng.randint(1, 12), rng.randint(1, 28))
+    for s in selected:
+        prestige = bool(s["prestige"])
+        year_lo, year_hi = _PRESTIGE_OPENED_YEAR_RANGE if prestige else _OTHER_OPENED_YEAR_RANGE
+        school_rng = rng_for(seed, "schools", "detail", s["code"])
+        opened_year = school_rng.randint(year_lo, year_hi)
+        opened_on = date(opened_year, school_rng.randint(1, 12), school_rng.randint(1, 28))
         now = _ts(opened_on)
         out.append(
             {
                 "school_id": ids.next("schools"),
-                "school_code": f"S-{i:04d}",
-                "school_name": f"{district['region']} {school_type.capitalize()} School {i}",
-                "district_id": district["district_id"],
-                "school_type": school_type,
+                "school_code": s["code"],
+                "school_name": s["name"],
+                "district_id": district_id_by_code[s["district_code"]],
+                "school_type": s["school_type"],
+                "denomination": s["denomination"],
                 "opened_on": opened_on,
                 "created_at": now,
                 "updated_at": now,
-                # generator-only metadata, not a DB column:
-                "_size_factor": rng.choices([1, 2, 3], weights=[0.5, 0.35, 0.15], k=1)[0],
+                # generator-only metadata, not DB columns:
+                "_size_factor": school_rng.choices([1, 2, 3], weights=[0.5, 0.35, 0.15], k=1)[0],
+                "_prestige": prestige,
+                "_gender": s["gender"],
             }
         )
     return out
@@ -167,9 +197,7 @@ def gen_school_district_map(schools: list[dict]) -> list[dict]:
     return out
 
 
-def gen_classes(
-    ids: IdAllocator, schools: list[dict], academic_year: str
-) -> list[dict]:
+def gen_classes(ids: IdAllocator, schools: list[dict], academic_year: str) -> list[dict]:
     """Sections per grade are driven by each school's `_size_factor`
     (school-size variation, set deterministically in gen_schools) — no
     additional randomness needed here."""
@@ -187,7 +215,7 @@ def gen_classes(
                         "school_id": s["school_id"],
                         "academic_year": academic_year,
                         "grade_level": grade,
-                        "class_name": f"Form {grade}{letter}",
+                        "class_name": f"{grade_label(s['school_type'], grade)}{letter}",
                         "created_at": now,
                         "updated_at": now,
                     }
@@ -237,9 +265,22 @@ def gen_students_and_enrollments(
         school = schools_by_id[school_id]
         home_school[student_id] = school_id
 
-        grade = rng.randint(GRADE_RANGES[school["school_type"]].start,
-                             GRADE_RANGES[school["school_type"]].stop - 1)
-        gender = rng.choices(["F", "M", "X"], weights=[0.48, 0.48, 0.04], k=1)[0]
+        grade = rng.randint(
+            GRADE_RANGES[school["school_type"]].start, GRADE_RANGES[school["school_type"]].stop - 1
+        )
+
+        # Single-sex schools (real T&T boys'/girls' schools, see
+        # tt_schools.py) must only enroll the matching gender; 'coed' schools
+        # (government comprehensives, most primaries) get the general mix
+        # with a tiny 'X' fraction.
+        school_gender = school.get("_gender", "coed")
+        if school_gender == "boys":
+            gender = "M"
+        elif school_gender == "girls":
+            gender = "F"
+        else:
+            gender = rng.choices(["F", "M", "X"], weights=[0.48, 0.48, 0.04], k=1)[0]
+
         if gender == "F":
             first = rng.choice(FIRST_NAMES_F)
         elif gender == "M":
@@ -248,7 +289,7 @@ def gen_students_and_enrollments(
             first = rng.choice(FIRST_NAMES_X)
         last = rng.choice(LAST_NAMES)
 
-        birth_year = start_year - (grade + 5)
+        birth_year = start_year - AGE_AT_GRADE_START[grade]
         dob = date(birth_year, rng.randint(1, 12), rng.randint(1, 28))
         created = _ts(date(start_year, 1, 6))
 
@@ -348,6 +389,7 @@ def attendance_row_for_day(
     academic_year: str,
     day: date,
     school_ctx: dict | None = None,
+    gender: str | None = None,
 ) -> dict:
     """Deterministically compute one student's attendance row for one day.
 
@@ -363,10 +405,16 @@ def attendance_row_for_day(
     for treated schools post-intervention, a gradual ramp). Defaults to a
     neutral ("steady", untreated) context when omitted, e.g. from call sites
     that don't (yet) track profiles.
+
+    `gender` (docs/analytics-catalog.md overhaul brief, requirement 3) adds a
+    small believable attendance edge for girls (see
+    gender_effects.gender_attendance_bump); omitted/None => no effect, so
+    existing callers that don't track gender are unaffected.
     """
     propensity = student_propensity(seed, student_id)
     att_effect, _ = school_time_effect(seed, school_ctx or _NEUTRAL_SCHOOL_CTX, day)
-    effective_propensity = min(0.995, max(0.03, propensity + att_effect))
+    g_effect = gender_attendance_bump(gender)
+    effective_propensity = min(0.995, max(0.03, propensity + att_effect + g_effect))
     r = rng_for(seed, "attendance", academic_year, student_id, day.isoformat())
     present = r.random() < effective_propensity
     status = "P" if present else r.choices(["A", "L", "E"], weights=[0.6, 0.25, 0.15], k=1)[0]
@@ -391,8 +439,10 @@ def gen_attendance(
     academic_year: str,
     calendar: list[tuple[date, int]],
     school_ctx_by_id: dict[int, dict] | None = None,
+    gender_by_student: dict[int, str] | None = None,
 ) -> list[dict]:
     school_ctx_by_id = school_ctx_by_id or {}
+    gender_by_student = gender_by_student or {}
     out = []
     by_student: dict[int, dict] = {
         e["student_id"]: e for e in enrollments if e["academic_year"] == academic_year
@@ -400,12 +450,13 @@ def gen_attendance(
     for student_id, enr in by_student.items():
         window_end = enr["withdrawn_on"] or date(9999, 1, 1)
         school_ctx = school_ctx_by_id.get(enr["school_id"])
+        gender = gender_by_student.get(student_id)
         for day, _term in calendar:
             if day < enr["enrolled_on"] or day > window_end:
                 continue
             out.append(
                 attendance_row_for_day(
-                    seed, ids, student_id, enr, academic_year, day, school_ctx
+                    seed, ids, student_id, enr, academic_year, day, school_ctx, gender
                 )
             )
     return out
@@ -443,26 +494,37 @@ def gen_assessment_results(
     enrollments: list[dict],
     academic_year: str,
     school_ctx_by_id: dict[int, dict] | None = None,
+    gender_by_student: dict[int, str] | None = None,
 ) -> list[dict]:
     school_ctx_by_id = school_ctx_by_id or {}
+    gender_by_student = gender_by_student or {}
     enrolled = [e for e in enrollments if e["academic_year"] == academic_year]
     out = []
     for assessment in assessments:
         r = rng_for(seed, "results", assessment["assessment_code"])
-        result_date = date(int(academic_year), 4, 15) if assessment["term"] == 1 else date(
-            int(academic_year), 8, 15
+        result_date = (
+            date(int(academic_year), 4, 15)
+            if assessment["term"] == 1
+            else date(int(academic_year), 8, 15)
         )
         result_ts = _ts(result_date)
         for enr in enrolled:
             sat = r.random() < 0.85
             score = None
             if sat:
+                gender = gender_by_student.get(enr["student_id"])
                 ability = student_ability(seed, enr["student_id"])
                 school_ctx = school_ctx_by_id.get(enr["school_id"], _NEUTRAL_SCHOOL_CTX)
                 _, abl_effect = school_time_effect(seed, school_ctx, result_date)
                 ability = max(0.0, min(100.0, ability + abl_effect))
-                # grade-level curve: small negative drift per grade above 1
-                noise = r.gauss(0, 6)
+                # Gender realism (docs/analytics-catalog.md requirement 3): a
+                # small English-score edge for girls; boys draw from a wider
+                # noise band (slightly higher variance). Single r.gauss()
+                # call either way, so the shared rng stream stays in sync
+                # across students regardless of gender.
+                ability += gender_score_bump(assessment["subject"], gender)
+                ability = max(0.0, min(100.0, ability))
+                noise = r.gauss(0, gender_score_sigma(gender))
                 pct = max(0.0, min(100.0, ability + noise))
                 score = round(float(assessment["max_score"]) * pct / 100.0, 2)
             out.append(
@@ -485,14 +547,19 @@ def scaled_count(base: int, scale: float, minimum: int = 1) -> int:
 
 
 def build_dataset(seed: int, scale: float = 1.0, start_year: int = 2025) -> Dataset:
-    """Generate the full baseline dataset (no defects yet — see defects.py)."""
-    ids = IdAllocator()
-    n_districts = min(len(REGIONS), scaled_count(3, scale))
-    n_schools = scaled_count(12, scale)
-    n_students = scaled_count(1200, scale)
+    """Generate the full baseline dataset (no defects yet — see defects.py).
 
-    districts = gen_districts(seed, ids, n_districts)
-    schools = gen_schools(seed, ids, districts, n_schools)
+    At scale=1.0: all 8 real T&T districts, all ~75 real T&T schools
+    (tt_schools.py), and ~20k students (docs/analytics-catalog.md overhaul
+    brief target: 15k-25k). `--scale` subsamples schools/students for fast
+    small-scale test runs; districts are always generated in full (see
+    gen_districts).
+    """
+    ids = IdAllocator()
+    n_students = scaled_count(20_000, scale)
+
+    districts = gen_districts(seed, ids)
+    schools = gen_schools(seed, ids, districts, scale)
     school_district_map = gen_school_district_map(schools)
 
     # Believable-story layer (docs/plans/phase-next.md, Stream B): assign each
@@ -513,14 +580,17 @@ def build_dataset(seed: int, scale: float = 1.0, start_year: int = 2025) -> Data
     students, enrollments = gen_students_and_enrollments(
         seed, ids, schools, classes_by_year, n_students, start_year
     )
+    gender_by_student = {s["student_id"]: s["gender"] for s in students}
 
     cal_year1 = term_calendar(start_year)
-    cal_year2 = [
-        (d, t) for (d, t) in term_calendar(start_year + 1) if t <= IN_PROGRESS_MAX_TERM
-    ]
+    cal_year2 = [(d, t) for (d, t) in term_calendar(start_year + 1) if t <= IN_PROGRESS_MAX_TERM]
 
-    attendance = gen_attendance(seed, ids, enrollments, year1, cal_year1, school_ctx_by_id)
-    attendance += gen_attendance(seed, ids, enrollments, year2, cal_year2, school_ctx_by_id)
+    attendance = gen_attendance(
+        seed, ids, enrollments, year1, cal_year1, school_ctx_by_id, gender_by_student
+    )
+    attendance += gen_attendance(
+        seed, ids, enrollments, year2, cal_year2, school_ctx_by_id, gender_by_student
+    )
 
     # Assessments happen ~2x/year (terms 1-2 only; see gen_assessments) plus
     # one further sitting (year2 term 1) so the intervention ramp has THREE
@@ -531,10 +601,10 @@ def build_dataset(seed: int, scale: float = 1.0, start_year: int = 2025) -> Data
     assessments_year2 = gen_assessments(seed, ids, year2, terms=(1,))
     assessments = assessments_year1 + assessments_year2
     assessment_results = gen_assessment_results(
-        seed, ids, assessments_year1, enrollments, year1, school_ctx_by_id
+        seed, ids, assessments_year1, enrollments, year1, school_ctx_by_id, gender_by_student
     )
     assessment_results += gen_assessment_results(
-        seed, ids, assessments_year2, enrollments, year2, school_ctx_by_id
+        seed, ids, assessments_year2, enrollments, year2, school_ctx_by_id, gender_by_student
     )
 
     student_home_school = {

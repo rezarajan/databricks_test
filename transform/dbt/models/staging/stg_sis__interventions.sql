@@ -23,6 +23,9 @@ current_rows as (
 select
     cast(intervention_id as bigint) as intervention_id,
     cast(school_id as bigint) as school_id,
+    -- Named programme (docs/analytics-catalog.md §5), e.g. 'Literacy Boost
+    -- T&T' / 'Attendance Matters'; intervention_type is its category.
+    cast(intervention_name as {{ dbt.type_string() }}) as intervention_name,
     cast(intervention_type as {{ dbt.type_string() }}) as intervention_type,
     cast(start_date as date) as start_date,
     cast(description as {{ dbt.type_string() }}) as description,

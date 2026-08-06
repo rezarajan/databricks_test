@@ -34,6 +34,7 @@ TABLE_COLUMNS: dict[str, tuple[list[str], bool]] = {
             "district_id",
             "school_type",
             "school_profile",
+            "denomination",
             "opened_on",
             "created_at",
             "updated_at",
@@ -45,6 +46,7 @@ TABLE_COLUMNS: dict[str, tuple[list[str], bool]] = {
         [
             "intervention_id",
             "school_id",
+            "intervention_name",
             "intervention_type",
             "start_date",
             "description",
@@ -169,6 +171,14 @@ def ensure_schema(conn: psycopg.Connection, drop: bool = False) -> None:
             cur.execute("DROP SCHEMA IF EXISTS sis CASCADE;")
         for statement in _split_statements(ddl_text):
             cur.execute(statement)
+        # Databricks Lakebase migration (wire-compatible Postgres 17):
+        # Change Data Feed needs the full old row image on UPDATE/DELETE to
+        # capture changed/deleted column values, which plain Postgres only
+        # provides with REPLICA IDENTITY FULL (default identity is
+        # PK-columns-only). Harmless no-op cost on vanilla Postgres 16 (no
+        # CDF there), so applied unconditionally to every sis.* table.
+        for table in TABLE_ORDER:
+            cur.execute(f"ALTER TABLE sis.{table} REPLICA IDENTITY FULL;")
     conn.commit()
 
 
@@ -207,10 +217,7 @@ def insert_dataset(conn: psycopg.Connection, ds: Dataset) -> dict[str, int]:
             col_list = ", ".join(cols)
             placeholders = ", ".join(["%s"] * len(cols))
             overriding = "OVERRIDING SYSTEM VALUE " if has_identity else ""
-            sql = (
-                f"INSERT INTO sis.{table} ({col_list}) {overriding}"
-                f"VALUES ({placeholders})"
-            )
+            sql = f"INSERT INTO sis.{table} ({col_list}) {overriding}VALUES ({placeholders})"
             values = [tuple(row[c] for c in cols) for row in rows]
             cur.executemany(sql, values)
 
@@ -320,12 +327,22 @@ def school_context(conn: psycopg.Connection) -> dict[int, dict]:
 def sample_classes(conn: psycopg.Connection, academic_year: str, limit: int = 20) -> list[dict]:
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT class_id, school_id, grade_level FROM sis.classes "
-            "WHERE academic_year = %s ORDER BY class_id LIMIT %s",
+            "SELECT c.class_id, c.school_id, c.grade_level, s.school_code, s.school_type "
+            "FROM sis.classes c JOIN sis.schools s ON s.school_id = c.school_id "
+            "WHERE c.academic_year = %s ORDER BY c.class_id LIMIT %s",
             (academic_year, limit),
         )
-        cols = ["class_id", "school_id", "grade_level"]
+        cols = ["class_id", "school_id", "grade_level", "school_code", "school_type"]
         return [dict(zip(cols, row, strict=True)) for row in cur.fetchall()]
+
+
+def gender_by_student(conn: psycopg.Connection) -> dict[int, str]:
+    """All student_id -> gender, for the gender-aware attendance/assessment
+    effects (edu_datagen.gender_effects) `tick` continues applying to new
+    days/sittings beyond the seeded history."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT student_id, gender FROM sis.students")
+        return dict(cur.fetchall())
 
 
 def sample_students(conn: psycopg.Connection, limit: int = 500) -> list[dict]:
@@ -397,9 +414,7 @@ def update_rows(conn: psycopg.Connection, table: str, pk_col: str, rows: list[di
             set_cols = [c for c in row if c != pk_col]
             set_clause = ", ".join(f"{c} = %s" for c in set_cols)
             values = [row[c] for c in set_cols] + [row[pk_col]]
-            cur.execute(
-                f"UPDATE sis.{table} SET {set_clause} WHERE {pk_col} = %s", values
-            )
+            cur.execute(f"UPDATE sis.{table} SET {set_clause} WHERE {pk_col} = %s", values)
             n += 1
     return n
 

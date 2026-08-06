@@ -32,6 +32,9 @@ select
     -- Narrative archetype (thriving/steady/struggling/turnaround); see
     -- gold.mart_intervention_impact and platform/contracts/source-schema.sql.
     cast(school_profile as {{ dbt.type_string() }}) as school_profile,
+    -- School board/denomination (T&T reality: Government + denominational
+    -- boards); see platform/contracts/source-schema.sql.
+    cast(denomination as {{ dbt.type_string() }}) as denomination,
     cast(opened_on as date) as opened_on,
     cast(created_at as {{ timestamp_tz_type() }}) as created_at,
     cast(updated_at as {{ timestamp_tz_type() }}) as updated_at,

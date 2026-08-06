@@ -1,0 +1,91 @@
+version: 2
+
+# Lakebase (managed Postgres on Databricks) Change Data Feed landing zone --
+# a SEPARATE source file from sources.yml (do not merge) since this source
+# is Databricks-only (no local/Trino equivalent) and land purely to support
+# models/rt/*.sql (docs/analytics-catalog.md §7 "Real-time (CDF)
+# use-cases"). See macros/bronze_source.sql's "lakebase_cdf" mode header
+# comment for the full envelope-mapping rationale -- this is the richest of
+# the three ingestion paths (true c/u/d semantics plus a total order,
+# _sort_by), which is exactly why models/rt/*.sql read it directly rather
+# than going through a batch-materialized stg_sis__*/fct_* model: those only
+# refresh on the next `dbt build`, but a "minutes-fresh" real-time view must
+# read the raw CDF history at query time.
+
+sources:
+  - name: bronze_lb
+    description: >-
+      Lakebase CDF history tables (infra/azure/envs/dev/lakebase.tf).
+      Every insert/update/delete on the source Postgres tables lands as a
+      discrete row with five system columns (_pg_change_type, _pg_lsn,
+      _pg_xid, _timestamp, _sort_by) -- see cdc-envelope mapping in
+      macros/bronze_source.sql. Databricks-only.
+    database: lakehouse
+    schema: bronze_lb
+    loader: lakebase-cdf
+    meta:
+      owner: data-platform
+      domain: education
+    loaded_at_field: _timestamp
+    freshness:
+      warn_after: {count: 1, period: hour}
+      error_after: {count: 6, period: hour}
+
+    tables:
+      - name: lb_attendance_events_history
+        description: >-
+          Lakebase CDF history of sis.attendance_events. Powers
+          gold.rt_attendance_today (today's per-school attendance capture,
+          minutes-fresh).
+        columns:
+          - name: attendance_id
+            description: Source surrogate primary key.
+          - name: student_id
+            description: Logical FK (unenforced; orphan DQ case).
+          - name: class_id
+          - name: school_id
+          - name: attendance_date
+          - name: status
+            description: "Valid: P/A/L/E; invalid values injected on purpose (same DQ case as the batch path)."
+          - name: recorded_at
+            description: May lag attendance_date (late-arriving DQ case).
+          - name: created_at
+          - name: updated_at
+          - name: _pg_change_type
+            description: "One of insert / update_preimage / update_postimage / delete."
+          - name: _pg_lsn
+            description: Raw Postgres LSN of the change.
+          - name: _pg_xid
+            description: Postgres transaction id.
+          - name: _timestamp
+            description: CDF processing timestamp.
+          - name: _sort_by
+            description: >-
+              Monotonic total-order sort key across all changes (used by
+              macros/cdc.sql's cdc_rank() for "latest state per PK").
+
+      - name: lb_enrollments_history
+        description: >-
+          Lakebase CDF history of sis.enrollments. Powers
+          gold.rt_enrollment_changes_today (same-day enrollment churn by
+          district).
+        columns:
+          - name: enrollment_id
+            description: Source surrogate primary key.
+          - name: student_id
+            description: Logical FK (unenforced; orphan DQ case).
+          - name: school_id
+          - name: class_id
+          - name: academic_year
+          - name: enrolled_on
+          - name: withdrawn_on
+            description: NULL while active.
+          - name: status
+            description: One of active/withdrawn/transferred/graduated.
+          - name: created_at
+          - name: updated_at
+          - name: _pg_change_type
+          - name: _pg_lsn
+          - name: _pg_xid
+          - name: _timestamp
+          - name: _sort_by

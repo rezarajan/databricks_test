@@ -42,6 +42,15 @@ tick *ARGS:
 ingest:
     cd ingestion/cdc && uv run edu-cdc snapshot && uv run edu-cdc stream --once
 
+# Seed the LAKEBASE SIS source (Azure demo path — mints a 1h OAuth DB
+# credential; ingestion then happens automatically via Lakebase CDF)
+lakebase-seed *ARGS:
+    ./scripts/lakebase-datagen.sh seed {{ARGS}}
+
+# Advance the Lakebase source one day (CDF picks changes up within ~15s)
+lakebase-tick *ARGS:
+    ./scripts/lakebase-datagen.sh tick {{ARGS}}
+
 # Build all dbt models (silver + gold + metric marts)
 dbt-build *ARGS:
     cd transform/dbt && uv run dbt build {{ARGS}}
