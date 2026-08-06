@@ -39,3 +39,7 @@ infra/azure/envs/*/backend_local_override.tf
 
 # agent worktrees (transient)
 .claude/worktrees/
+
+# never commit local tooling state under scripts/
+scripts/.venv/
+scripts/.ruff_cache/
