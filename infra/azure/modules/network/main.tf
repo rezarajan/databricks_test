@@ -35,19 +35,11 @@ resource "azurerm_network_security_group" "databricks_container" {
   tags                = var.tags
 }
 
-resource "azurerm_network_security_group" "private_endpoints" {
-  name                = var.names["nsg_private_endpoints"]
-  resource_group_name = var.resource_group_name
-  location            = var.location
-  tags                = var.tags
-}
-
-resource "azurerm_network_security_group" "apps" {
-  name                = var.names["nsg_apps"]
-  resource_group_name = var.resource_group_name
-  location            = var.location
-  tags                = var.tags
-}
+# The private-endpoints and apps NSGs were REMOVED 2026-08-06 (stale-asset
+# sweep): both carried ZERO custom rules, enforcing nothing beyond Azure's
+# default rules — pure no-ops on their subnets. The Databricks host/container
+# NSGs stay: their 6 rules each are required by the workspace's VNet
+# injection.
 
 # ---------------------------------------------------------------------------
 # Subnets
@@ -131,15 +123,6 @@ resource "azurerm_subnet_network_security_group_association" "databricks_contain
   network_security_group_id = azurerm_network_security_group.databricks_container.id
 }
 
-resource "azurerm_subnet_network_security_group_association" "private_endpoints" {
-  subnet_id                 = azurerm_subnet.private_endpoints.id
-  network_security_group_id = azurerm_network_security_group.private_endpoints.id
-}
-
-resource "azurerm_subnet_network_security_group_association" "apps" {
-  subnet_id                 = azurerm_subnet.apps.id
-  network_security_group_id = azurerm_network_security_group.apps.id
-}
 
 # ---------------------------------------------------------------------------
 # Private DNS zones + VNet links

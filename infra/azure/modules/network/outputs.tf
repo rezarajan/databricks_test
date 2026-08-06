@@ -33,8 +33,6 @@ output "nsg_ids" {
   value = {
     databricks_host      = azurerm_network_security_group.databricks_host.id
     databricks_container = azurerm_network_security_group.databricks_container.id
-    private_endpoints    = azurerm_network_security_group.private_endpoints.id
-    apps                 = azurerm_network_security_group.apps.id
   }
 }
 

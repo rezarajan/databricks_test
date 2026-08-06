@@ -330,10 +330,11 @@ module "identity" {
   location            = var.location
   tags                = module.naming.tags
 
+  # Stale-asset sweep 2026-08-06: the lightdash/dashapp identities (never
+  # used — all viz apps ran as the superset identity per the UAA note below)
+  # are gone. Only the "superset" UAI remains; Lightdash runs as it.
   identities = {
-    superset  = module.naming.names["identity_superset"]
-    lightdash = module.naming.names["identity_lightdash"]
-    dashapp   = module.naming.names["identity_dashapp"]
+    superset = module.naming.names["identity_superset"]
   }
 
   # Order matters: the identity module keys assignments by list index, so the

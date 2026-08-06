@@ -323,16 +323,6 @@ import {
 }
 
 import {
-  to = module.network.azurerm_network_security_group.private_endpoints
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.Network/networkSecurityGroups/nsg-edu-dev-eus-01-pe"
-}
-
-import {
-  to = module.network.azurerm_network_security_group.apps
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.Network/networkSecurityGroups/nsg-edu-dev-eus-01-apps"
-}
-
-import {
   to = module.network.azurerm_subnet.databricks_host
   id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.Network/virtualNetworks/vnet-edu-dev-eus-01/subnets/snet-edu-dev-eus-01-dbx-host"
 }
@@ -362,16 +352,6 @@ import {
 import {
   to = module.network.azurerm_subnet_network_security_group_association.databricks_container
   id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.Network/virtualNetworks/vnet-edu-dev-eus-01/subnets/snet-edu-dev-eus-01-dbx-ctr"
-}
-
-import {
-  to = module.network.azurerm_subnet_network_security_group_association.private_endpoints
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.Network/virtualNetworks/vnet-edu-dev-eus-01/subnets/snet-edu-dev-eus-01-pe"
-}
-
-import {
-  to = module.network.azurerm_subnet_network_security_group_association.apps
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.Network/virtualNetworks/vnet-edu-dev-eus-01/subnets/snet-edu-dev-eus-01-apps"
 }
 
 import {
