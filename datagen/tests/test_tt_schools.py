@@ -4,6 +4,7 @@ correct gender, and prestige schools always land 'thriving'. Pure, no DB."""
 
 from __future__ import annotations
 
+from edu_datagen import geo
 from edu_datagen.idalloc import IdAllocator
 from edu_datagen.model import build_dataset, gen_districts, gen_schools
 from edu_datagen.profiles import assign_school_profiles
@@ -83,3 +84,25 @@ def test_single_sex_schools_enroll_only_the_correct_gender():
     # Sanity: the sample actually included both kinds of single-sex school.
     assert checked_boys > 0
     assert checked_girls > 0
+
+
+def test_every_school_has_in_bounds_tt_coordinates():
+    for s in SCHOOLS:
+        assert "latitude" in s and "longitude" in s, s["name"]
+        assert geo.in_tt_bounds(s["latitude"], s["longitude"]), s["name"]
+
+
+def test_no_two_schools_share_an_exact_coordinate():
+    points = {(s["latitude"], s["longitude"]) for s in SCHOOLS}
+    assert len(points) == len(SCHOOLS)
+
+
+def test_generated_school_rows_carry_coordinates():
+    ids = IdAllocator()
+    districts = gen_districts(42, ids)
+    schools = gen_schools(42, ids, districts, scale=1.0)
+    for s in schools:
+        ref = SCHOOL_BY_CODE[s["school_code"]]
+        assert s["latitude"] == ref["latitude"]
+        assert s["longitude"] == ref["longitude"]
+        assert geo.in_tt_bounds(s["latitude"], s["longitude"])

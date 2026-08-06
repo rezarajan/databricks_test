@@ -82,6 +82,13 @@ sources:
             description: >-
               School board/denomination, e.g. Government/Catholic/Anglican/
               Presbyterian/Hindu/Muslim/Methodist (T&T reality).
+          - name: latitude
+            description: >-
+              Approximate, town-level WGS84 campus latitude. Institutional
+              fact, NOT PII -- publishable (contrast with
+              sis.students.home_latitude below).
+          - name: longitude
+            description: Approximate, town-level WGS84 campus longitude. Institutional fact, NOT PII.
           - name: opened_on
             description: Date the school opened.
           - name: created_at
@@ -162,6 +169,14 @@ sources:
           - name: date_of_birth
           - name: gender
             description: One of F/M/X.
+          - name: home_latitude
+            description: >-
+              **PII.** Student home latitude (WGS84), verbatim from source.
+              See docs/analytics-catalog.md §9 "PII protection" -- bronze/
+              silver keep this for source fidelity but those schemas are
+              admin-only; NEVER surfaced at student grain in gold/pub.
+          - name: home_longitude
+            description: "**PII.** Student home longitude (WGS84), verbatim from source. Same handling as home_latitude."
           - name: created_at
           - name: updated_at
           - name: _cdc_op

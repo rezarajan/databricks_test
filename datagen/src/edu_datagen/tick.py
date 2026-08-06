@@ -23,6 +23,7 @@ from edu_datagen.defects import (
     inject_orphaned_fk,
 )
 from edu_datagen.detrand import rng_for
+from edu_datagen.geo import sample_home_coords
 from edu_datagen.idalloc import IdAllocator
 from edu_datagen.model import Dataset, attendance_row_for_day
 from edu_datagen.namesdata import (
@@ -278,10 +279,12 @@ def run_tick(conn, seed: int, days: int = 1) -> TickResult:
         )
         for cls in picks:
             new_student_id = ids.next("students")
-            # Respect the school's single-sex constraint (datagen-only
-            # concept, not a DB column -- re-derived from school_code via
-            # tt_schools.SCHOOL_BY_CODE; see tt_schools.py docstring).
-            school_gender = SCHOOL_BY_CODE.get(cls.get("school_code"), {}).get("gender", "coed")
+            # Re-derived from school_code via tt_schools.SCHOOL_BY_CODE (see
+            # tt_schools.py docstring): the single-sex constraint AND the
+            # school's geo/story metadata for home-coordinate sampling below
+            # are both datagen-only concepts, not persisted DB columns.
+            school_ref = SCHOOL_BY_CODE.get(cls.get("school_code"), {})
+            school_gender = school_ref.get("gender", "coed")
             if school_gender == "boys":
                 gender = "M"
             elif school_gender == "girls":
@@ -297,6 +300,17 @@ def run_tick(conn, seed: int, days: int = 1) -> TickResult:
             last = enr_rng.choice(LAST_NAMES)
             age = AGE_AT_GRADE_START.get(cls.get("grade_level"), 12)
             dob = date(int(year) - age, 6, 15)
+            # Home coordinates (PII): same deterministic (seed, student_id)
+            # sampling `seed` uses -- see geo.sample_home_coords.
+            home_lat, home_lon = sample_home_coords(
+                seed,
+                new_student_id,
+                school_ref.get("name", ""),
+                school_ref.get("latitude", 0.0),
+                school_ref.get("longitude", 0.0),
+                school_ref.get("district_code", ""),
+                bool(school_ref.get("prestige", False)),
+            )
             new_students_rows.append(
                 {
                     "student_id": new_student_id,
@@ -305,6 +319,8 @@ def run_tick(conn, seed: int, days: int = 1) -> TickResult:
                     "last_name": last,
                     "date_of_birth": dob,
                     "gender": gender,
+                    "home_latitude": home_lat,
+                    "home_longitude": home_lon,
                     "created_at": injected_at,
                     "updated_at": injected_at,
                 }

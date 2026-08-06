@@ -14,6 +14,7 @@ from datetime import UTC, date, datetime, timedelta
 from edu_datagen.calendar_util import term_calendar
 from edu_datagen.detrand import rng_for
 from edu_datagen.gender_effects import gender_attendance_bump, gender_score_bump, gender_score_sigma
+from edu_datagen.geo import sample_home_coords
 from edu_datagen.idalloc import IdAllocator
 from edu_datagen.namesdata import (
     AGE_AT_GRADE_START,
@@ -172,6 +173,10 @@ def gen_schools(seed: int, ids: IdAllocator, districts: list[dict], scale: float
                 "district_id": district_id_by_code[s["district_code"]],
                 "school_type": s["school_type"],
                 "denomination": s["denomination"],
+                # Real, town-level WGS84 coordinates (tt_schools.py) --
+                # institutional fact, not part of the simulated population.
+                "latitude": s["latitude"],
+                "longitude": s["longitude"],
                 "opened_on": opened_on,
                 "created_at": now,
                 "updated_at": now,
@@ -179,6 +184,7 @@ def gen_schools(seed: int, ids: IdAllocator, districts: list[dict], scale: float
                 "_size_factor": school_rng.choices([1, 2, 3], weights=[0.5, 0.35, 0.15], k=1)[0],
                 "_prestige": prestige,
                 "_gender": s["gender"],
+                "_district_code": s["district_code"],
             }
         )
     return out
@@ -293,6 +299,19 @@ def gen_students_and_enrollments(
         dob = date(birth_year, rng.randint(1, 12), rng.randint(1, 28))
         created = _ts(date(start_year, 1, 6))
 
+        # Home coordinates (PII, see source-schema.sql): deterministic from
+        # (seed, student_id), sampled around the ENROLLED school -- see
+        # geo.sample_home_coords for the distance-mixture/bearing rules.
+        home_lat, home_lon = sample_home_coords(
+            seed,
+            student_id,
+            school["school_name"],
+            school["latitude"],
+            school["longitude"],
+            school["_district_code"],
+            school["_prestige"],
+        )
+
         students.append(
             {
                 "student_id": student_id,
@@ -301,6 +320,8 @@ def gen_students_and_enrollments(
                 "last_name": last,
                 "date_of_birth": dob,
                 "gender": gender,
+                "home_latitude": home_lat,
+                "home_longitude": home_lon,
                 "created_at": created,
                 "updated_at": created,
             }

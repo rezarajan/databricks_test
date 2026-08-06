@@ -35,6 +35,8 @@ TABLE_COLUMNS: dict[str, tuple[list[str], bool]] = {
             "school_type",
             "school_profile",
             "denomination",
+            "latitude",
+            "longitude",
             "opened_on",
             "created_at",
             "updated_at",
@@ -63,6 +65,8 @@ TABLE_COLUMNS: dict[str, tuple[list[str], bool]] = {
             "last_name",
             "date_of_birth",
             "gender",
+            "home_latitude",
+            "home_longitude",
             "created_at",
             "updated_at",
         ],
@@ -352,7 +356,8 @@ def sample_students(conn: psycopg.Connection, limit: int = 500) -> list[dict]:
             # the duplicate-student defect path (tick.maybe_duplicate_student),
             # which requires every column in TABLE_COLUMNS['students'].
             "SELECT student_id, student_code, first_name, last_name, "
-            "date_of_birth, gender, created_at, updated_at "
+            "date_of_birth, gender, home_latitude, home_longitude, "
+            "created_at, updated_at "
             "FROM sis.students WHERE student_code IS NOT NULL "
             "ORDER BY student_id LIMIT %s",
             (limit,),
@@ -364,6 +369,8 @@ def sample_students(conn: psycopg.Connection, limit: int = 500) -> list[dict]:
             "last_name",
             "date_of_birth",
             "gender",
+            "home_latitude",
+            "home_longitude",
             "created_at",
             "updated_at",
         ]

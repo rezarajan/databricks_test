@@ -35,6 +35,12 @@ select
     -- School board/denomination (T&T reality: Government + denominational
     -- boards); see platform/contracts/source-schema.sql.
     cast(denomination as {{ dbt.type_string() }}) as denomination,
+    -- Approximate, town-level WGS84 campus coordinates. Institutional fact,
+    -- NOT PII -- staff-visible and publishable (contrast with
+    -- stg_sis__students.home_latitude/home_longitude below). See
+    -- docs/analytics-catalog.md §9 "Geospatial analytics".
+    cast(latitude as double) as latitude,
+    cast(longitude as double) as longitude,
     cast(opened_on as date) as opened_on,
     cast(created_at as {{ timestamp_tz_type() }}) as created_at,
     cast(updated_at as {{ timestamp_tz_type() }}) as updated_at,
