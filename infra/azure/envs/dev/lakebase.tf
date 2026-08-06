@@ -88,7 +88,10 @@ resource "databricks_postgres_cdf_config" "sis" {
   count    = var.lakebase_enable_cdf ? 1 : 0
   provider = databricks.workspace
 
-  parent          = "${databricks_postgres_branch.main.name}/databases/databricks_postgres"
+  # NB: the RESOURCE id of the default database is `databricks-postgres`
+  # (hyphens); its `postgres_database` (the actual PG dbname) is
+  # `databricks_postgres` (underscores). The parent path takes the id.
+  parent          = "${databricks_postgres_branch.main.name}/databases/databricks-postgres"
   postgres_schema = "sis"
   catalog         = module.unity_catalog.catalog_name
   schema          = "bronze_lb"

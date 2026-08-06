@@ -73,8 +73,41 @@
     ...
 #}
 
+{#
+  Mode "lakebase_cdf" (dbt var `lakeflow_ingestion_mode: lakebase_cdf`):
+    Lakebase Change Data Feed (infra/azure/envs/dev/lakebase.tf) appends every
+    WAL change to `bronze_lb.lb_<table>_history` with five system columns
+    (_pg_change_type, _pg_lsn, _pg_xid, _timestamp, _sort_by). This is the
+    RICHEST of the three paths -- true c/u/d semantics AND a total order
+    (_sort_by) -- so the envelope mapping is exact, not synthesized:
+      _cdc_op            insert -> 'c', update_postimage -> 'u',
+                         delete -> 'd'; update_preimage rows are FILTERED OUT
+                         (they describe the old state the postimage replaces).
+      _cdc_lsn           _sort_by (monotonic across all changes; strictly
+                         better than the raw _pg_lsn for cdc_rank()'s ORDER BY).
+      _cdc_extracted_at  _timestamp (CDF processing time).
+      _cdc_source_table  'sis.<table>', same convention as the other modes.
+    cdc_rank()/cdc_is_current() then resolve current state per PK exactly as
+    the contract specifies, INCLUDING hard deletes (unlike lakeflow_query).
+    NOTE: uses Databricks `* except(...)` -- this mode is Databricks-only by
+    definition (local kind keeps mode "cdc").
+#}
+
 {% macro bronze_source(table_name, loaded_at_column=none) -%}
-{%- if var('lakeflow_ingestion_mode', 'cdc') == 'lakeflow_query' -%}
+{%- if var('lakeflow_ingestion_mode', 'cdc') == 'lakebase_cdf' -%}
+    select
+        * except (_pg_change_type, _pg_lsn, _pg_xid, _timestamp, _sort_by),
+        case _pg_change_type
+            when 'insert' then 'c'
+            when 'update_postimage' then 'u'
+            when 'delete' then 'd'
+        end as _cdc_op,
+        _sort_by as _cdc_lsn,
+        cast(_timestamp as {{ timestamp_tz_type() }}) as _cdc_extracted_at,
+        cast('sis.{{ table_name }}' as {{ dbt.type_string() }}) as _cdc_source_table
+    from {{ source('bronze_lb', 'lb_' ~ table_name ~ '_history') }}
+    where _pg_change_type != 'update_preimage'
+{%- elif var('lakeflow_ingestion_mode', 'cdc') == 'lakeflow_query' -%}
     select
         *,
         'r' as _cdc_op,

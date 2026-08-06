@@ -101,14 +101,11 @@ resource "azurerm_key_vault_secret" "demo_sp_secret" {
 }
 
 # --- Schema-level grants -------------------------------------------------
-# Catalog: every persona can USE CATALOG (row/schema grants gate the rest).
-resource "databricks_grant" "catalog_personas" {
-  provider   = databricks.workspace
-  for_each   = local.persona_groups
-  catalog    = module.unity_catalog.catalog_name
-  principal  = databricks_group.persona[each.key].display_name
-  privileges = ["USE_CATALOG"]
-}
+# Catalog-level USE_CATALOG per persona lives in dev.tfvars'
+# uc_catalog_grants: module.unity_catalog's databricks_grants (plural) is
+# authoritative at catalog level and would wipe an additive grant declared
+# here (it did, once). Schema-level grants below are databricks_grant
+# (singular, per-principal additive) and safe to keep in this file.
 
 # gold: admins/supervisors/principals SELECT (rows gated by filters).
 resource "databricks_grant" "gold_select" {
