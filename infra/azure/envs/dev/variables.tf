@@ -260,18 +260,6 @@ variable "postgres_sku_name" {
 # Redis
 # ---------------------------------------------------------------------------
 
-variable "redis_sku_name" {
-  description = "Redis SKU."
-  type        = string
-  default     = "Basic"
-}
-
-variable "redis_capacity" {
-  description = "Redis capacity within its family."
-  type        = number
-  default     = 0
-}
-
 # ---------------------------------------------------------------------------
 # Superset
 # ---------------------------------------------------------------------------

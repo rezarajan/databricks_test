@@ -1,0 +1,112 @@
+# Lakebase runbook — how to view and work with the SIS source database
+
+The SIS system-of-record is a **Lakebase Autoscaling** project inside the
+Databricks workspace — managed, serverless Postgres 17. This is how to look
+at it, query it, and operate it.
+
+| What | Value |
+|---|---|
+| Workspace | https://adb-7405615494492878.18.azuredatabricks.net |
+| Project | `edu-sis-dev` (display: "Education SIS (dev)") |
+| Branch | `main` |
+| Compute endpoint | `primary` — host `ep-muddy-cherry-e961a9h0.database.eastus.azuredatabricks.net`, port 5432 (0.5–2 CU autoscale, suspends after 30 min idle, wakes on connect) |
+| Database / schema | `databricks_postgres` / `sis` (CDF only reads the default database — known Lakebase limitation) |
+| IaC | `infra/azure/envs/dev/lakebase.tf` |
+
+## 1. View it in the workspace UI (easiest)
+
+1. Open the workspace and click the **app switcher** (grid icon, top-right)
+   → **Lakebase Postgres**.
+2. Select project **edu-sis-dev** → branch **main**.
+3. From here:
+   * **SQL Editor** — run ad-hoc SQL directly against Postgres (e.g.
+     `select count(*) from sis.attendance_events;`).
+   * **Tables editor** — browse/edit `sis.*` tables visually.
+   * **Branch overview** (click the branch name in the breadcrumb) →
+     **Lakebase CDF** tab — the change feed's per-table status
+     (`Streaming` / `Snapshotting`), committed LSN, and last update; the
+     **Schemas** sub-tab shows the `sis → lakehouse.bronze_lb` mapping.
+   * **Connect** button — generates a one-hour OAuth token and shows the
+     exact psql/JDBC connection strings.
+
+## 2. Query the replicated data in the lakehouse (no Postgres login at all)
+
+The CDF lands every change in
+`lakehouse.bronze_lb.lb_<table>_history` — open **Catalog** in the
+workspace sidebar → `lakehouse` → `bronze_lb`, or from any SQL warehouse:
+
+```sql
+-- current row count per the feed (latest state per PK, deletes removed)
+select count(*) from (
+  select *, row_number() over (partition by attendance_id order by _sort_by desc) rn
+  from lakehouse.bronze_lb.lb_attendance_events_history
+  where _pg_change_type != 'update_preimage'
+) where rn = 1 and _pg_change_type != 'delete';
+```
+
+This is usually what you want for analytics — the curated answer is in
+`lakehouse.gold.*` anyway.
+
+## 3. Connect a Postgres client (psql / DBeaver / psycopg)
+
+Lakebase speaks the ordinary Postgres wire protocol; the only special part
+is the password — a **one-hour OAuth database credential**:
+
+```bash
+# Mint the credential (operator az login):
+TOKEN=$(az account get-access-token \
+  --resource 2ff814a6-3304-4ab8-85cb-cd0e6f879c1d --query accessToken -o tsv)
+PGPASSWORD=$(curl -s -X POST -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"endpoint":"projects/edu-sis-dev/branches/main/endpoints/primary"}' \
+  https://adb-7405615494492878.18.azuredatabricks.net/api/2.0/postgres/credentials \
+  | python3 -c 'import json,sys;print(json.load(sys.stdin)["token"])')
+
+# Connect (username = your Databricks identity, lowercase; SSL required):
+PGPASSWORD="$PGPASSWORD" psql \
+  "host=ep-muddy-cherry-e961a9h0.database.eastus.azuredatabricks.net \
+   port=5432 dbname=databricks_postgres user=reza.rajan@moe.gov.tt sslmode=require"
+```
+
+Equivalent one-liners are wrapped for you:
+
+```bash
+just lakebase-seed --seed 42 --drop   # (re)seed the SIS schema
+just lakebase-tick --seed 42          # advance one school day (real-time demo)
+```
+
+(`scripts/lakebase-datagen.sh` mints the credential and exports the
+`SIS_PG_*` env vars datagen reads. Databricks CLI alternative:
+`databricks postgres generate-database-credential projects/edu-sis-dev/branches/main/endpoints/primary`.)
+
+Notes:
+* Tokens expire after 1 h — expiry is enforced at login only; open
+  connections survive. Long-running apps should re-mint per connection.
+* Other users need a Postgres role first (`databricks_auth` extension —
+  see "Manage Postgres roles" in the Lakebase docs); the project creator's
+  role exists automatically. Service principals mint the same credential
+  via OAuth M2M.
+* The endpoint suspends after 30 min idle; the first connection after that
+  takes a few extra seconds while compute wakes.
+
+## 4. Check the change feed from SQL
+
+Inside Lakebase (SQL Editor or psql):
+
+```sql
+select w.status, c.relname, w.committed_lsn, w.last_write_time
+from wal2delta.tables w join pg_class c on c.oid = w.table_oid
+order by 1, 2;   -- expect STREAMING for all 11 sis.* tables
+```
+
+## 5. Operational gotchas
+
+* **`--drop` reseeds wedge the feed**: `DROP SCHEMA sis CASCADE` while the
+  feed runs leaves tables `SKIPPED`. Recycle the feed afterwards:
+  `tofu apply -replace='databricks_postgres_cdf_config.sis[0]'` (the config
+  is immutable; recreation re-snapshots — expect duplicated `insert` rows
+  in the history tables, which staging's latest-state dedup absorbs).
+* The database RESOURCE id is `databricks-postgres` (hyphens) even though
+  the PG dbname is `databricks_postgres` — API/tofu paths use the id.
+* New tables need `REPLICA IDENTITY FULL` (datagen sets it on create) and
+  at least one row before the feed picks them up.

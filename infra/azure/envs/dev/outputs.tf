@@ -53,11 +53,6 @@ output "postgres_admin_password_secret_name" {
   value       = module.postgres.admin_password_secret_name
 }
 
-output "redis_hostname" {
-  description = "Redis hostname."
-  value       = module.redis.hostname
-}
-
 output "superset_fqdn" {
   description = "Superset Container App ingress FQDN."
   value       = module.superset.app_fqdn

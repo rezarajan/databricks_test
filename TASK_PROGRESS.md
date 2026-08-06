@@ -240,3 +240,16 @@ Phase 2: G → H/I (parallel) → J → K → L.
   docs/system-overview.md (mermaid), docs/demo/deck.{md,html},
   docs/validation/{access-model,demo-readiness,datagen-tt-overhaul}.md.
   Pushed to origin+devops @ 8f9d56b.
+* 2026-08-06: Unused-compute sweep (all via tofu): Azure Cache for Redis
+  DESTROYED (never used — REDIS_PASSWORD was never wired, Superset runs
+  SimpleCache; cache+PE+diagnostics+redis DNS zone removed, superset module
+  redis_host now defaults ""); edu-sis-seed job + notebook DESTROYED (last
+  classic job compute; seeding is now wire-protocol via just lakebase-seed);
+  vendor "Serverless Starter Warehouse" imported into state then destroyed
+  via tofu. Old CDC runner CONFIRMED gone (workspace now: 0 jobs, 0 live
+  clusters, 0 pipelines; only dbsql-edu-dev-eus-01 serverless warehouse,
+  auto-stop). Lakebase CDF config imported into state (+ lifecycle
+  ignore_changes[parent] so imports do not plan a feed-recycling replace);
+  full untargeted plan now converges. NEW docs/lakebase-runbook.md: how to
+  view Lakebase (workspace app, SQL/Tables editors, CDF tab), query
+  bronze_lb instead, psql credential minting, wal2delta status SQL, gotchas.

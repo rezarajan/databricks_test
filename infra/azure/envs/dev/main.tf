@@ -170,22 +170,14 @@ module "postgres" {
   azure_extensions = ["VECTOR", "UUID-OSSP", "CITEXT", "LTREE", "PGCRYPTO", "PG_TRGM"]
 }
 
-module "redis" {
-  source = "../../modules/redis"
-
-  name                = module.naming.names["redis"]
-  resource_group_name = local.resource_group_name
-  location            = var.location
-  tags                = module.naming.tags
-
-  subnet_id_private_endpoints = module.network.subnet_ids["private_endpoints"]
-  private_dns_zone_id_redis   = module.network.private_dns_zone_ids["redis"]
-
-  sku_name                   = var.redis_sku_name
-  capacity                   = var.redis_capacity
-  log_analytics_workspace_id = module.log_analytics.id
-  enable_diagnostics         = true
-}
+# Azure Cache for Redis RETIRED 2026-08-06 (unused-compute sweep): the Azure
+# Superset image falls back to in-memory SimpleCache whenever
+# REDIS_PASSWORD is absent (see infra/local/k8s/base/superset/image/
+# superset_config.py) and the password was never wired into the Container
+# App — the cache had zero users since deploy. The cache, its private
+# endpoint, diagnostics, and the redis private DNS zone were destroyed by
+# removing this block (module source kept at modules/redis for a future
+# production re-wire).
 
 module "unity_catalog" {
   source = "../../modules/unity-catalog"
@@ -424,8 +416,8 @@ module "superset" {
   postgres_user               = module.postgres.administrator_login
   postgres_password_secret_id = module.postgres.admin_password_secret_id
 
-  redis_host = module.redis.hostname
-  redis_port = module.redis.ssl_port
+  # redis_host left at the module's "" default since the Redis cache was
+  # retired (unused; empty host -> SimpleCache in superset_config.py).
 
   min_replicas = var.superset_min_replicas
   max_replicas = var.superset_max_replicas

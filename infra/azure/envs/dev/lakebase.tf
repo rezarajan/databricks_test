@@ -95,6 +95,16 @@ resource "databricks_postgres_cdf_config" "sis" {
   postgres_schema = "sis"
   catalog         = module.unity_catalog.catalog_name
   schema          = "bronze_lb"
+  cdf_config_id   = "sis"
+
+  # `parent` is immutable (any change is a replace by definition) and the
+  # provider does not read it back on import -- without this, an imported
+  # config plans a pointless replace, and replacing a LIVE feed re-snapshots
+  # every source table (duplicate history rows in bronze_lb). Recycling the
+  # feed on purpose (e.g. after a --drop reseed) is done by taint/-replace.
+  lifecycle {
+    ignore_changes = [parent]
+  }
 
   depends_on = [module.unity_catalog]
 }

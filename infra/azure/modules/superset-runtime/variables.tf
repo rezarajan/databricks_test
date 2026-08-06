@@ -93,8 +93,9 @@ variable "postgres_password_secret_id" {
 }
 
 variable "redis_host" {
-  description = "Redis hostname."
+  description = "Redis hostname. Empty (the default) means no Redis is wired and superset_config.py falls back to in-memory SimpleCache — the dev posture since the unused Azure Cache for Redis was retired 2026-08-06."
   type        = string
+  default     = ""
 }
 
 variable "redis_port" {

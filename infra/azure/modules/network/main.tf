@@ -151,8 +151,8 @@ locals {
     adls_blob = "privatelink.blob.core.windows.net"
     keyvault  = "privatelink.vaultcore.azure.net"
     postgres  = "privatelink.postgres.database.azure.com"
-    redis     = "privatelink.redis.cache.windows.net"
-    acr       = "privatelink.azurecr.io"
+    # redis zone removed 2026-08-06 with the retired (unused) Redis cache.
+    acr = "privatelink.azurecr.io"
   }
 }
 

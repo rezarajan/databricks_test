@@ -119,16 +119,6 @@ import {
 # existing by name in config).
 
 import {
-  to = databricks_notebook.seed_sis
-  id = "/Shared/edu/seed_sis"
-}
-
-import {
-  to = databricks_job.seed
-  id = "1009985184296007"
-}
-
-import {
   to = databricks_secret_scope.kv
   id = "edu"
 }
@@ -410,11 +400,6 @@ import {
 }
 
 import {
-  to = module.network.azurerm_private_dns_zone.this["redis"]
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.Network/privateDnsZones/privatelink.redis.cache.windows.net"
-}
-
-import {
   to = module.network.azurerm_private_dns_zone_virtual_network_link.this["acr"]
   id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.Network/privateDnsZones/privatelink.azurecr.io/virtualNetworkLinks/link-acr"
 }
@@ -437,11 +422,6 @@ import {
 import {
   to = module.network.azurerm_private_dns_zone_virtual_network_link.this["postgres"]
   id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.Network/privateDnsZones/privatelink.postgres.database.azure.com/virtualNetworkLinks/link-postgres"
-}
-
-import {
-  to = module.network.azurerm_private_dns_zone_virtual_network_link.this["redis"]
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.Network/privateDnsZones/privatelink.redis.cache.windows.net/virtualNetworkLinks/link-redis"
 }
 
 import {
@@ -511,25 +491,6 @@ import {
 import {
   to = module.postgres.module.diagnostics[0].azurerm_monitor_diagnostic_setting.this
   id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.DBforPostgreSQL/flexibleServers/psql-edu-dev-eus-01|diag-psql-edu-dev-eus-01"
-}
-
-# ---------------------------------------------------------------------------
-# module.redis
-# ---------------------------------------------------------------------------
-
-import {
-  to = module.redis.azurerm_redis_cache.this
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.Cache/redis/redis-edu-dev-eus-01"
-}
-
-import {
-  to = module.redis.azurerm_private_endpoint.this
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.Network/privateEndpoints/pe-redis-edu-dev-eus-01"
-}
-
-import {
-  to = module.redis.module.diagnostics[0].azurerm_monitor_diagnostic_setting.this
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.Cache/redis/redis-edu-dev-eus-01|diag-redis-edu-dev-eus-01"
 }
 
 # ---------------------------------------------------------------------------

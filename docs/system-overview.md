@@ -3,7 +3,8 @@
 One page to understand the whole system: what runs where, how data flows
 from a school's SIS entry to a District Supervisor's dashboard, and where
 governance is enforced. Companion docs: `docs/analytics-catalog.md` (what
-the platform answers, for whom), `docs/demo/deck.md` (the demo walk),
+the platform answers, for whom), `docs/lakebase-runbook.md` (how to view/
+query the Lakebase source + CDF), `docs/demo/deck.md` (the demo walk),
 `docs/validation/` (evidence).
 
 ## Systems & data flow diagram
