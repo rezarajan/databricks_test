@@ -226,3 +226,17 @@ Phase 2: G → H/I (parallel) → J → K → L.
   (real schools/districts, gender effects, named interventions, local verify)
   and dbt P3b (gender/rankings/watchlist marts, UC row filters, pub views,
   rt_* CDF views, new Lightdash dashboard suite).
+* 2026-08-06: DEMO-READY. Full pipeline live on the new architecture:
+  Lakebase (75 real T&T schools, 20,030 students, 4.36M attendance) -> CDF
+  (~15s, all 11 lb_*_history tables) -> dbt on Databricks mode=lakebase_cdf
+  (PASS=377 WARN=7 ERROR=0) -> Lightdash (10 dashboards / 76 charts,
+  production candidate) + Briefer (databrickssql datasource online) +
+  Superset (reference). Access model PROVEN four ways (admin 8 districts /
+  supervisor Victoria-only / principal QRC-only / public pub-only);
+  real-time PROVEN (tick -> live view < 1 min). Fixes found live: post_hook
+  string-form for {{ this }}, on-run-start access_scope shell, pub as
+  TABLES (view RLS cascade), rt keyed to latest school day, CDF config
+  recreate after --drop reseed. Deliverables: docs/analytics-catalog.md,
+  docs/system-overview.md (mermaid), docs/demo/deck.{md,html},
+  docs/validation/{access-model,demo-readiness,datagen-tt-overhaul}.md.
+  Pushed to origin+devops @ 8f9d56b.
