@@ -1,4 +1,17 @@
-# Superset assets-as-code
+# Superset assets-as-code [RETIRED]
+
+> **RETIRED 2026-08-06 (user decision).** The bake-off is settled: Lightdash
+> (production candidate) and the native Databricks AI/BI mirrors are the
+> surviving surfaces, so the Superset reference implementation came down.
+> The Container App, init job, and generated KV secrets were destroyed via
+> tofu (6 resources); the shared Container Apps Environment it owned was
+> re-homed to `azurerm_container_app_environment.shared`
+> (infra/azure/envs/dev/viz_shared_env.tf) with zero Lightdash downtime.
+> Kept: the "superset" user-assigned identity (Lightdash runs as it), the
+> `databricks-superset-pat` KV secret (Lightdash warehouse credential + dbt
+> builds), the Postgres `superset` database (inert), the ACR image (inert).
+> Code kept for reference only.
+
 
 Superset dashboards for this platform are authored and version-controlled as
 YAML under `assets/`, never hand-configured in the Superset UI. `import_assets.py`

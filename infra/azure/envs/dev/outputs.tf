@@ -53,16 +53,6 @@ output "postgres_admin_password_secret_name" {
   value       = module.postgres.admin_password_secret_name
 }
 
-output "superset_fqdn" {
-  description = "Superset Container App ingress FQDN."
-  value       = module.superset.app_fqdn
-}
-
-output "superset_init_job_id" {
-  description = "Superset init job resource ID — trigger with `az containerapp job start` after first apply."
-  value       = module.superset.init_job_id
-}
-
 output "lightdash_fqdn" {
   description = "Lightdash Container App ingress FQDN."
   value       = module.lightdash.app_fqdn

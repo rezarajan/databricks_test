@@ -264,36 +264,6 @@ variable "postgres_sku_name" {
 # Superset
 # ---------------------------------------------------------------------------
 
-variable "superset_image_repository" {
-  description = "ACR repository (without registry host) Superset images are pushed to."
-  type        = string
-  default     = "superset"
-}
-
-variable "superset_image_tag" {
-  description = "Superset image tag. Matches the base Superset version in infra/local/k8s/base/superset/image/Dockerfile so local and Azure run the same build."
-  type        = string
-  default     = "4.1.2"
-}
-
-variable "superset_ingress_external" {
-  description = "Expose Superset externally. false keeps ingress internal to the VNet."
-  type        = bool
-  default     = false
-}
-
-variable "superset_min_replicas" {
-  description = "Minimum Superset web replicas."
-  type        = number
-  default     = 1
-}
-
-variable "superset_max_replicas" {
-  description = "Maximum Superset web replicas."
-  type        = number
-  default     = 2
-}
-
 # ---------------------------------------------------------------------------
 # Lightdash (Stream C -- dbt-native semantic-layer BI)
 # ---------------------------------------------------------------------------

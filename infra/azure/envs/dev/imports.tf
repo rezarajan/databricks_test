@@ -564,31 +564,6 @@ import {
 # values are retrievable via `az keyvault secret show` for reconciliation.
 # ---------------------------------------------------------------------------
 
-import {
-  to = module.superset.azurerm_container_app_environment.this
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.App/managedEnvironments/cae-edu-dev-eus-01"
-}
-
-import {
-  to = module.superset.azurerm_container_app.superset
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.App/containerApps/ca-edu-dev-eus-01-superset"
-}
-
-import {
-  to = module.superset.azurerm_container_app_job.init
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.App/jobs/caj-edu-dev-eus-01-superset-init"
-}
-
-import {
-  to = module.superset.azurerm_key_vault_secret.flask_secret_key
-  id = "https://kv-edu-dev-eus-01.vault.azure.net/secrets/ca-edu-dev-eus-01-superset-secret-key/959db48bcbc74fcdb031d78a7d0e9d0f"
-}
-
-import {
-  to = module.superset.azurerm_key_vault_secret.admin_password
-  id = "https://kv-edu-dev-eus-01.vault.azure.net/secrets/ca-edu-dev-eus-01-superset-admin-password/3ff6b0e34b094161ae56d6e18f982634"
-}
-
 # module.superset.random_password.admin_password  -- not importable (see landmine note above)
 # module.superset.random_password.flask_secret_key -- not importable (see landmine note above)
 

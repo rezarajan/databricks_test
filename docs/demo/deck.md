@@ -141,7 +141,7 @@ No pipeline run. No overnight batch. The change feed *is* the pipeline.
 |---|---|
 | **Lightdash** | ★ **Promote to production.** dbt-native: our governed metrics ARE the BI semantic layer. Dashboards-as-code, self-serve "explore from here". |
 | Briefer | **Retired.** Content has no IaC surface (no export/import API) — fails the everything-as-code bar. |
-| Superset | Reference implementation; retained for comparison. |
+| Superset | **Retired.** Bake-off settled — no need to run three BI stacks. |
 | Bespoke app (dashapp) | **Retired.** Off-the-shelf tools deliver more, with none of the build/security burden of hand-rolling. |
 
 ---

@@ -374,48 +374,19 @@ data "azurerm_key_vault_secret" "databricks_pat" {
   key_vault_id = module.key_vault.id
 }
 
-module "superset" {
-  source = "../../modules/superset-runtime"
-
-  name_environment = module.naming.names["container_apps_env"]
-  name_app         = module.naming.names["superset_app"]
-  name_init_job    = module.naming.names["superset_init_job"]
-
-  resource_group_name = local.resource_group_name
-  location            = var.location
-  tags                = module.naming.tags
-
-  subnet_id_apps             = module.network.subnet_ids["apps"]
-  log_analytics_workspace_id = module.log_analytics.id
-  ingress_external           = var.superset_ingress_external
-
-  image            = "${module.acr.login_server}/${var.superset_image_repository}:${var.superset_image_tag}"
-  acr_login_server = module.acr.login_server
-
-  user_assigned_identity_id = module.identity.identity_ids["superset"]
-  key_vault_id              = module.key_vault.id
-
-  postgres_host               = module.postgres.server_fqdn
-  postgres_db                 = module.postgres.database_name
-  postgres_user               = module.postgres.administrator_login
-  postgres_password_secret_id = module.postgres.admin_password_secret_id
-
-  # redis_host left at the module's "" default since the Redis cache was
-  # retired (unused; empty host -> SimpleCache in superset_config.py).
-
-  min_replicas = var.superset_min_replicas
-  max_replicas = var.superset_max_replicas
-
-  # Databricks SQL warehouse connection for the reporting/superset
-  # "databricks" asset variant (SUPERSET_DB_VARIANT=databricks). Sourced from
-  # module outputs rather than hardcoded strings: workspace_url is the exact
-  # host the databricks provider itself uses; odbc_params carries the
-  # warehouse's own http_path (avoids re-deriving it from the endpoint ID).
-  databricks_token_secret_id = data.azurerm_key_vault_secret.databricks_pat.id
-  databricks_host            = module.databricks_workspace.workspace_url
-  databricks_http_path       = module.databricks_sql.odbc_params[0].path
-  # databricks_catalog / databricks_schema left at module defaults ("lakehouse" / "gold").
-}
+# Superset RETIRED 2026-08-06 (user decision): the bake-off is settled —
+# Lightdash (production candidate) + the native Databricks AI/BI mirrors are
+# the only surviving surfaces, so the reference implementation came down.
+# The superset Container App, init job, and its generated KV secrets were
+# destroyed by removing the module block. The SHARED Container Apps
+# Environment it used to own was first re-homed to the root resource
+# azurerm_container_app_environment.shared (viz_shared_env.tf, `moved`
+# block — zero downtime for Lightdash). Kept on purpose: the "superset"
+# user-assigned identity (Lightdash runs as it), the databricks-superset-pat
+# KV secret (Lightdash's warehouse credential + dbt builds use it), the
+# Postgres server's default "superset" database (inert data at rest), and
+# the ACR image (inert). Code kept for reference: modules/superset-runtime/,
+# reporting/superset/.
 
 # Stream C -- Lightdash (dbt-native semantic-layer BI), self-hosted on its own
 # Container App. See infra/azure/modules/lightdash-runtime/README.md for the
@@ -433,10 +404,10 @@ module "lightdash" {
   location            = var.location
   tags                = module.naming.tags
 
-  # Reuse the shared Container App Environment (Azure allows only one env per
-  # subnet; a dedicated env on the same `apps` subnet 400s ManagedEnvironmentSubnetInUse).
-  container_app_environment_id             = module.superset.environment_id
-  container_app_environment_default_domain = module.superset.environment_default_domain
+  # The shared Container App Environment (one env per subnet), root-owned
+  # since Superset's retirement (viz_shared_env.tf).
+  container_app_environment_id             = azurerm_container_app_environment.shared.id
+  container_app_environment_default_domain = azurerm_container_app_environment.shared.default_domain
   ingress_external                         = var.lightdash_ingress_external
 
   image            = "${module.acr.login_server}/${var.lightdash_image_repository}:${var.lightdash_image_tag}"

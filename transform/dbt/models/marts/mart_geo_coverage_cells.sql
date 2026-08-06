@@ -25,10 +25,15 @@
   can straddle a district boundary, but this mart's row filter
   (district_row_filter) needs exactly one district value per row.
 
-  Centroid: h3_centeraswkt() returns `POINT(longitude latitude)` (no space
-  after POINT -- verified against the live Databricks SQL function
-  reference), parsed back into two DOUBLE columns via regexp_extract rather
-  than exposing WKT/geometry types in the gold contract.
+  Cell coordinates: the MEAN of the member students' home coordinates, NOT
+  the geometric H3 cell center. Two reasons (change 2026-08-06): (1) a
+  coastal cell's geometric center can sit in the SEA even when every home
+  in it is on land -- the map must never paint water; a mean of >=5 on-land
+  points is effectively always on land. (2) it is still a k>=5 aggregate at
+  ~0.7 km cell scale -- no individual home is recoverable -- so the PII
+  posture is unchanged (documented in docs/analytics-catalog.md §9).
+  mart_proposed_school_sites inherits these coordinates, keeping proposed
+  sites on land too.
 #}
 
 with distances as (
@@ -53,6 +58,8 @@ cells as (
         d.academic_year,
         d.district_name,
         d.outside_3km_any,
+        c.home_latitude,
+        c.home_longitude,
         h3_longlatash3(c.home_longitude, c.home_latitude, 8) as h3_index
     from distances d
     inner join coords c on d.student_id = c.student_id
@@ -92,7 +99,11 @@ agg as (
         h3_index,
         academic_year,
         h3_h3tostring(h3_index) as h3_cell,
-        h3_centeraswkt(h3_index) as centroid_wkt,
+        -- Mean of member homes (k>=5 aggregate), not the geometric cell
+        -- center -- keeps coastal cells (and downstream proposed sites) on
+        -- land. See header.
+        avg(home_latitude)  as mean_home_latitude,
+        avg(home_longitude) as mean_home_longitude,
         count(distinct student_id) as student_count,
         sum(case when outside_3km_any then 1 else 0 end) as outside_3km_any_count
     from cells
@@ -104,8 +115,8 @@ agg as (
 select
     a.h3_cell,
     a.academic_year,
-    cast(regexp_extract(a.centroid_wkt, 'POINT\\(([-0-9.]+) ([-0-9.]+)\\)', 2) as double) as latitude,
-    cast(regexp_extract(a.centroid_wkt, 'POINT\\(([-0-9.]+) ([-0-9.]+)\\)', 1) as double) as longitude,
+    cast(a.mean_home_latitude as double)  as latitude,
+    cast(a.mean_home_longitude as double) as longitude,
     dd.district_name,
     a.student_count,
     a.outside_3km_any_count
