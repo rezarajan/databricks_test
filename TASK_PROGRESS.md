@@ -186,3 +186,22 @@ Phase 2: G → H/I (parallel) → J → K → L.
   own integration). Next: validate (tofu + dbt parse/compile + tests) then the
   live data refresh (reseed → Lakeflow ingest → dbt build) to populate
   `gold.mart_intervention_impact`.
+* 2026-08-06: Viz layer LIVE on Azure — all 4 bake-off frontends deployed,
+  reachable, and usable (Superset, Lightdash, Briefer, dashapp; public FQDNs
+  on the shared Container Apps env, each gated by its own login). Fixes this
+  pass: Lightdash mandatory-S3 → MinIO+mc sidecars in lightdash-runtime
+  (images ACR-mirrored via ARM importImage; ACR data plane is net-Denied);
+  Azure PG `azure.extensions` += UUID-OSSP/CITEXT/LTREE/PGCRYPTO/PG_TRGM
+  (knex migrations); applied the committed-but-unapplied Briefer TLS fix +
+  ran the briefer-mig job (Succeeded, first ever); pinned
+  lightdash/briefer/dashapp `*_ingress_external=true` + `dashapp_min_replicas=1`
+  in dev.tfvars (apply had regressed ingress to internal / cold starts >60s);
+  Superset admin 401 (state-rebuild password rotation) fixed via one-off
+  `superset fab reset-password` job execution; restored the Lightdash
+  semantic layer meta blocks into `_marts.yml` (dropped by the fd4b146
+  integration; three-way merge vs 3a3bad3, dbt parse clean on both targets);
+  Lightdash project `Education` deployed w/ warehouse creds + 17 charts /
+  4 dashboards uploaded, live runQuery returns warehouse rows; Briefer
+  workspace + login created. Known gaps unchanged: Lightdash DQ dashboard
+  (rpt_dq_* deferred), mart_student_participation metric-name clashes.
+  Evidence: docs/validation/viz-layer-azure-live.md.

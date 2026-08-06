@@ -322,6 +322,33 @@ variable "lightdash_image_tag" {
   default     = "1.58.0"
 }
 
+# MinIO sidecar images for Lightdash's mandatory S3 results storage (Azure
+# has no native S3 API; see modules/lightdash-runtime/variables.tf). Same
+# pinned releases the local kind stack runs (infra/local/k8s/base/minio/).
+variable "lightdash_minio_image_repository" {
+  description = "ACR repository (without registry host) the MinIO server image is mirrored to (from docker.io/minio/minio)."
+  type        = string
+  default     = "minio"
+}
+
+variable "lightdash_minio_image_tag" {
+  description = "MinIO server image tag."
+  type        = string
+  default     = "RELEASE.2025-04-22T22-12-26Z"
+}
+
+variable "lightdash_mc_image_repository" {
+  description = "ACR repository (without registry host) the MinIO client (mc) image is mirrored to (from docker.io/minio/mc)."
+  type        = string
+  default     = "mc"
+}
+
+variable "lightdash_mc_image_tag" {
+  description = "MinIO client (mc) image tag."
+  type        = string
+  default     = "RELEASE.2025-04-16T18-13-26Z"
+}
+
 variable "lightdash_ingress_external" {
   description = "Expose Lightdash externally. false keeps ingress internal to the VNet."
   type        = bool

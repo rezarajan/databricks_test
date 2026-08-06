@@ -162,8 +162,12 @@ module "postgres" {
   # runs `CREATE EXTENSION IF NOT EXISTS vector;` -- Azure Postgres Flexible
   # Server requires the extension allow-listed server-wide first. Additive/
   # harmless to other databases on this server (Superset, sis, lightdash)
-  # that don't use it.
-  azure_extensions = ["VECTOR"]
+  # that don't use it. The rest are for Lightdash's knex migrations, which
+  # CREATE EXTENSION one at a time (uuid_generate_v4 defaults, citext email
+  # columns, ltree space hierarchies) -- PGCRYPTO/PG_TRGM included up front so
+  # a later migration doesn't fail the whole boot again (allow-listing is
+  # permission only; nothing is installed until a migration asks).
+  azure_extensions = ["VECTOR", "UUID-OSSP", "CITEXT", "LTREE", "PGCRYPTO", "PG_TRGM"]
 }
 
 module "redis" {
@@ -460,6 +464,8 @@ module "lightdash" {
   ingress_external                         = var.lightdash_ingress_external
 
   image            = "${module.acr.login_server}/${var.lightdash_image_repository}:${var.lightdash_image_tag}"
+  minio_image      = "${module.acr.login_server}/${var.lightdash_minio_image_repository}:${var.lightdash_minio_image_tag}"
+  mc_image         = "${module.acr.login_server}/${var.lightdash_mc_image_repository}:${var.lightdash_mc_image_tag}"
   acr_login_server = module.acr.login_server
 
   user_assigned_identity_id = module.identity.identity_ids["superset"] # shared identity (operator lacks UAA; see module.identity note)

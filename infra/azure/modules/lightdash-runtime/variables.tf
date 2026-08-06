@@ -157,6 +157,31 @@ variable "trust_proxy" {
   default     = true
 }
 
+# --- S3-compatible results storage (MANDATORY since Lightdash ~1.x) --------
+# Lightdash hard-requires S3-compatible object storage for query results /
+# file exports (parseConfig aborts at startup without S3_ENDPOINT/S3_BUCKET/
+# S3_REGION; verified against the live 1.58.0 image + docs). Azure has no
+# native S3 API, so this module runs a MinIO sidecar inside the same replica
+# (localhost), plus an `mc` sidecar that (re)creates the bucket on every
+# replica start. Storage is EPHEMERAL (container filesystem) -- acceptable
+# for results-cache-style data with a 3-day default expiry; swap for a real
+# object store before production.
+variable "minio_image" {
+  description = "Fully qualified MinIO server image reference (mirrored into ACR), e.g. <acr_login_server>/minio:RELEASE.2025-04-22T22-12-26Z. Pin an explicit tag."
+  type        = string
+}
+
+variable "mc_image" {
+  description = "Fully qualified MinIO client (mc) image reference (mirrored into ACR), used by the bucket-init sidecar. Pin an explicit tag."
+  type        = string
+}
+
+variable "s3_bucket" {
+  description = "Bucket name for Lightdash results storage on the MinIO sidecar."
+  type        = string
+  default     = "lightdash"
+}
+
 variable "extra_env" {
   description = "Optional extra plain (non-secret) env vars, e.g. SMTP config for scheduled-delivery emails. List of {name, value}. Kept generic/additive so this module doesn't need a new variable per Lightdash env var."
   type = list(object({

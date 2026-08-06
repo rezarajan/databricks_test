@@ -38,6 +38,22 @@ resource "azurerm_key_vault_secret" "lightdash_secret" {
   content_type = "text/plain"
 }
 
+resource "random_password" "minio_root_password" {
+  # Root credential for the localhost-only MinIO sidecar (S3 results storage,
+  # see variables.tf). Never exposed outside the replica, but still stored in
+  # Key Vault and referenced as a Container Apps secret -- no plaintext in the
+  # app spec.
+  length  = 32
+  special = false
+}
+
+resource "azurerm_key_vault_secret" "minio_root_password" {
+  name         = "${var.name_app}-minio-root-password"
+  value        = random_password.minio_root_password.result
+  key_vault_id = var.key_vault_id
+  content_type = "text/plain"
+}
+
 # Container App Environment is now SHARED (passed in as
 # var.container_app_environment_id) rather than created here: Azure allows only
 # one environment per subnet, and a dedicated env on the shared `apps` subnet
@@ -45,6 +61,8 @@ resource "azurerm_key_vault_secret" "lightdash_secret" {
 # (var.container_app_environment_default_domain) for the SITE_URL below.
 
 locals {
+  minio_root_user = "lightdash-minio"
+
   # Container Apps external FQDN = "<app-name>.<environment default_domain>",
   # and default_domain is an attribute of the ENVIRONMENT (computed once the
   # environment exists, before the app itself is created) -- referencing it
@@ -67,6 +85,14 @@ locals {
       { name = "PORT", value = tostring(var.port), secret_name = null },
       { name = "SECURE_COOKIES", value = tostring(var.secure_cookies), secret_name = null },
       { name = "TRUST_PROXY", value = tostring(var.trust_proxy), secret_name = null },
+      # S3 results storage -> the MinIO sidecar on localhost (see variables.tf).
+      # Mandatory since ~1.x: startup aborts without ENDPOINT/BUCKET/REGION.
+      { name = "S3_ENDPOINT", value = "http://localhost:9000", secret_name = null },
+      { name = "S3_BUCKET", value = var.s3_bucket, secret_name = null },
+      { name = "S3_REGION", value = "us-east-1", secret_name = null },
+      { name = "S3_ACCESS_KEY", value = local.minio_root_user, secret_name = null },
+      { name = "S3_SECRET_KEY", value = null, secret_name = "minio-root-password" },
+      { name = "S3_FORCE_PATH_STYLE", value = "true", secret_name = null },
     ],
     [for e in var.extra_env : { name = e.name, value = e.value, secret_name = null }],
   )
@@ -99,6 +125,12 @@ resource "azurerm_container_app" "lightdash" {
   secret {
     name                = "pg-password"
     key_vault_secret_id = var.postgres_password_secret_id
+    identity            = var.user_assigned_identity_id
+  }
+
+  secret {
+    name                = "minio-root-password"
+    key_vault_secret_id = azurerm_key_vault_secret.minio_root_password.id
     identity            = var.user_assigned_identity_id
   }
 
@@ -136,6 +168,57 @@ resource "azurerm_container_app" "lightdash" {
         transport = "HTTP"
         port      = var.port
         path      = "/api/v1/health"
+      }
+    }
+
+    # MinIO sidecar: localhost-only S3 endpoint for Lightdash's mandatory
+    # results storage. Data dir is the container filesystem (ephemeral by
+    # design -- results-cache semantics; see variables.tf).
+    container {
+      name   = "minio"
+      image  = var.minio_image
+      cpu    = 0.5
+      memory = "1Gi"
+
+      command = ["/bin/sh", "-c", "exec minio server /data --address :9000"]
+
+      env {
+        name  = "MINIO_ROOT_USER"
+        value = local.minio_root_user
+      }
+      env {
+        name        = "MINIO_ROOT_PASSWORD"
+        secret_name = "minio-root-password"
+      }
+    }
+
+    # Bucket-init sidecar: storage is ephemeral, so the bucket must be
+    # (re)created on every replica start -- a one-shot job can't do that, and
+    # Container Apps restarts any container that exits, hence the terminal
+    # sleep loop. Mirrors infra/local/k8s/base/minio/job-init-bucket.yaml.
+    container {
+      name   = "minio-init"
+      image  = var.mc_image
+      cpu    = 0.25
+      memory = "0.5Gi"
+
+      command = ["/bin/sh", "-c", <<-EOT
+        until mc alias set local http://localhost:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"; do
+          echo "waiting for minio..."; sleep 2;
+        done
+        mc mb --ignore-existing "local/${var.s3_bucket}"
+        echo "bucket ready"
+        while true; do sleep 3600; done
+      EOT
+      ]
+
+      env {
+        name  = "MINIO_ROOT_USER"
+        value = local.minio_root_user
+      }
+      env {
+        name        = "MINIO_ROOT_PASSWORD"
+        secret_name = "minio-root-password"
       }
     }
 
