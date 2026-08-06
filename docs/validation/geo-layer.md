@@ -261,3 +261,24 @@ Record actual PASS/WARN/ERROR counts for the 4 new/changed models here
 | Persona scoping (demo-supervisor-victoria) | distance mart: 1 district / 5,017 rows; coverage cells: 1 district |
 | School Access Map datasets | 8/8 SUCCEEDED with rows (75 schools, 838 cells, 5 sites) |
 | Feed-forwarding after destination renames | tick (15,240 rows) visible in rt view on first poll |
+
+## Land-constraint revision (2026-08-06, second pass)
+
+User report: heatmap cells rendered in the ocean. Two-part fix, re-proven:
+1. datagen: coastline polygons + rejection sampling — 0 off-land homes of
+   3,004 (local verify), 97/97 tests; Lakebase reseeded, CDF recovered via
+   the runbook procedure, rebuild PASS=420 ERROR=0.
+2. mart_geo_coverage_cells: cell coords = MEAN of member homes (k>=5
+   aggregate) instead of geometric H3 center (coastal centers can sit
+   offshore even when every home is on land); proposed sites inherit.
+
+Final proof against the datagen land polygons (every point from the LIVE
+marts): coverage cells **1,917/1,917 on land**, proposed sites **10/10**,
+schools **75/75** — 0 off-land. (One 60 m polygon-precision sliver at San
+Fernando's waterfront was corrected in the polygon itself — the real
+coastline reaches ~-61.478.) Re-verified: k-floor 5, sites >=3 km from
+existing schools, 0 PII columns in gold/pub, School Access Map 8/8
+datasets return rows. Outside-3km-any (latest AY) is now 3,842 students —
+slightly lower than the pre-constraint 4,097 because far tails that
+previously landed in the sea now resolve to real coastal land nearer to
+schools.

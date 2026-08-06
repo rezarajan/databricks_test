@@ -102,8 +102,11 @@ TRINIDAD_POLYGON: list[tuple[float, float]] = [
     (10.6588, -61.5218),  # local bump: covers Tranquillity Government Primary
     (10.57, -61.47),
     (10.42, -61.48),
-    (10.32, -61.47),
-    (10.28, -61.47),
+    (10.32, -61.474),
+    # San Fernando waterfront reaches ~-61.478 (King's Wharf); the earlier
+    # -61.47 vertex clipped ~60 m of real city and pushed two coastal cell
+    # means "offshore" in the on-land proof (they are on land in reality).
+    (10.28, -61.478),
     (10.25, -61.62),
     (10.18, -61.68),
     (10.07, -61.90),
