@@ -1,525 +1,453 @@
 {
- "datasets": [
-  {
-   "name": "exec_attendance_rate_ds",
-   "displayName": "Attendance Rate (selected year)",
-   "query": "SELECT academic_year, attendance_rate AS attendance_rate_headline\nFROM lakehouse.gold.mart_metrics_overall\nWHERE academic_year = :academic_year",
-   "parameters": [
+  "datasets": [
     {
-     "displayName": "academic_year",
-     "keyword": "academic_year",
-     "dataType": "STRING",
-     "defaultSelection": {
-      "values": {
-       "dataType": "STRING",
-       "values": [
+      "name": "exec_district_ds",
+      "displayName": "District Attendance & Assessment Metrics (selected year)",
+      "query": "SELECT district_id, district_name, academic_year, enrolled_count, present_count, absent_count,\n       attendance_rate, chronic_absentee_rate, assessment_participation_rate, avg_assessment_pct,\n       attendance_rate_f, attendance_rate_m, attendance_rate_gap_f_m,\n       avg_assessment_pct_f, avg_assessment_pct_m, avg_assessment_pct_gap_f_m\nFROM lakehouse.gold.mart_metrics_attendance_district\nWHERE academic_year = :academic_year",
+      "parameters": [
         {
-         "value": "2026"
+          "displayName": "academic_year",
+          "keyword": "academic_year",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "2026"
+                }
+              ]
+            }
+          }
         }
-       ]
-      }
-     }
+      ]
     }
-   ]
-  },
-  {
-   "name": "exec_assessment_avg_ds",
-   "displayName": "Avg Assessment Score (selected year)",
-   "query": "SELECT academic_year, avg_assessment_pct AS avg_assessment_pct_headline\nFROM lakehouse.gold.mart_metrics_overall\nWHERE academic_year = :academic_year",
-   "parameters": [
+  ],
+  "pages": [
     {
-     "displayName": "academic_year",
-     "keyword": "academic_year",
-     "dataType": "STRING",
-     "defaultSelection": {
-      "values": {
-       "dataType": "STRING",
-       "values": [
+      "name": "main",
+      "displayName": "Executive",
+      "layout": [
         {
-         "value": "2026"
-        }
-       ]
-      }
-     }
-    }
-   ]
-  },
-  {
-   "name": "exec_assessment_participation_ds",
-   "displayName": "Assessment Participation (selected year)",
-   "query": "SELECT academic_year, assessment_participation_rate AS assessment_participation_rate_headline\nFROM lakehouse.gold.mart_metrics_overall\nWHERE academic_year = :academic_year",
-   "parameters": [
-    {
-     "displayName": "academic_year",
-     "keyword": "academic_year",
-     "dataType": "STRING",
-     "defaultSelection": {
-      "values": {
-       "dataType": "STRING",
-       "values": [
-        {
-         "value": "2026"
-        }
-       ]
-      }
-     }
-    }
-   ]
-  },
-  {
-   "name": "exec_enrolled_students_ds",
-   "displayName": "Enrolled Students (selected year)",
-   "query": "SELECT academic_year, enrolled_count AS total_enrolled\nFROM lakehouse.gold.mart_metrics_overall\nWHERE academic_year = :academic_year",
-   "parameters": [
-    {
-     "displayName": "academic_year",
-     "keyword": "academic_year",
-     "dataType": "STRING",
-     "defaultSelection": {
-      "values": {
-       "dataType": "STRING",
-       "values": [
-        {
-         "value": "2026"
-        }
-       ]
-      }
-     }
-    }
-   ]
-  },
-  {
-   "name": "exec_district_comparison_ds",
-   "displayName": "District Attendance Comparison (selected year)",
-   "query": "SELECT d.district_name AS district_name, MAX(m.attendance_rate) AS attendance_rate_headline\nFROM lakehouse.gold.mart_metrics_attendance_district m\nJOIN lakehouse.gold.dim_district d ON m.district_id = d.district_id\nWHERE m.academic_year = :academic_year\nGROUP BY d.district_name\nORDER BY attendance_rate_headline DESC",
-   "parameters": [
-    {
-     "displayName": "academic_year",
-     "keyword": "academic_year",
-     "dataType": "STRING",
-     "defaultSelection": {
-      "values": {
-       "dataType": "STRING",
-       "values": [
-        {
-         "value": "2026"
-        }
-       ]
-      }
-     }
-    }
-   ]
-  }
- ],
- "pages": [
-  {
-   "name": "main",
-   "displayName": "Executive",
-   "layout": [
-    {
-     "widget": {
-      "name": "exec_text",
-      "textbox_spec": "# Executive Overview\n\nSelf-serve, dbt-governed BI -- every metric here (attendance rate, assessment participation/score, enrollment) is defined once in dbt (`transform/dbt/models/marts/_marts.yml`) and read as plain SQL over the governed `gold.mart_metrics_*` tables.\n\nHow to use: pick a district and/or academic year in the filters below to cross-filter every chart, counter and table on this page; click a bar, line series or legend entry to drill the rest of the page to that value."
-     },
-     "position": {
-      "x": 0,
-      "y": 0,
-      "width": 12,
-      "height": 2
-     }
-    },
-    {
-     "widget": {
-      "name": "exec_district_filter",
-      "queries": [
-       {
-        "name": "dashboards/3250d1e21c4281d3cd9479f5685770b6/datasets/de75ca7b9dec7d9aeb1433138d572abe_district_name",
-        "query": {
-         "datasetName": "exec_district_comparison_ds",
-         "fields": [
-          {
-           "name": "district_name",
-           "expression": "`district_name`"
+          "widget": {
+            "name": "exec_text",
+            "textbox_spec": "# Executive Overview\n\nSelf-serve, dbt-governed BI -- every metric here rolls up from ONE shared row-level dataset (`gold.mart_metrics_attendance_district`, one row per district) so the district bar below can cross-filter every counter on this page (same-dataset click cross-filtering).\n\nHow to use: pick a district and/or academic year in the filters below to scope every widget on this page. Then click a bar or scatter point to cross-filter every OTHER widget built on that SAME underlying dataset (product semantics: cross-filtering only propagates between widgets sharing one dataset, and only bar/scatter charts emit a click-filter) -- click the same mark again to clear."
           },
-          {
-           "name": "district_name_associativity",
-           "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
           }
-         ],
-         "disaggregated": false
-        }
-       }
-      ],
-      "spec": {
-       "version": 2,
-       "widgetType": "filter-multi-select",
-       "encodings": {
-        "fields": [
-         {
-          "fieldName": "district_name",
-          "displayName": "district_name",
-          "queryName": "dashboards/3250d1e21c4281d3cd9479f5685770b6/datasets/de75ca7b9dec7d9aeb1433138d572abe_district_name"
-         }
-        ]
-       },
-       "frame": {
-        "showTitle": true,
-        "title": "District",
-        "showDescription": true,
-        "description": "Filter charts on this page by district."
-       }
-      }
-     },
-     "position": {
-      "x": 0,
-      "y": 2,
-      "width": 4,
-      "height": 1
-     }
-    },
-    {
-     "widget": {
-      "name": "exec_year_filter",
-      "queries": [
-       {
-        "name": "parameter_dashboards/3250d1e21c4281d3cd9479f5685770b6/datasets/3e8282a21726bf3f41b4008997d953b1_academic_year",
-        "query": {
-         "datasetName": "exec_attendance_rate_ds",
-         "parameters": [
-          {
-           "name": "academic_year",
-           "keyword": "academic_year"
-          }
-         ],
-         "disaggregated": false
-        }
-       },
-       {
-        "name": "parameter_dashboards/3250d1e21c4281d3cd9479f5685770b6/datasets/4be9efe365994eed6da50a038b6f42d3_academic_year",
-        "query": {
-         "datasetName": "exec_assessment_avg_ds",
-         "parameters": [
-          {
-           "name": "academic_year",
-           "keyword": "academic_year"
-          }
-         ],
-         "disaggregated": false
-        }
-       },
-       {
-        "name": "parameter_dashboards/3250d1e21c4281d3cd9479f5685770b6/datasets/eb38813b066c4b157134a3a91f1e1d34_academic_year",
-        "query": {
-         "datasetName": "exec_assessment_participation_ds",
-         "parameters": [
-          {
-           "name": "academic_year",
-           "keyword": "academic_year"
-          }
-         ],
-         "disaggregated": false
-        }
-       },
-       {
-        "name": "parameter_dashboards/3250d1e21c4281d3cd9479f5685770b6/datasets/ddb4065e4964690ce999616eb97feebf_academic_year",
-        "query": {
-         "datasetName": "exec_enrolled_students_ds",
-         "parameters": [
-          {
-           "name": "academic_year",
-           "keyword": "academic_year"
-          }
-         ],
-         "disaggregated": false
-        }
-       },
-       {
-        "name": "parameter_dashboards/3250d1e21c4281d3cd9479f5685770b6/datasets/de75ca7b9dec7d9aeb1433138d572abe_academic_year",
-        "query": {
-         "datasetName": "exec_district_comparison_ds",
-         "parameters": [
-          {
-           "name": "academic_year",
-           "keyword": "academic_year"
-          }
-         ],
-         "disaggregated": false
-        }
-       }
-      ],
-      "spec": {
-       "version": 2,
-       "widgetType": "filter-single-select",
-       "encodings": {
-        "fields": [
-         {
-          "parameterName": "academic_year",
-          "queryName": "parameter_dashboards/3250d1e21c4281d3cd9479f5685770b6/datasets/3e8282a21726bf3f41b4008997d953b1_academic_year"
-         },
-         {
-          "parameterName": "academic_year",
-          "queryName": "parameter_dashboards/3250d1e21c4281d3cd9479f5685770b6/datasets/4be9efe365994eed6da50a038b6f42d3_academic_year"
-         },
-         {
-          "parameterName": "academic_year",
-          "queryName": "parameter_dashboards/3250d1e21c4281d3cd9479f5685770b6/datasets/eb38813b066c4b157134a3a91f1e1d34_academic_year"
-         },
-         {
-          "parameterName": "academic_year",
-          "queryName": "parameter_dashboards/3250d1e21c4281d3cd9479f5685770b6/datasets/ddb4065e4964690ce999616eb97feebf_academic_year"
-         },
-         {
-          "parameterName": "academic_year",
-          "queryName": "parameter_dashboards/3250d1e21c4281d3cd9479f5685770b6/datasets/de75ca7b9dec7d9aeb1433138d572abe_academic_year"
-         }
-        ]
-       },
-       "frame": {
-        "showTitle": true,
-        "title": "Academic Year",
-        "showDescription": true,
-        "description": "Academic year (calendar-year label, e.g. 2026) shown across this page."
-       }
-      }
-     },
-     "position": {
-      "x": 4,
-      "y": 2,
-      "width": 2,
-      "height": 1
-     }
-    },
-    {
-     "widget": {
-      "name": "exec_attendance_rate_w",
-      "queries": [
-       {
-        "name": "main_query",
-        "query": {
-         "datasetName": "exec_attendance_rate_ds",
-         "fields": [
-          {
-           "name": "max(attendance_rate_headline)",
-           "expression": "MAX(`attendance_rate_headline`)"
-          }
-         ],
-         "disaggregated": false
-        }
-       }
-      ],
-      "spec": {
-       "version": 2,
-       "widgetType": "counter",
-       "encodings": {
-        "value": {
-         "fieldName": "max(attendance_rate_headline)",
-         "displayName": "Attendance Rate"
-        }
-       },
-       "frame": {
-        "showTitle": true,
-        "title": "Attendance Rate",
-        "showDescription": true,
-        "description": "Share of enrolled-student-days recorded present, selected academic year."
-       }
-      }
-     },
-     "position": {
-      "x": 0,
-      "y": 3,
-      "width": 3,
-      "height": 4
-     }
-    },
-    {
-     "widget": {
-      "name": "exec_assessment_avg_w",
-      "queries": [
-       {
-        "name": "main_query",
-        "query": {
-         "datasetName": "exec_assessment_avg_ds",
-         "fields": [
-          {
-           "name": "max(avg_assessment_pct_headline)",
-           "expression": "MAX(`avg_assessment_pct_headline`)"
-          }
-         ],
-         "disaggregated": false
-        }
-       }
-      ],
-      "spec": {
-       "version": 2,
-       "widgetType": "counter",
-       "encodings": {
-        "value": {
-         "fieldName": "max(avg_assessment_pct_headline)",
-         "displayName": "Avg Assessment Score"
-        }
-       },
-       "frame": {
-        "showTitle": true,
-        "title": "Avg Assessment Score",
-        "showDescription": true,
-        "description": "Mean normalized assessment score (0-1) across all subjects, selected academic year."
-       }
-      }
-     },
-     "position": {
-      "x": 3,
-      "y": 3,
-      "width": 3,
-      "height": 4
-     }
-    },
-    {
-     "widget": {
-      "name": "exec_assessment_participation_w",
-      "queries": [
-       {
-        "name": "main_query",
-        "query": {
-         "datasetName": "exec_assessment_participation_ds",
-         "fields": [
-          {
-           "name": "max(assessment_participation_rate_headline)",
-           "expression": "MAX(`assessment_participation_rate_headline`)"
-          }
-         ],
-         "disaggregated": false
-        }
-       }
-      ],
-      "spec": {
-       "version": 2,
-       "widgetType": "counter",
-       "encodings": {
-        "value": {
-         "fieldName": "max(assessment_participation_rate_headline)",
-         "displayName": "Assessment Participation"
-        }
-       },
-       "frame": {
-        "showTitle": true,
-        "title": "Assessment Participation",
-        "showDescription": true,
-        "description": "Share of registered assessments actually sat, selected academic year."
-       }
-      }
-     },
-     "position": {
-      "x": 6,
-      "y": 3,
-      "width": 3,
-      "height": 4
-     }
-    },
-    {
-     "widget": {
-      "name": "exec_enrolled_students_w",
-      "queries": [
-       {
-        "name": "main_query",
-        "query": {
-         "datasetName": "exec_enrolled_students_ds",
-         "fields": [
-          {
-           "name": "max(total_enrolled)",
-           "expression": "MAX(`total_enrolled`)"
-          }
-         ],
-         "disaggregated": false
-        }
-       }
-      ],
-      "spec": {
-       "version": 2,
-       "widgetType": "counter",
-       "encodings": {
-        "value": {
-         "fieldName": "max(total_enrolled)",
-         "displayName": "Enrolled Students"
-        }
-       },
-       "frame": {
-        "showTitle": true,
-        "title": "Enrolled Students",
-        "showDescription": true,
-        "description": "Distinct enrolled students nationally, selected academic year."
-       }
-      }
-     },
-     "position": {
-      "x": 9,
-      "y": 3,
-      "width": 3,
-      "height": 4
-     }
-    },
-    {
-     "widget": {
-      "name": "exec_district_comparison_w",
-      "queries": [
-       {
-        "name": "main_query",
-        "query": {
-         "datasetName": "exec_district_comparison_ds",
-         "fields": [
-          {
-           "name": "sum(attendance_rate_headline)",
-           "expression": "SUM(`attendance_rate_headline`)"
+        },
+        {
+          "widget": {
+            "name": "exec_district_filter",
+            "queries": [
+              {
+                "name": "dashboards/3250d1e21c4281d3cd9479f5685770b6/datasets/3518b70979927e880d8b4fddba0c7569_district_name",
+                "query": {
+                  "datasetName": "exec_district_ds",
+                  "fields": [
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "district_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "district_name",
+                    "displayName": "district_name",
+                    "queryName": "dashboards/3250d1e21c4281d3cd9479f5685770b6/datasets/3518b70979927e880d8b4fddba0c7569_district_name"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "District",
+                "showDescription": true,
+                "description": "Filter every counter and the bar by district."
+              }
+            }
           },
-          {
-           "name": "district_name",
-           "expression": "`district_name`"
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 4,
+            "height": 1
           }
-         ],
-         "disaggregated": false
-        }
-       }
-      ],
-      "spec": {
-       "version": 3,
-       "widgetType": "bar",
-       "encodings": {
-        "x": {
-         "fieldName": "sum(attendance_rate_headline)",
-         "scale": {
-          "type": "quantitative"
-         },
-         "displayName": "Attendance Rate"
         },
-        "y": {
-         "fieldName": "district_name",
-         "scale": {
-          "type": "categorical",
-          "sort": {
-           "by": "x-reversed"
+        {
+          "widget": {
+            "name": "exec_year_filter",
+            "queries": [
+              {
+                "name": "parameter_dashboards/3250d1e21c4281d3cd9479f5685770b6/datasets/3518b70979927e880d8b4fddba0c7569_academic_year",
+                "query": {
+                  "datasetName": "exec_district_ds",
+                  "parameters": [
+                    {
+                      "name": "academic_year",
+                      "keyword": "academic_year"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "parameterName": "academic_year",
+                    "queryName": "parameter_dashboards/3250d1e21c4281d3cd9479f5685770b6/datasets/3518b70979927e880d8b4fddba0c7569_academic_year"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Academic Year",
+                "showDescription": true,
+                "description": "Academic year shown across this page."
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 2,
+            "height": 1
           }
-         },
-         "displayName": "District"
         },
-        "label": {
-         "show": true
+        {
+          "widget": {
+            "name": "exec_attendance_rate_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "exec_district_ds",
+                  "fields": [
+                    {
+                      "name": "weighted_attendance_rate",
+                      "expression": "SUM(`attendance_rate` * `enrolled_count`) / NULLIF(SUM(`enrolled_count`), 0)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "weighted_attendance_rate",
+                  "displayName": "Attendance Rate"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Attendance Rate",
+                "showDescription": true,
+                "description": "Enrollment-weighted attendance rate across the selected district(s). Click a bar below to scope to one district."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "exec_assessment_avg_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "exec_district_ds",
+                  "fields": [
+                    {
+                      "name": "weighted_avg_assessment_pct",
+                      "expression": "SUM(`avg_assessment_pct` * `enrolled_count`) / NULLIF(SUM(`enrolled_count`), 0)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "weighted_avg_assessment_pct",
+                  "displayName": "Avg Assessment Score"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Avg Assessment Score",
+                "showDescription": true,
+                "description": "Enrollment-weighted mean normalized assessment score (0-1) across the selected district(s)."
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 3,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "exec_assessment_participation_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "exec_district_ds",
+                  "fields": [
+                    {
+                      "name": "weighted_assessment_participation_rate",
+                      "expression": "SUM(`assessment_participation_rate` * `enrolled_count`) / NULLIF(SUM(`enrolled_count`), 0)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "weighted_assessment_participation_rate",
+                  "displayName": "Assessment Participation"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Assessment Participation",
+                "showDescription": true,
+                "description": "Enrollment-weighted share of registered assessments actually sat."
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 3,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "exec_enrolled_students_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "exec_district_ds",
+                  "fields": [
+                    {
+                      "name": "sum(enrolled_count)",
+                      "expression": "SUM(`enrolled_count`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(enrolled_count)",
+                  "displayName": "Enrolled Students"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Enrolled Students",
+                "showDescription": true,
+                "description": "Distinct enrolled students, summed across the selected district(s)."
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 3,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "exec_attendance_gap_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "exec_district_ds",
+                  "fields": [
+                    {
+                      "name": "weighted_attendance_rate_gap_f_m",
+                      "expression": "SUM(`attendance_rate_gap_f_m` * `enrolled_count`) / NULLIF(SUM(`enrolled_count`), 0)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "weighted_attendance_rate_gap_f_m",
+                  "displayName": "Attendance Rate Gap (F-M)"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Attendance Rate Gap (F-M)",
+                "showDescription": true,
+                "description": "Enrollment-weighted female-minus-male attendance-rate gap across the selected district(s)."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 13,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "exec_assessment_gap_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "exec_district_ds",
+                  "fields": [
+                    {
+                      "name": "weighted_avg_assessment_pct_gap_f_m",
+                      "expression": "SUM(`avg_assessment_pct_gap_f_m` * `enrolled_count`) / NULLIF(SUM(`enrolled_count`), 0)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "weighted_avg_assessment_pct_gap_f_m",
+                  "displayName": "Assessment Score Gap (F-M)"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Assessment Score Gap (F-M)",
+                "showDescription": true,
+                "description": "Enrollment-weighted female-minus-male assessment-score gap across the selected district(s)."
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 13,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "exec_district_comparison_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "exec_district_ds",
+                  "fields": [
+                    {
+                      "name": "weighted_attendance_rate",
+                      "expression": "SUM(`attendance_rate` * `enrolled_count`) / NULLIF(SUM(`enrolled_count`), 0)"
+                    },
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "weighted_attendance_rate",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Attendance Rate"
+                },
+                "y": {
+                  "fieldName": "district_name",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "displayName": "District"
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "District Attendance Comparison",
+                "showDescription": true,
+                "description": "Attendance rate by district, selected academic year, highest first. Click a bar/dot to filter the other widgets sharing this data; click again to clear."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 12,
+            "height": 6
+          }
         }
-       },
-       "frame": {
-        "showTitle": true,
-        "title": "District Attendance Comparison",
-        "showDescription": true,
-        "description": "Attendance rate by district for the selected academic year, highest first."
-       }
-      }
-     },
-     "position": {
-      "x": 0,
-      "y": 7,
-      "width": 12,
-      "height": 6
-     }
+      ]
     }
-   ]
-  }
- ]
+  ]
 }

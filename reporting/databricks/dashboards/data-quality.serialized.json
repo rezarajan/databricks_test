@@ -1,14 +1,9 @@
 {
   "datasets": [
     {
-      "name": "dq_checks_by_layer_ds",
-      "displayName": "Checks by Layer",
-      "query": "SELECT layer,\n       COUNT(*) FILTER (WHERE status = 'fail') AS failed_checks,\n       COUNT(*) FILTER (WHERE status = 'warn') AS warned_checks\nFROM lakehouse.dq.rpt_dq_check_results\nGROUP BY layer\nORDER BY failed_checks DESC"
-    },
-    {
-      "name": "dq_injected_vs_found_ds",
-      "displayName": "Injected vs Found Defects",
-      "query": "SELECT defect_type,\n       SUM(injected_count) AS total_injected_defects,\n       SUM(found_count) AS total_found_defects\nFROM lakehouse.dq.dq_source_defect_summary\nGROUP BY defect_type\nORDER BY total_injected_defects DESC"
+      "name": "dq_checks_ds",
+      "displayName": "Non-Passing dbt Test Results",
+      "query": "SELECT node_name, layer, status, test_severity, failures, owner, model_refs\nFROM lakehouse.dq.rpt_dq_check_results\nWHERE status IN ('fail', 'warn')"
     },
     {
       "name": "dq_freshness_ds",
@@ -29,7 +24,7 @@
         {
           "widget": {
             "name": "dq_text",
-            "textbox_spec": "# Data Quality\n\ndbt test outcomes (`dq.check_results`), the injected-vs-found defect reconciliation (`dq.dq_source_defect_summary` -- ground-truth defects datagen injected vs. what silver/gold DQ flags actually caught) and source freshness, loaded by `quality/` after every `dbt build`. This page has no district/year filters: DQ results are platform-wide, not scoped to a viewer's district.\n\nHow to use: click a bar or legend entry to cross-filter the other charts on this page."
+            "textbox_spec": "# Data Quality\n\nThe by-layer bar, the failing-checks table and the counter below all share ONE dataset (`dq.check_results`, filtered to non-passing rows) so clicking a bar segment cross-filters the table and counter. Freshness and the run-summary trend read separate loader-owned tables and are not part of that cluster. This page has no district/year filters: DQ results are platform-wide.\n\nHow to use: click a bar segment (layer x status) to filter the table and counter to just that segment; click again to clear."
           },
           "position": {
             "x": 0,
@@ -45,15 +40,19 @@
               {
                 "name": "main_query",
                 "query": {
-                  "datasetName": "dq_checks_by_layer_ds",
+                  "datasetName": "dq_checks_ds",
                   "fields": [
                     {
                       "name": "layer",
                       "expression": "`layer`"
                     },
                     {
-                      "name": "sum(failed_checks)",
-                      "expression": "SUM(`failed_checks`)"
+                      "name": "sum(failures)",
+                      "expression": "SUM(`failures`)"
+                    },
+                    {
+                      "name": "status",
+                      "expression": "`status`"
                     }
                   ],
                   "disaggregated": false
@@ -72,21 +71,21 @@
                   "displayName": "Layer"
                 },
                 "y": {
-                  "fieldName": "sum(failed_checks)",
+                  "fieldName": "sum(failures)",
                   "scale": {
                     "type": "quantitative"
                   },
-                  "displayName": "Failed Checks"
+                  "displayName": "Failures"
                 },
                 "color": {
-                  "fieldName": "layer",
+                  "fieldName": "status",
                   "scale": {
                     "type": "categorical"
                   },
                   "legend": {
                     "position": "bottom"
                   },
-                  "displayName": "Layer"
+                  "displayName": "Status"
                 },
                 "label": {
                   "show": true
@@ -96,7 +95,7 @@
                 "showTitle": true,
                 "title": "Checks by Layer",
                 "showDescription": true,
-                "description": "Failed and warned dbt test counts per model layer (staging/silver/gold)."
+                "description": "Non-passing dbt test count per model layer, split by status. Click a bar/dot to filter the other widgets sharing this data; click again to clear."
               }
             }
           },
@@ -109,20 +108,16 @@
         },
         {
           "widget": {
-            "name": "dq_injected_vs_found_w",
+            "name": "dq_failing_count_w",
             "queries": [
               {
                 "name": "main_query",
                 "query": {
-                  "datasetName": "dq_injected_vs_found_ds",
+                  "datasetName": "dq_checks_ds",
                   "fields": [
                     {
-                      "name": "defect_type",
-                      "expression": "`defect_type`"
-                    },
-                    {
-                      "name": "sum(total_injected_defects)",
-                      "expression": "SUM(`total_injected_defects`)"
+                      "name": "failing_checks",
+                      "expression": "COUNT_IF(`status` = 'fail')"
                     }
                   ],
                   "disaggregated": false
@@ -130,48 +125,254 @@
               }
             ],
             "spec": {
-              "version": 3,
-              "widgetType": "bar",
+              "version": 2,
+              "widgetType": "counter",
               "encodings": {
-                "x": {
-                  "fieldName": "defect_type",
-                  "scale": {
-                    "type": "categorical"
-                  },
-                  "displayName": "Defect Type"
-                },
-                "y": {
-                  "fieldName": "sum(total_injected_defects)",
-                  "scale": {
-                    "type": "quantitative"
-                  },
-                  "displayName": "Injected"
-                },
-                "color": {
-                  "fieldName": "defect_type",
-                  "scale": {
-                    "type": "categorical"
-                  },
-                  "legend": {
-                    "position": "bottom"
-                  },
-                  "displayName": "Defect Type"
-                },
-                "label": {
-                  "show": true
+                "value": {
+                  "fieldName": "failing_checks",
+                  "displayName": "Failing Checks"
                 }
               },
               "frame": {
                 "showTitle": true,
-                "title": "Injected vs Found Defects",
+                "title": "Failing Checks",
                 "showDescription": true,
-                "description": "Ground-truth injected defect counts (datagen) vs. defects actually surfaced by silver/gold DQ flags, by defect type."
+                "description": "Count of checks currently at fail severity across the selected layer/status."
               }
             }
           },
           "position": {
             "x": 6,
             "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "dq_checks_table_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "dq_checks_ds",
+                  "fields": [
+                    {
+                      "name": "node_name",
+                      "expression": "`node_name`"
+                    },
+                    {
+                      "name": "layer",
+                      "expression": "`layer`"
+                    },
+                    {
+                      "name": "status",
+                      "expression": "`status`"
+                    },
+                    {
+                      "name": "test_severity",
+                      "expression": "`test_severity`"
+                    },
+                    {
+                      "name": "failures",
+                      "expression": "`failures`"
+                    },
+                    {
+                      "name": "owner",
+                      "expression": "`owner`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "node_name",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100001,
+                    "title": "Test/Model",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Test/Model"
+                  },
+                  {
+                    "fieldName": "layer",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100002,
+                    "title": "Layer",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Layer"
+                  },
+                  {
+                    "fieldName": "status",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100003,
+                    "title": "Status",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Status"
+                  },
+                  {
+                    "fieldName": "test_severity",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100004,
+                    "title": "Severity",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Severity"
+                  },
+                  {
+                    "fieldName": "failures",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "integer",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100005,
+                    "title": "Failures",
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Failures",
+                    "numberFormat": "0"
+                  },
+                  {
+                    "fieldName": "owner",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100006,
+                    "title": "Owner",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Owner"
+                  }
+                ]
+              },
+              "invisibleColumns": [],
+              "allowHTMLByDefault": false,
+              "itemsPerPage": 25,
+              "paginationSize": "default",
+              "condensed": true,
+              "withRowNumber": false,
+              "frame": {
+                "showTitle": true,
+                "title": "Non-Passing Checks",
+                "showDescription": true,
+                "description": "One row per non-passing dbt test result. Shares its dataset with the bar above -- click a bar segment to filter this table."
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 5,
             "width": 6,
             "height": 6
           }
@@ -333,13 +534,13 @@
                 "showTitle": true,
                 "title": "Source Freshness",
                 "showDescription": true,
-                "description": "Bronze source table freshness vs. dbt source freshness thresholds."
+                "description": "Bronze source table freshness vs. dbt source freshness thresholds. Own dataset."
               }
             }
           },
           "position": {
             "x": 0,
-            "y": 8,
+            "y": 11,
             "width": 6,
             "height": 6
           }
@@ -389,13 +590,13 @@
                 "showTitle": true,
                 "title": "Run Summary Trend",
                 "showDescription": true,
-                "description": "Passed/warned/failed dbt test counts across recent quality-loader runs."
+                "description": "Passed/warned/failed dbt test counts across recent quality-loader runs. Own dataset."
               }
             }
           },
           "position": {
             "x": 6,
-            "y": 8,
+            "y": 11,
             "width": 6,
             "height": 6
           }

@@ -1,783 +1,549 @@
 {
- "datasets": [
-  {
-   "name": "district_ops_attendance_rate_ds",
-   "displayName": "District Attendance Rate (selected year)",
-   "query": "SELECT district_name, academic_year, MAX(attendance_rate) AS attendance_rate_headline\nFROM lakehouse.gold.mart_metrics_attendance_district\nWHERE academic_year = :academic_year\nGROUP BY district_name, academic_year",
-   "parameters": [
+  "datasets": [
     {
-     "displayName": "academic_year",
-     "keyword": "academic_year",
-     "dataType": "STRING",
-     "defaultSelection": {
-      "values": {
-       "dataType": "STRING",
-       "values": [
+      "name": "district_ops_school_ds",
+      "displayName": "School Attendance & Assessment Metrics (selected year)",
+      "query": "SELECT school_id, school_name, district_id, district_name, academic_year, enrolled_count,\n       present_count, absent_count, attendance_rate, chronic_absentee_rate,\n       assessment_participation_rate, avg_assessment_pct\nFROM lakehouse.gold.mart_metrics_attendance_school\nWHERE academic_year = :academic_year",
+      "parameters": [
         {
-         "value": "2026"
+          "displayName": "academic_year",
+          "keyword": "academic_year",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "2026"
+                }
+              ]
+            }
+          }
         }
-       ]
-      }
-     }
-    }
-   ]
-  },
-  {
-   "name": "district_ops_daily_trend_ds",
-   "displayName": "District Daily Attendance Trend",
-   "query": "SELECT attendance_date, district_name,\n       SUM(present_count) * 1.0 / NULLIF(SUM(recorded_count), 0) AS attendance_rate_pct\nFROM lakehouse.gold.agg_attendance_district_daily\nGROUP BY attendance_date, district_name\nORDER BY attendance_date"
-  },
-  {
-   "name": "district_ops_school_leaderboard_ds",
-   "displayName": "School Leaderboard (selected year)",
-   "query": "SELECT school_name, district_name, academic_year,\n       MAX(attendance_rate) AS attendance_rate_headline,\n       MAX(avg_assessment_pct) AS avg_assessment_pct_headline\nFROM lakehouse.gold.mart_metrics_attendance_school\nWHERE academic_year = :academic_year\nGROUP BY school_name, district_name, academic_year\nORDER BY attendance_rate_headline DESC\nLIMIT 100",
-   "parameters": [
+      ]
+    },
     {
-     "displayName": "academic_year",
-     "keyword": "academic_year",
-     "dataType": "STRING",
-     "defaultSelection": {
-      "values": {
-       "dataType": "STRING",
-       "values": [
+      "name": "district_ops_daily_trend_ds",
+      "displayName": "District Daily Attendance Trend",
+      "query": "SELECT attendance_date, district_name,\n       SUM(present_count) * 1.0 / NULLIF(SUM(recorded_count), 0) AS attendance_rate_pct\nFROM lakehouse.gold.agg_attendance_district_daily\nGROUP BY attendance_date, district_name\nORDER BY attendance_date"
+    }
+  ],
+  "pages": [
+    {
+      "name": "main",
+      "displayName": "District Operations",
+      "layout": [
         {
-         "value": "2026"
-        }
-       ]
-      }
-     }
-    }
-   ]
-  },
-  {
-   "name": "district_ops_chronic_absenteeism_ds",
-   "displayName": "Chronic Absenteeism by School (selected year)",
-   "query": "SELECT school_name, district_name, academic_year,\n       MAX(chronic_absentee_rate) AS chronic_absentee_rate_headline\nFROM lakehouse.gold.mart_metrics_attendance_school\nWHERE academic_year = :academic_year\nGROUP BY school_name, district_name, academic_year\nORDER BY chronic_absentee_rate_headline DESC\nLIMIT 100",
-   "parameters": [
-    {
-     "displayName": "academic_year",
-     "keyword": "academic_year",
-     "dataType": "STRING",
-     "defaultSelection": {
-      "values": {
-       "dataType": "STRING",
-       "values": [
-        {
-         "value": "2026"
-        }
-       ]
-      }
-     }
-    }
-   ]
-  }
- ],
- "pages": [
-  {
-   "name": "main",
-   "displayName": "District Operations",
-   "layout": [
-    {
-     "widget": {
-      "name": "district_ops_text",
-      "textbox_spec": "# District Operations\n\nRow-level security, provable -- every mart on this page carries a Unity Catalog row filter (`macros/row_filters.sql`) keyed off `gold.access_scope`. Open this same dashboard as a district-supervisor service principal and only that district's rows appear -- the warehouse enforces it via viewer credentials, not a dashboard filter.\n\nHow to use: pick a district and/or academic year in the filters below to cross-filter every chart, counter and table on this page; click a bar, line series or legend entry to drill the rest of the page to that value."
-     },
-     "position": {
-      "x": 0,
-      "y": 0,
-      "width": 12,
-      "height": 2
-     }
-    },
-    {
-     "widget": {
-      "name": "district_ops_district_filter",
-      "queries": [
-       {
-        "name": "dashboards/386439a7a45571bb0f7070d63cb55ff1/datasets/f5b97f34e16f18976164c83b89683615_district_name",
-        "query": {
-         "datasetName": "district_ops_attendance_rate_ds",
-         "fields": [
-          {
-           "name": "district_name",
-           "expression": "`district_name`"
+          "widget": {
+            "name": "district_ops_text",
+            "textbox_spec": "# District Operations\n\nRow-level security, provable -- every mart here carries a Unity Catalog row filter keyed off `gold.access_scope`; a district-supervisor service principal sees only their own rows. The school leaderboard bar, the chronic-absenteeism table and the 2 counters below all share ONE dataset (`gold.mart_metrics_attendance_school`) -- click a school bar to cross-filter the table and counters to that school. The daily-trend line reads a different grain (district x day) and is filter-bound instead.\n\nHow to use: pick a district and/or academic year in the filters below to scope every widget on this page. Then click a bar or scatter point to cross-filter every OTHER widget built on that SAME underlying dataset (product semantics: cross-filtering only propagates between widgets sharing one dataset, and only bar/scatter charts emit a click-filter) -- click the same mark again to clear."
           },
-          {
-           "name": "district_name_associativity",
-           "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
           }
-         ],
-         "disaggregated": false
-        }
-       },
-       {
-        "name": "dashboards/386439a7a45571bb0f7070d63cb55ff1/datasets/ca13d3349cf9b319fe2c138d9fd136d0_district_name",
-        "query": {
-         "datasetName": "district_ops_daily_trend_ds",
-         "fields": [
-          {
-           "name": "district_name",
-           "expression": "`district_name`"
-          },
-          {
-           "name": "district_name_associativity",
-           "expression": "COUNT_IF(`associative_filter_predicate_group`)"
-          }
-         ],
-         "disaggregated": false
-        }
-       },
-       {
-        "name": "dashboards/386439a7a45571bb0f7070d63cb55ff1/datasets/4d80db30ae65ac055805693e7bae0478_district_name",
-        "query": {
-         "datasetName": "district_ops_school_leaderboard_ds",
-         "fields": [
-          {
-           "name": "district_name",
-           "expression": "`district_name`"
-          },
-          {
-           "name": "district_name_associativity",
-           "expression": "COUNT_IF(`associative_filter_predicate_group`)"
-          }
-         ],
-         "disaggregated": false
-        }
-       },
-       {
-        "name": "dashboards/386439a7a45571bb0f7070d63cb55ff1/datasets/3abf149eed9fdb843d148eb9f75e7c7c_district_name",
-        "query": {
-         "datasetName": "district_ops_chronic_absenteeism_ds",
-         "fields": [
-          {
-           "name": "district_name",
-           "expression": "`district_name`"
-          },
-          {
-           "name": "district_name_associativity",
-           "expression": "COUNT_IF(`associative_filter_predicate_group`)"
-          }
-         ],
-         "disaggregated": false
-        }
-       }
-      ],
-      "spec": {
-       "version": 2,
-       "widgetType": "filter-multi-select",
-       "encodings": {
-        "fields": [
-         {
-          "fieldName": "district_name",
-          "displayName": "district_name",
-          "queryName": "dashboards/386439a7a45571bb0f7070d63cb55ff1/datasets/f5b97f34e16f18976164c83b89683615_district_name"
-         },
-         {
-          "fieldName": "district_name",
-          "displayName": "district_name",
-          "queryName": "dashboards/386439a7a45571bb0f7070d63cb55ff1/datasets/ca13d3349cf9b319fe2c138d9fd136d0_district_name"
-         },
-         {
-          "fieldName": "district_name",
-          "displayName": "district_name",
-          "queryName": "dashboards/386439a7a45571bb0f7070d63cb55ff1/datasets/4d80db30ae65ac055805693e7bae0478_district_name"
-         },
-         {
-          "fieldName": "district_name",
-          "displayName": "district_name",
-          "queryName": "dashboards/386439a7a45571bb0f7070d63cb55ff1/datasets/3abf149eed9fdb843d148eb9f75e7c7c_district_name"
-         }
-        ]
-       },
-       "frame": {
-        "showTitle": true,
-        "title": "District",
-        "showDescription": true,
-        "description": "Filter every chart and table by district."
-       }
-      }
-     },
-     "position": {
-      "x": 0,
-      "y": 2,
-      "width": 4,
-      "height": 1
-     }
-    },
-    {
-     "widget": {
-      "name": "district_ops_year_filter",
-      "queries": [
-       {
-        "name": "parameter_dashboards/386439a7a45571bb0f7070d63cb55ff1/datasets/f5b97f34e16f18976164c83b89683615_academic_year",
-        "query": {
-         "datasetName": "district_ops_attendance_rate_ds",
-         "parameters": [
-          {
-           "name": "academic_year",
-           "keyword": "academic_year"
-          }
-         ],
-         "disaggregated": false
-        }
-       },
-       {
-        "name": "parameter_dashboards/386439a7a45571bb0f7070d63cb55ff1/datasets/ca13d3349cf9b319fe2c138d9fd136d0_academic_year",
-        "query": {
-         "datasetName": "district_ops_daily_trend_ds",
-         "parameters": [
-          {
-           "name": "academic_year",
-           "keyword": "academic_year"
-          }
-         ],
-         "disaggregated": false
-        }
-       },
-       {
-        "name": "parameter_dashboards/386439a7a45571bb0f7070d63cb55ff1/datasets/4d80db30ae65ac055805693e7bae0478_academic_year",
-        "query": {
-         "datasetName": "district_ops_school_leaderboard_ds",
-         "parameters": [
-          {
-           "name": "academic_year",
-           "keyword": "academic_year"
-          }
-         ],
-         "disaggregated": false
-        }
-       },
-       {
-        "name": "parameter_dashboards/386439a7a45571bb0f7070d63cb55ff1/datasets/3abf149eed9fdb843d148eb9f75e7c7c_academic_year",
-        "query": {
-         "datasetName": "district_ops_chronic_absenteeism_ds",
-         "parameters": [
-          {
-           "name": "academic_year",
-           "keyword": "academic_year"
-          }
-         ],
-         "disaggregated": false
-        }
-       }
-      ],
-      "spec": {
-       "version": 2,
-       "widgetType": "filter-single-select",
-       "encodings": {
-        "fields": [
-         {
-          "parameterName": "academic_year",
-          "queryName": "parameter_dashboards/386439a7a45571bb0f7070d63cb55ff1/datasets/f5b97f34e16f18976164c83b89683615_academic_year"
-         },
-         {
-          "parameterName": "academic_year",
-          "queryName": "parameter_dashboards/386439a7a45571bb0f7070d63cb55ff1/datasets/ca13d3349cf9b319fe2c138d9fd136d0_academic_year"
-         },
-         {
-          "parameterName": "academic_year",
-          "queryName": "parameter_dashboards/386439a7a45571bb0f7070d63cb55ff1/datasets/4d80db30ae65ac055805693e7bae0478_academic_year"
-         },
-         {
-          "parameterName": "academic_year",
-          "queryName": "parameter_dashboards/386439a7a45571bb0f7070d63cb55ff1/datasets/3abf149eed9fdb843d148eb9f75e7c7c_academic_year"
-         }
-        ]
-       },
-       "frame": {
-        "showTitle": true,
-        "title": "Academic Year",
-        "showDescription": true,
-        "description": "Academic year shown across this page's metrics."
-       }
-      }
-     },
-     "position": {
-      "x": 4,
-      "y": 2,
-      "width": 2,
-      "height": 1
-     }
-    },
-    {
-     "widget": {
-      "name": "district_ops_attendance_rate_w",
-      "queries": [
-       {
-        "name": "main_query",
-        "query": {
-         "datasetName": "district_ops_attendance_rate_ds",
-         "fields": [
-          {
-           "name": "sum(attendance_rate_headline)",
-           "expression": "SUM(`attendance_rate_headline`)"
-          }
-         ],
-         "disaggregated": false
-        }
-       }
-      ],
-      "spec": {
-       "version": 2,
-       "widgetType": "counter",
-       "encodings": {
-        "value": {
-         "fieldName": "sum(attendance_rate_headline)",
-         "displayName": "Attendance Rate"
-        }
-       },
-       "frame": {
-        "showTitle": true,
-        "title": "Attendance Rate",
-        "showDescription": true,
-        "description": "District attendance rate, selected academic year (filter to one district for a single value)."
-       }
-      }
-     },
-     "position": {
-      "x": 0,
-      "y": 3,
-      "width": 3,
-      "height": 6
-     }
-    },
-    {
-     "widget": {
-      "name": "district_ops_daily_trend_w",
-      "queries": [
-       {
-        "name": "main_query",
-        "query": {
-         "datasetName": "district_ops_daily_trend_ds",
-         "fields": [
-          {
-           "name": "attendance_date",
-           "expression": "`attendance_date`"
-          },
-          {
-           "name": "avg(attendance_rate_pct)",
-           "expression": "AVG(`attendance_rate_pct`)"
-          },
-          {
-           "name": "district_name",
-           "expression": "`district_name`"
-          }
-         ],
-         "disaggregated": false
-        }
-       }
-      ],
-      "spec": {
-       "version": 3,
-       "widgetType": "line",
-       "encodings": {
-        "x": {
-         "fieldName": "attendance_date",
-         "scale": {
-          "type": "temporal"
-         },
-         "displayName": "Attendance Date"
         },
-        "y": {
-         "fieldName": "avg(attendance_rate_pct)",
-         "scale": {
-          "type": "quantitative"
-         },
-         "displayName": "Attendance Rate"
+        {
+          "widget": {
+            "name": "district_ops_district_filter",
+            "queries": [
+              {
+                "name": "dashboards/386439a7a45571bb0f7070d63cb55ff1/datasets/640c9373b939e1b218b4097cc191f128_district_name",
+                "query": {
+                  "datasetName": "district_ops_school_ds",
+                  "fields": [
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "district_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/386439a7a45571bb0f7070d63cb55ff1/datasets/ca13d3349cf9b319fe2c138d9fd136d0_district_name",
+                "query": {
+                  "datasetName": "district_ops_daily_trend_ds",
+                  "fields": [
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "district_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "district_name",
+                    "displayName": "district_name",
+                    "queryName": "dashboards/386439a7a45571bb0f7070d63cb55ff1/datasets/640c9373b939e1b218b4097cc191f128_district_name"
+                  },
+                  {
+                    "fieldName": "district_name",
+                    "displayName": "district_name",
+                    "queryName": "dashboards/386439a7a45571bb0f7070d63cb55ff1/datasets/ca13d3349cf9b319fe2c138d9fd136d0_district_name"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "District",
+                "showDescription": true,
+                "description": "Filter every widget by district."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 4,
+            "height": 1
+          }
         },
-        "color": {
-         "fieldName": "district_name",
-         "scale": {
-          "type": "categorical"
-         },
-         "legend": {
-          "position": "bottom"
-         },
-         "displayName": "District"
-        }
-       },
-       "frame": {
-        "showTitle": true,
-        "title": "District Daily Attendance Trend",
-        "showDescription": true,
-        "description": "Daily attendance rate per district over the full history."
-       }
-      }
-     },
-     "position": {
-      "x": 3,
-      "y": 3,
-      "width": 9,
-      "height": 6
-     }
-    },
-    {
-     "widget": {
-      "name": "district_ops_school_leaderboard_w",
-      "queries": [
-       {
-        "name": "main_query",
-        "query": {
-         "datasetName": "district_ops_school_leaderboard_ds",
-         "fields": [
-          {
-           "name": "school_name",
-           "expression": "`school_name`"
+        {
+          "widget": {
+            "name": "district_ops_year_filter",
+            "queries": [
+              {
+                "name": "parameter_dashboards/386439a7a45571bb0f7070d63cb55ff1/datasets/640c9373b939e1b218b4097cc191f128_academic_year",
+                "query": {
+                  "datasetName": "district_ops_school_ds",
+                  "parameters": [
+                    {
+                      "name": "academic_year",
+                      "keyword": "academic_year"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "parameterName": "academic_year",
+                    "queryName": "parameter_dashboards/386439a7a45571bb0f7070d63cb55ff1/datasets/640c9373b939e1b218b4097cc191f128_academic_year"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Academic Year",
+                "showDescription": true,
+                "description": "Academic year for the leaderboard, table and counters."
+              }
+            }
           },
-          {
-           "name": "district_name",
-           "expression": "`district_name`"
-          },
-          {
-           "name": "academic_year",
-           "expression": "`academic_year`"
-          },
-          {
-           "name": "attendance_rate_headline",
-           "expression": "`attendance_rate_headline`"
-          },
-          {
-           "name": "avg_assessment_pct_headline",
-           "expression": "`avg_assessment_pct_headline`"
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 2,
+            "height": 1
           }
-         ],
-         "disaggregated": true
-        }
-       }
-      ],
-      "spec": {
-       "version": 1,
-       "widgetType": "table",
-       "encodings": {
-        "columns": [
-         {
-          "fieldName": "school_name",
-          "booleanValues": [
-           "false",
-           "true"
-          ],
-          "imageUrlTemplate": "{{ @ }}",
-          "imageTitleTemplate": "{{ @ }}",
-          "imageWidth": "",
-          "imageHeight": "",
-          "linkUrlTemplate": "{{ @ }}",
-          "linkTextTemplate": "{{ @ }}",
-          "linkTitleTemplate": "{{ @ }}",
-          "linkOpenInNewTab": true,
-          "type": "string",
-          "displayAs": "string",
-          "visible": true,
-          "order": 100001,
-          "title": "School Name",
-          "allowSearch": false,
-          "alignContent": "left",
-          "allowHTML": false,
-          "highlightLinks": false,
-          "useMonospaceFont": false,
-          "preserveWhitespace": false,
-          "displayName": "School Name"
-         },
-         {
-          "fieldName": "district_name",
-          "booleanValues": [
-           "false",
-           "true"
-          ],
-          "imageUrlTemplate": "{{ @ }}",
-          "imageTitleTemplate": "{{ @ }}",
-          "imageWidth": "",
-          "imageHeight": "",
-          "linkUrlTemplate": "{{ @ }}",
-          "linkTextTemplate": "{{ @ }}",
-          "linkTitleTemplate": "{{ @ }}",
-          "linkOpenInNewTab": true,
-          "type": "string",
-          "displayAs": "string",
-          "visible": true,
-          "order": 100002,
-          "title": "District",
-          "allowSearch": false,
-          "alignContent": "left",
-          "allowHTML": false,
-          "highlightLinks": false,
-          "useMonospaceFont": false,
-          "preserveWhitespace": false,
-          "displayName": "District"
-         },
-         {
-          "fieldName": "academic_year",
-          "booleanValues": [
-           "false",
-           "true"
-          ],
-          "imageUrlTemplate": "{{ @ }}",
-          "imageTitleTemplate": "{{ @ }}",
-          "imageWidth": "",
-          "imageHeight": "",
-          "linkUrlTemplate": "{{ @ }}",
-          "linkTextTemplate": "{{ @ }}",
-          "linkTitleTemplate": "{{ @ }}",
-          "linkOpenInNewTab": true,
-          "type": "string",
-          "displayAs": "string",
-          "visible": true,
-          "order": 100003,
-          "title": "Academic Year",
-          "allowSearch": false,
-          "alignContent": "left",
-          "allowHTML": false,
-          "highlightLinks": false,
-          "useMonospaceFont": false,
-          "preserveWhitespace": false,
-          "displayName": "Academic Year"
-         },
-         {
-          "fieldName": "attendance_rate_headline",
-          "booleanValues": [
-           "false",
-           "true"
-          ],
-          "imageUrlTemplate": "{{ @ }}",
-          "imageTitleTemplate": "{{ @ }}",
-          "imageWidth": "",
-          "imageHeight": "",
-          "linkUrlTemplate": "{{ @ }}",
-          "linkTextTemplate": "{{ @ }}",
-          "linkTitleTemplate": "{{ @ }}",
-          "linkOpenInNewTab": true,
-          "type": "decimal",
-          "displayAs": "number",
-          "visible": true,
-          "order": 100004,
-          "title": "Attendance Rate",
-          "allowSearch": false,
-          "alignContent": "right",
-          "allowHTML": false,
-          "highlightLinks": false,
-          "useMonospaceFont": false,
-          "preserveWhitespace": false,
-          "displayName": "Attendance Rate",
-          "numberFormat": "0.00"
-         },
-         {
-          "fieldName": "avg_assessment_pct_headline",
-          "booleanValues": [
-           "false",
-           "true"
-          ],
-          "imageUrlTemplate": "{{ @ }}",
-          "imageTitleTemplate": "{{ @ }}",
-          "imageWidth": "",
-          "imageHeight": "",
-          "linkUrlTemplate": "{{ @ }}",
-          "linkTextTemplate": "{{ @ }}",
-          "linkTitleTemplate": "{{ @ }}",
-          "linkOpenInNewTab": true,
-          "type": "decimal",
-          "displayAs": "number",
-          "visible": true,
-          "order": 100005,
-          "title": "Avg Assessment Score",
-          "allowSearch": false,
-          "alignContent": "right",
-          "allowHTML": false,
-          "highlightLinks": false,
-          "useMonospaceFont": false,
-          "preserveWhitespace": false,
-          "displayName": "Avg Assessment Score",
-          "numberFormat": "0.00"
-         }
-        ]
-       },
-       "invisibleColumns": [],
-       "allowHTMLByDefault": false,
-       "itemsPerPage": 25,
-       "paginationSize": "default",
-       "condensed": true,
-       "withRowNumber": false,
-       "frame": {
-        "showTitle": true,
-        "title": "School Leaderboard (Within District)",
-        "showDescription": true,
-        "description": "Schools ranked by attendance rate, selected academic year."
-       }
-      }
-     },
-     "position": {
-      "x": 0,
-      "y": 9,
-      "width": 6,
-      "height": 6
-     }
-    },
-    {
-     "widget": {
-      "name": "district_ops_chronic_absenteeism_w",
-      "queries": [
-       {
-        "name": "main_query",
-        "query": {
-         "datasetName": "district_ops_chronic_absenteeism_ds",
-         "fields": [
-          {
-           "name": "school_name",
-           "expression": "`school_name`"
+        },
+        {
+          "widget": {
+            "name": "district_ops_attendance_rate_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "district_ops_school_ds",
+                  "fields": [
+                    {
+                      "name": "weighted_attendance_rate",
+                      "expression": "SUM(`attendance_rate` * `enrolled_count`) / NULLIF(SUM(`enrolled_count`), 0)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "weighted_attendance_rate",
+                  "displayName": "Attendance Rate"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Attendance Rate",
+                "showDescription": true,
+                "description": "Enrollment-weighted attendance rate across the selected school(s)/district(s)."
+              }
+            }
           },
-          {
-           "name": "district_name",
-           "expression": "`district_name`"
-          },
-          {
-           "name": "academic_year",
-           "expression": "`academic_year`"
-          },
-          {
-           "name": "chronic_absentee_rate_headline",
-           "expression": "`chronic_absentee_rate_headline`"
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 3,
+            "height": 4
           }
-         ],
-         "disaggregated": true
+        },
+        {
+          "widget": {
+            "name": "district_ops_assessment_avg_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "district_ops_school_ds",
+                  "fields": [
+                    {
+                      "name": "weighted_avg_assessment_pct",
+                      "expression": "SUM(`avg_assessment_pct` * `enrolled_count`) / NULLIF(SUM(`enrolled_count`), 0)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "weighted_avg_assessment_pct",
+                  "displayName": "Avg Assessment Score"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Avg Assessment Score",
+                "showDescription": true,
+                "description": "Enrollment-weighted average assessment score across the selected school(s)/district(s)."
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 3,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "district_ops_school_leaderboard_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "district_ops_school_ds",
+                  "fields": [
+                    {
+                      "name": "weighted_attendance_rate",
+                      "expression": "SUM(`attendance_rate` * `enrolled_count`) / NULLIF(SUM(`enrolled_count`), 0)"
+                    },
+                    {
+                      "name": "school_name",
+                      "expression": "`school_name`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "weighted_attendance_rate",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Attendance Rate"
+                },
+                "y": {
+                  "fieldName": "school_name",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "displayName": "School"
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "School Leaderboard",
+                "showDescription": true,
+                "description": "Schools ranked by attendance rate, selected academic year, highest first. Click a bar/dot to filter the other widgets sharing this data; click again to clear."
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 3,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "district_ops_chronic_absenteeism_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "district_ops_school_ds",
+                  "fields": [
+                    {
+                      "name": "school_name",
+                      "expression": "`school_name`"
+                    },
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "academic_year",
+                      "expression": "`academic_year`"
+                    },
+                    {
+                      "name": "chronic_absentee_rate",
+                      "expression": "`chronic_absentee_rate`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "school_name",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100001,
+                    "title": "School Name",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "School Name"
+                  },
+                  {
+                    "fieldName": "district_name",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100002,
+                    "title": "District",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "District"
+                  },
+                  {
+                    "fieldName": "academic_year",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100003,
+                    "title": "Academic Year",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Academic Year"
+                  },
+                  {
+                    "fieldName": "chronic_absentee_rate",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "decimal",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100004,
+                    "title": "Chronic Absenteeism Rate",
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Chronic Absenteeism Rate",
+                    "numberFormat": "0.00"
+                  }
+                ]
+              },
+              "invisibleColumns": [],
+              "allowHTMLByDefault": false,
+              "itemsPerPage": 25,
+              "paginationSize": "default",
+              "condensed": true,
+              "withRowNumber": false,
+              "frame": {
+                "showTitle": true,
+                "title": "Chronic Absenteeism by School",
+                "showDescription": true,
+                "description": "Chronic-absenteeism rate per school, selected academic year. Shares its dataset with the leaderboard bar -- click a bar to filter this table."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "district_ops_daily_trend_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "district_ops_daily_trend_ds",
+                  "fields": [
+                    {
+                      "name": "attendance_date",
+                      "expression": "`attendance_date`"
+                    },
+                    {
+                      "name": "avg(attendance_rate_pct)",
+                      "expression": "AVG(`attendance_rate_pct`)"
+                    },
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "attendance_date",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Attendance Date"
+                },
+                "y": {
+                  "fieldName": "avg(attendance_rate_pct)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Attendance Rate"
+                },
+                "color": {
+                  "fieldName": "district_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "legend": {
+                    "position": "bottom"
+                  },
+                  "displayName": "District"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "District Daily Attendance Trend",
+                "showDescription": true,
+                "description": "Daily attendance rate per district over the full history. Own dataset (different grain) -- filter-bound to the District/Year selectors above, not click-cross-filterable from the leaderboard bar."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 13,
+            "width": 12,
+            "height": 6
+          }
         }
-       }
-      ],
-      "spec": {
-       "version": 1,
-       "widgetType": "table",
-       "encodings": {
-        "columns": [
-         {
-          "fieldName": "school_name",
-          "booleanValues": [
-           "false",
-           "true"
-          ],
-          "imageUrlTemplate": "{{ @ }}",
-          "imageTitleTemplate": "{{ @ }}",
-          "imageWidth": "",
-          "imageHeight": "",
-          "linkUrlTemplate": "{{ @ }}",
-          "linkTextTemplate": "{{ @ }}",
-          "linkTitleTemplate": "{{ @ }}",
-          "linkOpenInNewTab": true,
-          "type": "string",
-          "displayAs": "string",
-          "visible": true,
-          "order": 100001,
-          "title": "School Name",
-          "allowSearch": false,
-          "alignContent": "left",
-          "allowHTML": false,
-          "highlightLinks": false,
-          "useMonospaceFont": false,
-          "preserveWhitespace": false,
-          "displayName": "School Name"
-         },
-         {
-          "fieldName": "district_name",
-          "booleanValues": [
-           "false",
-           "true"
-          ],
-          "imageUrlTemplate": "{{ @ }}",
-          "imageTitleTemplate": "{{ @ }}",
-          "imageWidth": "",
-          "imageHeight": "",
-          "linkUrlTemplate": "{{ @ }}",
-          "linkTextTemplate": "{{ @ }}",
-          "linkTitleTemplate": "{{ @ }}",
-          "linkOpenInNewTab": true,
-          "type": "string",
-          "displayAs": "string",
-          "visible": true,
-          "order": 100002,
-          "title": "District",
-          "allowSearch": false,
-          "alignContent": "left",
-          "allowHTML": false,
-          "highlightLinks": false,
-          "useMonospaceFont": false,
-          "preserveWhitespace": false,
-          "displayName": "District"
-         },
-         {
-          "fieldName": "academic_year",
-          "booleanValues": [
-           "false",
-           "true"
-          ],
-          "imageUrlTemplate": "{{ @ }}",
-          "imageTitleTemplate": "{{ @ }}",
-          "imageWidth": "",
-          "imageHeight": "",
-          "linkUrlTemplate": "{{ @ }}",
-          "linkTextTemplate": "{{ @ }}",
-          "linkTitleTemplate": "{{ @ }}",
-          "linkOpenInNewTab": true,
-          "type": "string",
-          "displayAs": "string",
-          "visible": true,
-          "order": 100003,
-          "title": "Academic Year",
-          "allowSearch": false,
-          "alignContent": "left",
-          "allowHTML": false,
-          "highlightLinks": false,
-          "useMonospaceFont": false,
-          "preserveWhitespace": false,
-          "displayName": "Academic Year"
-         },
-         {
-          "fieldName": "chronic_absentee_rate_headline",
-          "booleanValues": [
-           "false",
-           "true"
-          ],
-          "imageUrlTemplate": "{{ @ }}",
-          "imageTitleTemplate": "{{ @ }}",
-          "imageWidth": "",
-          "imageHeight": "",
-          "linkUrlTemplate": "{{ @ }}",
-          "linkTextTemplate": "{{ @ }}",
-          "linkTitleTemplate": "{{ @ }}",
-          "linkOpenInNewTab": true,
-          "type": "decimal",
-          "displayAs": "number",
-          "visible": true,
-          "order": 100004,
-          "title": "Chronic Absenteeism Rate",
-          "allowSearch": false,
-          "alignContent": "right",
-          "allowHTML": false,
-          "highlightLinks": false,
-          "useMonospaceFont": false,
-          "preserveWhitespace": false,
-          "displayName": "Chronic Absenteeism Rate",
-          "numberFormat": "0.00"
-         }
-        ]
-       },
-       "invisibleColumns": [],
-       "allowHTMLByDefault": false,
-       "itemsPerPage": 25,
-       "paginationSize": "default",
-       "condensed": true,
-       "withRowNumber": false,
-       "frame": {
-        "showTitle": true,
-        "title": "Chronic Absenteeism by School",
-        "showDescription": true,
-        "description": "Chronic-absenteeism rate per school, selected academic year."
-       }
-      }
-     },
-     "position": {
-      "x": 6,
-      "y": 9,
-      "width": 6,
-      "height": 6
-     }
+      ]
     }
-   ]
-  }
- ]
+  ]
 }

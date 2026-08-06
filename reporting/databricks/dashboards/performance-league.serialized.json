@@ -1,53 +1,9 @@
 {
   "datasets": [
     {
-      "name": "league_top20_ds",
-      "displayName": "National Top 20 (selected year)",
-      "query": "SELECT national_rank, school_name, district_name, school_type, school_profile,\n       composite_score, percentile, has_active_intervention\nFROM lakehouse.gold.mart_school_rankings\nWHERE academic_year = :academic_year AND national_rank <= 20\nORDER BY national_rank ASC\nLIMIT 20",
-      "parameters": [
-        {
-          "displayName": "academic_year",
-          "keyword": "academic_year",
-          "dataType": "STRING",
-          "defaultSelection": {
-            "values": {
-              "dataType": "STRING",
-              "values": [
-                {
-                  "value": "2026"
-                }
-              ]
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "league_bottom10_ds",
-      "displayName": "National Bottom 10 (selected year)",
-      "query": "SELECT national_rank, school_name, district_name, school_type, school_profile,\n       composite_score, percentile, has_active_intervention\nFROM lakehouse.gold.mart_school_rankings\nWHERE academic_year = :academic_year\nORDER BY national_rank DESC\nLIMIT 10",
-      "parameters": [
-        {
-          "displayName": "academic_year",
-          "keyword": "academic_year",
-          "dataType": "STRING",
-          "defaultSelection": {
-            "values": {
-              "dataType": "STRING",
-              "values": [
-                {
-                  "value": "2026"
-                }
-              ]
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "league_scatter_ds",
-      "displayName": "Composite Score vs Rank (selected year)",
-      "query": "SELECT school_name, district_name, school_profile, composite_score, national_rank, enrolled_count\nFROM lakehouse.gold.mart_school_rankings\nWHERE academic_year = :academic_year\nORDER BY national_rank ASC\nLIMIT 500",
+      "name": "league_ds",
+      "displayName": "School Rankings (selected year)",
+      "query": "SELECT school_id, school_name, district_name, school_type, school_profile,\n       enrolled_count, attendance_rate, avg_assessment_pct, composite_score,\n       has_active_intervention, national_rank, percentile\nFROM lakehouse.gold.mart_school_rankings\nWHERE academic_year = :academic_year\nORDER BY national_rank ASC\nLIMIT 500",
       "parameters": [
         {
           "displayName": "academic_year",
@@ -75,7 +31,7 @@
         {
           "widget": {
             "name": "league_text",
-            "textbox_spec": "# School Performance League\n\nNational ranking on `gold.mart_school_rankings`. composite_score = 0.6 x normalized assessment score + 0.4 x normalized attendance rate (min-max normalized within academic_year); percentile = percent rank of composite_score within the selected year.\n\nHow to use: pick a district and/or academic year in the filters below to cross-filter every chart, counter and table on this page; click a bar, line series or legend entry to drill the rest of the page to that value."
+            "textbox_spec": "# School Performance League\n\nNational ranking on `gold.mart_school_rankings`. composite_score = 0.6 x normalized assessment score + 0.4 x normalized attendance rate (min-max normalized within academic_year); percentile = percent rank of composite_score within the selected year. The scatter, the rankings table and the 2 counters below all share this ONE dataset -- click a dot to cross-filter the table and counters to that school. (This page's rankings table replaces the former separate top-20/bottom-10 tables with one ascending-rank table, sortable/scrollable to either end -- a shared click-filter dataset can't carry two different row subsets.)\n\nHow to use: pick a district and/or academic year in the filters below to scope every widget on this page. Then click a bar or scatter point to cross-filter every OTHER widget built on that SAME underlying dataset (product semantics: cross-filtering only propagates between widgets sharing one dataset, and only bar/scatter charts emit a click-filter) -- click the same mark again to clear."
           },
           "position": {
             "x": 0,
@@ -89,43 +45,9 @@
             "name": "league_district_filter",
             "queries": [
               {
-                "name": "dashboards/a1de47869aeee4a43fb5ec62d91a4c89/datasets/682bc1c7f723439ce7144d1d4cb9a38e_district_name",
+                "name": "dashboards/a1de47869aeee4a43fb5ec62d91a4c89/datasets/b962468f6c7bcb40d5150351c765ca1f_district_name",
                 "query": {
-                  "datasetName": "league_top20_ds",
-                  "fields": [
-                    {
-                      "name": "district_name",
-                      "expression": "`district_name`"
-                    },
-                    {
-                      "name": "district_name_associativity",
-                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              },
-              {
-                "name": "dashboards/a1de47869aeee4a43fb5ec62d91a4c89/datasets/19d7b5f41cb9516e14accef3907a3767_district_name",
-                "query": {
-                  "datasetName": "league_bottom10_ds",
-                  "fields": [
-                    {
-                      "name": "district_name",
-                      "expression": "`district_name`"
-                    },
-                    {
-                      "name": "district_name_associativity",
-                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              },
-              {
-                "name": "dashboards/a1de47869aeee4a43fb5ec62d91a4c89/datasets/4a53c7934213abd8ff6de3609c407130_district_name",
-                "query": {
-                  "datasetName": "league_scatter_ds",
+                  "datasetName": "league_ds",
                   "fields": [
                     {
                       "name": "district_name",
@@ -148,17 +70,7 @@
                   {
                     "fieldName": "district_name",
                     "displayName": "district_name",
-                    "queryName": "dashboards/a1de47869aeee4a43fb5ec62d91a4c89/datasets/682bc1c7f723439ce7144d1d4cb9a38e_district_name"
-                  },
-                  {
-                    "fieldName": "district_name",
-                    "displayName": "district_name",
-                    "queryName": "dashboards/a1de47869aeee4a43fb5ec62d91a4c89/datasets/19d7b5f41cb9516e14accef3907a3767_district_name"
-                  },
-                  {
-                    "fieldName": "district_name",
-                    "displayName": "district_name",
-                    "queryName": "dashboards/a1de47869aeee4a43fb5ec62d91a4c89/datasets/4a53c7934213abd8ff6de3609c407130_district_name"
+                    "queryName": "dashboards/a1de47869aeee4a43fb5ec62d91a4c89/datasets/b962468f6c7bcb40d5150351c765ca1f_district_name"
                   }
                 ]
               },
@@ -166,7 +78,7 @@
                 "showTitle": true,
                 "title": "District",
                 "showDescription": true,
-                "description": "Filter every table and chart by district."
+                "description": "Filter every widget by district."
               }
             }
           },
@@ -182,35 +94,9 @@
             "name": "league_year_filter",
             "queries": [
               {
-                "name": "parameter_dashboards/a1de47869aeee4a43fb5ec62d91a4c89/datasets/682bc1c7f723439ce7144d1d4cb9a38e_academic_year",
+                "name": "parameter_dashboards/a1de47869aeee4a43fb5ec62d91a4c89/datasets/b962468f6c7bcb40d5150351c765ca1f_academic_year",
                 "query": {
-                  "datasetName": "league_top20_ds",
-                  "parameters": [
-                    {
-                      "name": "academic_year",
-                      "keyword": "academic_year"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              },
-              {
-                "name": "parameter_dashboards/a1de47869aeee4a43fb5ec62d91a4c89/datasets/19d7b5f41cb9516e14accef3907a3767_academic_year",
-                "query": {
-                  "datasetName": "league_bottom10_ds",
-                  "parameters": [
-                    {
-                      "name": "academic_year",
-                      "keyword": "academic_year"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              },
-              {
-                "name": "parameter_dashboards/a1de47869aeee4a43fb5ec62d91a4c89/datasets/4a53c7934213abd8ff6de3609c407130_academic_year",
-                "query": {
-                  "datasetName": "league_scatter_ds",
+                  "datasetName": "league_ds",
                   "parameters": [
                     {
                       "name": "academic_year",
@@ -228,15 +114,7 @@
                 "fields": [
                   {
                     "parameterName": "academic_year",
-                    "queryName": "parameter_dashboards/a1de47869aeee4a43fb5ec62d91a4c89/datasets/682bc1c7f723439ce7144d1d4cb9a38e_academic_year"
-                  },
-                  {
-                    "parameterName": "academic_year",
-                    "queryName": "parameter_dashboards/a1de47869aeee4a43fb5ec62d91a4c89/datasets/19d7b5f41cb9516e14accef3907a3767_academic_year"
-                  },
-                  {
-                    "parameterName": "academic_year",
-                    "queryName": "parameter_dashboards/a1de47869aeee4a43fb5ec62d91a4c89/datasets/4a53c7934213abd8ff6de3609c407130_academic_year"
+                    "queryName": "parameter_dashboards/a1de47869aeee4a43fb5ec62d91a4c89/datasets/b962468f6c7bcb40d5150351c765ca1f_academic_year"
                   }
                 ]
               },
@@ -257,588 +135,86 @@
         },
         {
           "widget": {
-            "name": "league_top20_w",
+            "name": "league_school_count_w",
             "queries": [
               {
                 "name": "main_query",
                 "query": {
-                  "datasetName": "league_top20_ds",
+                  "datasetName": "league_ds",
                   "fields": [
                     {
-                      "name": "national_rank",
-                      "expression": "`national_rank`"
-                    },
-                    {
-                      "name": "school_name",
-                      "expression": "`school_name`"
-                    },
-                    {
-                      "name": "district_name",
-                      "expression": "`district_name`"
-                    },
-                    {
-                      "name": "school_type",
-                      "expression": "`school_type`"
-                    },
-                    {
-                      "name": "school_profile",
-                      "expression": "`school_profile`"
-                    },
-                    {
-                      "name": "composite_score",
-                      "expression": "`composite_score`"
-                    },
-                    {
-                      "name": "percentile",
-                      "expression": "`percentile`"
-                    },
-                    {
-                      "name": "has_active_intervention",
-                      "expression": "`has_active_intervention`"
+                      "name": "school_count",
+                      "expression": "COUNT(DISTINCT `school_id`)"
                     }
                   ],
-                  "disaggregated": true
+                  "disaggregated": false
                 }
               }
             ],
             "spec": {
-              "version": 1,
-              "widgetType": "table",
+              "version": 2,
+              "widgetType": "counter",
               "encodings": {
-                "columns": [
-                  {
-                    "fieldName": "national_rank",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "integer",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 100001,
-                    "title": "Rank",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "Rank",
-                    "numberFormat": "0"
-                  },
-                  {
-                    "fieldName": "school_name",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 100002,
-                    "title": "School Name",
-                    "allowSearch": false,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "School Name"
-                  },
-                  {
-                    "fieldName": "district_name",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 100003,
-                    "title": "District",
-                    "allowSearch": false,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "District"
-                  },
-                  {
-                    "fieldName": "school_type",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 100004,
-                    "title": "School Type",
-                    "allowSearch": false,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "School Type"
-                  },
-                  {
-                    "fieldName": "school_profile",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 100005,
-                    "title": "School Profile",
-                    "allowSearch": false,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "School Profile"
-                  },
-                  {
-                    "fieldName": "composite_score",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "decimal",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 100006,
-                    "title": "Composite Score",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "Composite Score",
-                    "numberFormat": "0.00"
-                  },
-                  {
-                    "fieldName": "percentile",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "decimal",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 100007,
-                    "title": "Percentile",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "Percentile",
-                    "numberFormat": "0.00"
-                  },
-                  {
-                    "fieldName": "has_active_intervention",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "boolean",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 100008,
-                    "title": "Has Active Intervention",
-                    "allowSearch": false,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "Has Active Intervention"
-                  }
-                ]
+                "value": {
+                  "fieldName": "school_count",
+                  "displayName": "Schools Ranked"
+                }
               },
-              "invisibleColumns": [],
-              "allowHTMLByDefault": false,
-              "itemsPerPage": 25,
-              "paginationSize": "default",
-              "condensed": true,
-              "withRowNumber": false,
               "frame": {
                 "showTitle": true,
-                "title": "National Top 20",
+                "title": "Schools Ranked",
                 "showDescription": true,
-                "description": "The 20 highest composite_score schools nationally, selected academic year."
+                "description": "Count of distinct schools in the selected district(s)/year."
               }
             }
           },
           "position": {
             "x": 0,
             "y": 3,
-            "width": 6,
-            "height": 8
+            "width": 3,
+            "height": 4
           }
         },
         {
           "widget": {
-            "name": "league_bottom10_w",
+            "name": "league_avg_composite_w",
             "queries": [
               {
                 "name": "main_query",
                 "query": {
-                  "datasetName": "league_bottom10_ds",
+                  "datasetName": "league_ds",
                   "fields": [
                     {
-                      "name": "national_rank",
-                      "expression": "`national_rank`"
-                    },
-                    {
-                      "name": "school_name",
-                      "expression": "`school_name`"
-                    },
-                    {
-                      "name": "district_name",
-                      "expression": "`district_name`"
-                    },
-                    {
-                      "name": "school_type",
-                      "expression": "`school_type`"
-                    },
-                    {
-                      "name": "school_profile",
-                      "expression": "`school_profile`"
-                    },
-                    {
-                      "name": "composite_score",
-                      "expression": "`composite_score`"
-                    },
-                    {
-                      "name": "percentile",
-                      "expression": "`percentile`"
-                    },
-                    {
-                      "name": "has_active_intervention",
-                      "expression": "`has_active_intervention`"
+                      "name": "weighted_composite_score",
+                      "expression": "SUM(`composite_score` * `enrolled_count`) / NULLIF(SUM(`enrolled_count`), 0)"
                     }
                   ],
-                  "disaggregated": true
+                  "disaggregated": false
                 }
               }
             ],
             "spec": {
-              "version": 1,
-              "widgetType": "table",
+              "version": 2,
+              "widgetType": "counter",
               "encodings": {
-                "columns": [
-                  {
-                    "fieldName": "national_rank",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "integer",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 100001,
-                    "title": "Rank",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "Rank",
-                    "numberFormat": "0"
-                  },
-                  {
-                    "fieldName": "school_name",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 100002,
-                    "title": "School Name",
-                    "allowSearch": false,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "School Name"
-                  },
-                  {
-                    "fieldName": "district_name",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 100003,
-                    "title": "District",
-                    "allowSearch": false,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "District"
-                  },
-                  {
-                    "fieldName": "school_type",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 100004,
-                    "title": "School Type",
-                    "allowSearch": false,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "School Type"
-                  },
-                  {
-                    "fieldName": "school_profile",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 100005,
-                    "title": "School Profile",
-                    "allowSearch": false,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "School Profile"
-                  },
-                  {
-                    "fieldName": "composite_score",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "decimal",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 100006,
-                    "title": "Composite Score",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "Composite Score",
-                    "numberFormat": "0.00"
-                  },
-                  {
-                    "fieldName": "percentile",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "decimal",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 100007,
-                    "title": "Percentile",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "Percentile",
-                    "numberFormat": "0.00"
-                  },
-                  {
-                    "fieldName": "has_active_intervention",
-                    "booleanValues": [
-                      "false",
-                      "true"
-                    ],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "boolean",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 100008,
-                    "title": "Has Active Intervention",
-                    "allowSearch": false,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false,
-                    "displayName": "Has Active Intervention"
-                  }
-                ]
+                "value": {
+                  "fieldName": "weighted_composite_score",
+                  "displayName": "Avg Composite Score"
+                }
               },
-              "invisibleColumns": [],
-              "allowHTMLByDefault": false,
-              "itemsPerPage": 25,
-              "paginationSize": "default",
-              "condensed": true,
-              "withRowNumber": false,
               "frame": {
                 "showTitle": true,
-                "title": "National Bottom 10",
+                "title": "Avg Composite Score",
                 "showDescription": true,
-                "description": "The 10 lowest composite_score schools nationally, selected academic year."
+                "description": "Enrollment-weighted average composite score across the selected school(s)."
               }
             }
           },
           "position": {
-            "x": 6,
+            "x": 3,
             "y": 3,
-            "width": 6,
-            "height": 8
+            "width": 3,
+            "height": 4
           }
         },
         {
@@ -848,7 +224,7 @@
               {
                 "name": "main_query",
                 "query": {
-                  "datasetName": "league_scatter_ds",
+                  "datasetName": "league_ds",
                   "fields": [
                     {
                       "name": "sum(composite_score)",
@@ -865,6 +241,14 @@
                     {
                       "name": "sum(enrolled_count)",
                       "expression": "SUM(`enrolled_count`)"
+                    },
+                    {
+                      "name": "school_id",
+                      "expression": "`school_id`"
+                    },
+                    {
+                      "name": "school_name",
+                      "expression": "`school_name`"
                     }
                   ],
                   "disaggregated": false
@@ -911,15 +295,308 @@
                 "showTitle": true,
                 "title": "Composite Score vs Rank",
                 "showDescription": true,
-                "description": "Every ranked school: composite score vs. national rank, colored by school profile, sized by enrollment, selected academic year."
+                "description": "Every ranked school: composite score vs. national rank, colored by school profile, sized by enrollment, selected academic year. Click a bar/dot to filter the other widgets sharing this data; click again to clear."
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 3,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "league_table_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "league_ds",
+                  "fields": [
+                    {
+                      "name": "national_rank",
+                      "expression": "`national_rank`"
+                    },
+                    {
+                      "name": "school_name",
+                      "expression": "`school_name`"
+                    },
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "school_type",
+                      "expression": "`school_type`"
+                    },
+                    {
+                      "name": "school_profile",
+                      "expression": "`school_profile`"
+                    },
+                    {
+                      "name": "composite_score",
+                      "expression": "`composite_score`"
+                    },
+                    {
+                      "name": "percentile",
+                      "expression": "`percentile`"
+                    },
+                    {
+                      "name": "has_active_intervention",
+                      "expression": "`has_active_intervention`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "national_rank",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "integer",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100001,
+                    "title": "Rank",
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Rank",
+                    "numberFormat": "0"
+                  },
+                  {
+                    "fieldName": "school_name",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100002,
+                    "title": "School Name",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "School Name"
+                  },
+                  {
+                    "fieldName": "district_name",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100003,
+                    "title": "District",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "District"
+                  },
+                  {
+                    "fieldName": "school_type",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100004,
+                    "title": "School Type",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "School Type"
+                  },
+                  {
+                    "fieldName": "school_profile",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100005,
+                    "title": "School Profile",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "School Profile"
+                  },
+                  {
+                    "fieldName": "composite_score",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "decimal",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100006,
+                    "title": "Composite Score",
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Composite Score",
+                    "numberFormat": "0.00"
+                  },
+                  {
+                    "fieldName": "percentile",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "decimal",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100007,
+                    "title": "Percentile",
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Percentile",
+                    "numberFormat": "0.00"
+                  },
+                  {
+                    "fieldName": "has_active_intervention",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "boolean",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100008,
+                    "title": "Has Active Intervention",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Has Active Intervention"
+                  }
+                ]
+              },
+              "invisibleColumns": [],
+              "allowHTMLByDefault": false,
+              "itemsPerPage": 25,
+              "paginationSize": "default",
+              "condensed": true,
+              "withRowNumber": false,
+              "frame": {
+                "showTitle": true,
+                "title": "School Rankings",
+                "showDescription": true,
+                "description": "Full ranked list, ascending by national_rank (top schools first; scroll to reach the bottom of the league table). Shares its dataset with the scatter -- click a dot to filter this table to one school."
               }
             }
           },
           "position": {
             "x": 0,
-            "y": 11,
-            "width": 12,
-            "height": 7
+            "y": 7,
+            "width": 6,
+            "height": 8
           }
         }
       ]

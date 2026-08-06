@@ -1,570 +1,806 @@
 {
- "datasets": [
-  {
-   "name": "intervention_treated_schools_ds",
-   "displayName": "Treated Schools",
-   "query": "SELECT district_name, COUNT(DISTINCT CASE WHEN is_treated THEN school_id END) AS treated_school_count\nFROM lakehouse.gold.mart_intervention_impact\nGROUP BY district_name"
-  },
-  {
-   "name": "intervention_attendance_by_period_ds",
-   "displayName": "Attendance Rate by Period",
-   "query": "SELECT period, district_name, AVG(attendance_rate) AS avg_attendance_rate\nFROM lakehouse.gold.mart_intervention_impact\nGROUP BY period, district_name\nORDER BY period"
-  },
-  {
-   "name": "intervention_assessment_by_period_ds",
-   "displayName": "Assessment Score by Period",
-   "query": "SELECT period, district_name, AVG(assessment_avg) AS avg_assessment_avg\nFROM lakehouse.gold.mart_intervention_impact\nGROUP BY period, district_name\nORDER BY period"
-  },
-  {
-   "name": "intervention_school_detail_ds",
-   "displayName": "School Profile x Period Detail",
-   "query": "SELECT school_profile, district_name, period,\n       SUM(enrolled_students) AS total_enrolled_students,\n       AVG(attendance_rate) AS avg_attendance_rate,\n       AVG(assessment_avg) AS avg_assessment_avg\nFROM lakehouse.gold.mart_intervention_impact\nGROUP BY school_profile, district_name, period\nORDER BY school_profile"
-  }
- ],
- "pages": [
-  {
-   "name": "main",
-   "displayName": "Intervention Impact",
-   "layout": [
+  "datasets": [
     {
-     "widget": {
-      "name": "intervention_text",
-      "textbox_spec": "# Intervention Impact\n\nDiff-in-differences view of `gold.mart_intervention_impact` -- pre/post/control attendance and assessment trends for schools that received a named intervention. period = pre (before intervention start), post (on/after intervention start), or control (school never received an intervention). See `docs/data-story-intervention-impact.md` for the intended curve shape.\n\nHow to use: pick a district and/or academic year in the filters below to cross-filter every chart, counter and table on this page; click a bar, line series or legend entry to drill the rest of the page to that value."
-     },
-     "position": {
-      "x": 0,
-      "y": 0,
-      "width": 12,
-      "height": 2
-     }
+      "name": "intervention_ds",
+      "displayName": "Intervention Impact (school x month)",
+      "query": "SELECT school_id, school_name, district_name, school_profile, is_treated,\n       intervention_type, period, metric_date, attendance_rate, assessment_avg, enrolled_students\nFROM lakehouse.gold.mart_intervention_impact\nORDER BY (assessment_avg IS NOT NULL) DESC, metric_date DESC\nLIMIT 5000"
     },
     {
-     "widget": {
-      "name": "intervention_district_filter",
-      "queries": [
-       {
-        "name": "dashboards/2d81306487ca7cee13ed73ad2201107c/datasets/8b2c366f3e91b5546b7a9b602a3de5f4_district_name",
-        "query": {
-         "datasetName": "intervention_treated_schools_ds",
-         "fields": [
-          {
-           "name": "district_name",
-           "expression": "`district_name`"
-          },
-          {
-           "name": "district_name_associativity",
-           "expression": "COUNT_IF(`associative_filter_predicate_group`)"
-          }
-         ],
-         "disaggregated": false
-        }
-       },
-       {
-        "name": "dashboards/2d81306487ca7cee13ed73ad2201107c/datasets/57ebb1e25a53ee287c950a6928173b5b_district_name",
-        "query": {
-         "datasetName": "intervention_attendance_by_period_ds",
-         "fields": [
-          {
-           "name": "district_name",
-           "expression": "`district_name`"
-          },
-          {
-           "name": "district_name_associativity",
-           "expression": "COUNT_IF(`associative_filter_predicate_group`)"
-          }
-         ],
-         "disaggregated": false
-        }
-       },
-       {
-        "name": "dashboards/2d81306487ca7cee13ed73ad2201107c/datasets/544c3d8984f9b49f8818d36e0fd01410_district_name",
-        "query": {
-         "datasetName": "intervention_assessment_by_period_ds",
-         "fields": [
-          {
-           "name": "district_name",
-           "expression": "`district_name`"
-          },
-          {
-           "name": "district_name_associativity",
-           "expression": "COUNT_IF(`associative_filter_predicate_group`)"
-          }
-         ],
-         "disaggregated": false
-        }
-       },
-       {
-        "name": "dashboards/2d81306487ca7cee13ed73ad2201107c/datasets/549ef524cb62f7cf7f126228d4051047_district_name",
-        "query": {
-         "datasetName": "intervention_school_detail_ds",
-         "fields": [
-          {
-           "name": "district_name",
-           "expression": "`district_name`"
-          },
-          {
-           "name": "district_name_associativity",
-           "expression": "COUNT_IF(`associative_filter_predicate_group`)"
-          }
-         ],
-         "disaggregated": false
-        }
-       }
-      ],
-      "spec": {
-       "version": 2,
-       "widgetType": "filter-multi-select",
-       "encodings": {
-        "fields": [
-         {
-          "fieldName": "district_name",
-          "displayName": "district_name",
-          "queryName": "dashboards/2d81306487ca7cee13ed73ad2201107c/datasets/8b2c366f3e91b5546b7a9b602a3de5f4_district_name"
-         },
-         {
-          "fieldName": "district_name",
-          "displayName": "district_name",
-          "queryName": "dashboards/2d81306487ca7cee13ed73ad2201107c/datasets/57ebb1e25a53ee287c950a6928173b5b_district_name"
-         },
-         {
-          "fieldName": "district_name",
-          "displayName": "district_name",
-          "queryName": "dashboards/2d81306487ca7cee13ed73ad2201107c/datasets/544c3d8984f9b49f8818d36e0fd01410_district_name"
-         },
-         {
-          "fieldName": "district_name",
-          "displayName": "district_name",
-          "queryName": "dashboards/2d81306487ca7cee13ed73ad2201107c/datasets/549ef524cb62f7cf7f126228d4051047_district_name"
-         }
-        ]
-       },
-       "frame": {
-        "showTitle": true,
-        "title": "District",
-        "showDescription": true,
-        "description": "Filter every chart and table by district."
-       }
-      }
-     },
-     "position": {
-      "x": 0,
-      "y": 2,
-      "width": 4,
-      "height": 1
-     }
-    },
-    {
-     "widget": {
-      "name": "intervention_treated_schools_w",
-      "queries": [
-       {
-        "name": "main_query",
-        "query": {
-         "datasetName": "intervention_treated_schools_ds",
-         "fields": [
-          {
-           "name": "sum(treated_school_count)",
-           "expression": "SUM(`treated_school_count`)"
-          }
-         ],
-         "disaggregated": false
-        }
-       }
-      ],
-      "spec": {
-       "version": 2,
-       "widgetType": "counter",
-       "encodings": {
-        "value": {
-         "fieldName": "sum(treated_school_count)",
-         "displayName": "Treated Schools"
-        }
-       },
-       "frame": {
-        "showTitle": true,
-        "title": "Treated Schools",
-        "showDescription": true,
-        "description": "Distinct schools that have received at least one intervention."
-       }
-      }
-     },
-     "position": {
-      "x": 0,
-      "y": 3,
-      "width": 3,
-      "height": 6
-     }
-    },
-    {
-     "widget": {
-      "name": "intervention_attendance_by_period_w",
-      "queries": [
-       {
-        "name": "main_query",
-        "query": {
-         "datasetName": "intervention_attendance_by_period_ds",
-         "fields": [
-          {
-           "name": "period",
-           "expression": "`period`"
-          },
-          {
-           "name": "avg(avg_attendance_rate)",
-           "expression": "AVG(`avg_attendance_rate`)"
-          }
-         ],
-         "disaggregated": false
-        }
-       }
-      ],
-      "spec": {
-       "version": 3,
-       "widgetType": "bar",
-       "encodings": {
-        "x": {
-         "fieldName": "period",
-         "scale": {
-          "type": "categorical"
-         },
-         "displayName": "Period"
-        },
-        "y": {
-         "fieldName": "avg(avg_attendance_rate)",
-         "scale": {
-          "type": "quantitative"
-         },
-         "displayName": "Avg Attendance Rate"
-        },
-        "color": {
-         "fieldName": "period",
-         "scale": {
-          "type": "categorical"
-         },
-         "legend": {
-          "position": "bottom"
-         },
-         "displayName": "Period"
-        },
-        "label": {
-         "show": true
-        }
-       },
-       "frame": {
-        "showTitle": true,
-        "title": "Attendance Rate by Period",
-        "showDescription": true,
-        "description": "Average attendance rate for pre-intervention, post-intervention and control periods."
-       }
-      }
-     },
-     "position": {
-      "x": 3,
-      "y": 3,
-      "width": 4,
-      "height": 6
-     }
-    },
-    {
-     "widget": {
-      "name": "intervention_assessment_by_period_w",
-      "queries": [
-       {
-        "name": "main_query",
-        "query": {
-         "datasetName": "intervention_assessment_by_period_ds",
-         "fields": [
-          {
-           "name": "period",
-           "expression": "`period`"
-          },
-          {
-           "name": "avg(avg_assessment_avg)",
-           "expression": "AVG(`avg_assessment_avg`)"
-          }
-         ],
-         "disaggregated": false
-        }
-       }
-      ],
-      "spec": {
-       "version": 3,
-       "widgetType": "bar",
-       "encodings": {
-        "x": {
-         "fieldName": "period",
-         "scale": {
-          "type": "categorical"
-         },
-         "displayName": "Period"
-        },
-        "y": {
-         "fieldName": "avg(avg_assessment_avg)",
-         "scale": {
-          "type": "quantitative"
-         },
-         "displayName": "Avg Assessment Score"
-        },
-        "color": {
-         "fieldName": "period",
-         "scale": {
-          "type": "categorical"
-         },
-         "legend": {
-          "position": "bottom"
-         },
-         "displayName": "Period"
-        },
-        "label": {
-         "show": true
-        }
-       },
-       "frame": {
-        "showTitle": true,
-        "title": "Assessment Score by Period",
-        "showDescription": true,
-        "description": "Average normalized assessment score for pre-intervention, post-intervention and control periods."
-       }
-      }
-     },
-     "position": {
-      "x": 7,
-      "y": 3,
-      "width": 5,
-      "height": 6
-     }
-    },
-    {
-     "widget": {
-      "name": "intervention_school_detail_w",
-      "queries": [
-       {
-        "name": "main_query",
-        "query": {
-         "datasetName": "intervention_school_detail_ds",
-         "fields": [
-          {
-           "name": "school_profile",
-           "expression": "`school_profile`"
-          },
-          {
-           "name": "district_name",
-           "expression": "`district_name`"
-          },
-          {
-           "name": "period",
-           "expression": "`period`"
-          },
-          {
-           "name": "total_enrolled_students",
-           "expression": "`total_enrolled_students`"
-          },
-          {
-           "name": "avg_attendance_rate",
-           "expression": "`avg_attendance_rate`"
-          },
-          {
-           "name": "avg_assessment_avg",
-           "expression": "`avg_assessment_avg`"
-          }
-         ],
-         "disaggregated": true
-        }
-       }
-      ],
-      "spec": {
-       "version": 1,
-       "widgetType": "table",
-       "encodings": {
-        "columns": [
-         {
-          "fieldName": "school_profile",
-          "booleanValues": [
-           "false",
-           "true"
-          ],
-          "imageUrlTemplate": "{{ @ }}",
-          "imageTitleTemplate": "{{ @ }}",
-          "imageWidth": "",
-          "imageHeight": "",
-          "linkUrlTemplate": "{{ @ }}",
-          "linkTextTemplate": "{{ @ }}",
-          "linkTitleTemplate": "{{ @ }}",
-          "linkOpenInNewTab": true,
-          "type": "string",
-          "displayAs": "string",
-          "visible": true,
-          "order": 100001,
-          "title": "School Profile",
-          "allowSearch": false,
-          "alignContent": "left",
-          "allowHTML": false,
-          "highlightLinks": false,
-          "useMonospaceFont": false,
-          "preserveWhitespace": false,
-          "displayName": "School Profile"
-         },
-         {
-          "fieldName": "district_name",
-          "booleanValues": [
-           "false",
-           "true"
-          ],
-          "imageUrlTemplate": "{{ @ }}",
-          "imageTitleTemplate": "{{ @ }}",
-          "imageWidth": "",
-          "imageHeight": "",
-          "linkUrlTemplate": "{{ @ }}",
-          "linkTextTemplate": "{{ @ }}",
-          "linkTitleTemplate": "{{ @ }}",
-          "linkOpenInNewTab": true,
-          "type": "string",
-          "displayAs": "string",
-          "visible": true,
-          "order": 100002,
-          "title": "District",
-          "allowSearch": false,
-          "alignContent": "left",
-          "allowHTML": false,
-          "highlightLinks": false,
-          "useMonospaceFont": false,
-          "preserveWhitespace": false,
-          "displayName": "District"
-         },
-         {
-          "fieldName": "period",
-          "booleanValues": [
-           "false",
-           "true"
-          ],
-          "imageUrlTemplate": "{{ @ }}",
-          "imageTitleTemplate": "{{ @ }}",
-          "imageWidth": "",
-          "imageHeight": "",
-          "linkUrlTemplate": "{{ @ }}",
-          "linkTextTemplate": "{{ @ }}",
-          "linkTitleTemplate": "{{ @ }}",
-          "linkOpenInNewTab": true,
-          "type": "string",
-          "displayAs": "string",
-          "visible": true,
-          "order": 100003,
-          "title": "Period",
-          "allowSearch": false,
-          "alignContent": "left",
-          "allowHTML": false,
-          "highlightLinks": false,
-          "useMonospaceFont": false,
-          "preserveWhitespace": false,
-          "displayName": "Period"
-         },
-         {
-          "fieldName": "total_enrolled_students",
-          "booleanValues": [
-           "false",
-           "true"
-          ],
-          "imageUrlTemplate": "{{ @ }}",
-          "imageTitleTemplate": "{{ @ }}",
-          "imageWidth": "",
-          "imageHeight": "",
-          "linkUrlTemplate": "{{ @ }}",
-          "linkTextTemplate": "{{ @ }}",
-          "linkTitleTemplate": "{{ @ }}",
-          "linkOpenInNewTab": true,
-          "type": "integer",
-          "displayAs": "number",
-          "visible": true,
-          "order": 100004,
-          "title": "Enrolled Students",
-          "allowSearch": false,
-          "alignContent": "right",
-          "allowHTML": false,
-          "highlightLinks": false,
-          "useMonospaceFont": false,
-          "preserveWhitespace": false,
-          "displayName": "Enrolled Students",
-          "numberFormat": "0"
-         },
-         {
-          "fieldName": "avg_attendance_rate",
-          "booleanValues": [
-           "false",
-           "true"
-          ],
-          "imageUrlTemplate": "{{ @ }}",
-          "imageTitleTemplate": "{{ @ }}",
-          "imageWidth": "",
-          "imageHeight": "",
-          "linkUrlTemplate": "{{ @ }}",
-          "linkTextTemplate": "{{ @ }}",
-          "linkTitleTemplate": "{{ @ }}",
-          "linkOpenInNewTab": true,
-          "type": "decimal",
-          "displayAs": "number",
-          "visible": true,
-          "order": 100005,
-          "title": "Avg Attendance Rate",
-          "allowSearch": false,
-          "alignContent": "right",
-          "allowHTML": false,
-          "highlightLinks": false,
-          "useMonospaceFont": false,
-          "preserveWhitespace": false,
-          "displayName": "Avg Attendance Rate",
-          "numberFormat": "0.00"
-         },
-         {
-          "fieldName": "avg_assessment_avg",
-          "booleanValues": [
-           "false",
-           "true"
-          ],
-          "imageUrlTemplate": "{{ @ }}",
-          "imageTitleTemplate": "{{ @ }}",
-          "imageWidth": "",
-          "imageHeight": "",
-          "linkUrlTemplate": "{{ @ }}",
-          "linkTextTemplate": "{{ @ }}",
-          "linkTitleTemplate": "{{ @ }}",
-          "linkOpenInNewTab": true,
-          "type": "decimal",
-          "displayAs": "number",
-          "visible": true,
-          "order": 100006,
-          "title": "Avg Assessment Score",
-          "allowSearch": false,
-          "alignContent": "right",
-          "allowHTML": false,
-          "highlightLinks": false,
-          "useMonospaceFont": false,
-          "preserveWhitespace": false,
-          "displayName": "Avg Assessment Score",
-          "numberFormat": "0.00"
-         }
-        ]
-       },
-       "invisibleColumns": [],
-       "allowHTMLByDefault": false,
-       "itemsPerPage": 25,
-       "paginationSize": "default",
-       "condensed": true,
-       "withRowNumber": false,
-       "frame": {
-        "showTitle": true,
-        "title": "School Profile x Period Detail",
-        "showDescription": true,
-        "description": "Enrollment, attendance and assessment averages by school profile and period. school_profile groups schools by demonstrated need/context (see dim_school)."
-       }
-      }
-     },
-     "position": {
-      "x": 0,
-      "y": 9,
-      "width": 12,
-      "height": 6
-     }
+      "name": "intervention_directory_ds",
+      "displayName": "Intervention Directory",
+      "query": "SELECT intervention_name, district_name, school_name, intervention_type, description,\n       start_date, months_active\nFROM lakehouse.gold.mart_intervention_directory\nORDER BY start_date DESC\nLIMIT 500"
     }
-   ]
-  }
- ]
+  ],
+  "pages": [
+    {
+      "name": "main",
+      "displayName": "Intervention Impact",
+      "layout": [
+        {
+          "widget": {
+            "name": "intervention_text",
+            "textbox_spec": "# Intervention Impact\n\nDiff-in-differences view of `gold.mart_intervention_impact` (grain: school x month). period = pre (before intervention start), post (on/after intervention start), or control (school never received an intervention). Both period bars, the treated-schools counter and the school detail table below all share this ONE dataset -- click a bar to cross-filter the counter and table. The intervention directory (names/descriptions) is a separate, filter-bound dataset. See `docs/data-story-intervention-impact.md` for the intended curve shape.\n\nHow to use: pick a district and/or academic year in the filters below to scope every widget on this page. Then click a bar or scatter point to cross-filter every OTHER widget built on that SAME underlying dataset (product semantics: cross-filtering only propagates between widgets sharing one dataset, and only bar/scatter charts emit a click-filter) -- click the same mark again to clear."
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "intervention_district_filter",
+            "queries": [
+              {
+                "name": "dashboards/2d81306487ca7cee13ed73ad2201107c/datasets/5891f68d7a0d45561a0006268e0a3cd2_district_name",
+                "query": {
+                  "datasetName": "intervention_ds",
+                  "fields": [
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "district_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/2d81306487ca7cee13ed73ad2201107c/datasets/edd9d8bee6925dc8f354be0251c290ff_district_name",
+                "query": {
+                  "datasetName": "intervention_directory_ds",
+                  "fields": [
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "district_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "district_name",
+                    "displayName": "district_name",
+                    "queryName": "dashboards/2d81306487ca7cee13ed73ad2201107c/datasets/5891f68d7a0d45561a0006268e0a3cd2_district_name"
+                  },
+                  {
+                    "fieldName": "district_name",
+                    "displayName": "district_name",
+                    "queryName": "dashboards/2d81306487ca7cee13ed73ad2201107c/datasets/edd9d8bee6925dc8f354be0251c290ff_district_name"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "District",
+                "showDescription": true,
+                "description": "Filter every widget by district."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 4,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "intervention_treated_schools_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "intervention_ds",
+                  "fields": [
+                    {
+                      "name": "treated_school_count",
+                      "expression": "COUNT(DISTINCT CASE WHEN `is_treated` THEN `school_id` END)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "treated_school_count",
+                  "displayName": "Treated Schools"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Treated Schools",
+                "showDescription": true,
+                "description": "Distinct schools that have received at least one intervention, selected district(s)."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "intervention_attendance_by_period_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "intervention_ds",
+                  "fields": [
+                    {
+                      "name": "period",
+                      "expression": "`period`"
+                    },
+                    {
+                      "name": "weighted_attendance_rate",
+                      "expression": "SUM(`attendance_rate` * `enrolled_students`) / NULLIF(SUM(`enrolled_students`), 0)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "period",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Period"
+                },
+                "y": {
+                  "fieldName": "weighted_attendance_rate",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Avg Attendance Rate"
+                },
+                "color": {
+                  "fieldName": "period",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "legend": {
+                    "position": "bottom"
+                  },
+                  "displayName": "Period"
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Attendance Rate by Period",
+                "showDescription": true,
+                "description": "Enrollment-weighted average attendance rate for pre-intervention, post-intervention and control periods. Click a bar/dot to filter the other widgets sharing this data; click again to clear."
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 3,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "intervention_assessment_by_period_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "intervention_ds",
+                  "fields": [
+                    {
+                      "name": "period",
+                      "expression": "`period`"
+                    },
+                    {
+                      "name": "avg(assessment_avg)",
+                      "expression": "AVG(`assessment_avg`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "period",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Period"
+                },
+                "y": {
+                  "fieldName": "avg(assessment_avg)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Avg Assessment Score"
+                },
+                "color": {
+                  "fieldName": "period",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "legend": {
+                    "position": "bottom"
+                  },
+                  "displayName": "Period"
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Assessment Score by Period",
+                "showDescription": true,
+                "description": "Average normalized assessment score for pre-intervention, post-intervention and control periods. Click a bar/dot to filter the other widgets sharing this data; click again to clear."
+              }
+            }
+          },
+          "position": {
+            "x": 7,
+            "y": 3,
+            "width": 5,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "intervention_school_detail_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "intervention_ds",
+                  "fields": [
+                    {
+                      "name": "school_name",
+                      "expression": "`school_name`"
+                    },
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "school_profile",
+                      "expression": "`school_profile`"
+                    },
+                    {
+                      "name": "period",
+                      "expression": "`period`"
+                    },
+                    {
+                      "name": "metric_date",
+                      "expression": "`metric_date`"
+                    },
+                    {
+                      "name": "attendance_rate",
+                      "expression": "`attendance_rate`"
+                    },
+                    {
+                      "name": "assessment_avg",
+                      "expression": "`assessment_avg`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "school_name",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100001,
+                    "title": "School Name",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "School Name"
+                  },
+                  {
+                    "fieldName": "district_name",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100002,
+                    "title": "District",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "District"
+                  },
+                  {
+                    "fieldName": "school_profile",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100003,
+                    "title": "School Profile",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "School Profile"
+                  },
+                  {
+                    "fieldName": "period",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100004,
+                    "title": "Period",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Period"
+                  },
+                  {
+                    "fieldName": "metric_date",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "date",
+                    "displayAs": "date",
+                    "visible": true,
+                    "order": 100005,
+                    "title": "Month",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Month"
+                  },
+                  {
+                    "fieldName": "attendance_rate",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "decimal",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100006,
+                    "title": "Attendance Rate",
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Attendance Rate",
+                    "numberFormat": "0.00"
+                  },
+                  {
+                    "fieldName": "assessment_avg",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "decimal",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100007,
+                    "title": "Assessment Score",
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Assessment Score",
+                    "numberFormat": "0.00"
+                  }
+                ]
+              },
+              "invisibleColumns": [],
+              "allowHTMLByDefault": false,
+              "itemsPerPage": 25,
+              "paginationSize": "default",
+              "condensed": true,
+              "withRowNumber": false,
+              "frame": {
+                "showTitle": true,
+                "title": "School x Month Detail",
+                "showDescription": true,
+                "description": "Monthly attendance/assessment rows by school and period. school_profile groups schools by demonstrated need/context. Shares its dataset with both bars above -- click a bar to filter this table."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 9,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "intervention_directory_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "intervention_directory_ds",
+                  "fields": [
+                    {
+                      "name": "intervention_name",
+                      "expression": "`intervention_name`"
+                    },
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "school_name",
+                      "expression": "`school_name`"
+                    },
+                    {
+                      "name": "intervention_type",
+                      "expression": "`intervention_type`"
+                    },
+                    {
+                      "name": "description",
+                      "expression": "`description`"
+                    },
+                    {
+                      "name": "start_date",
+                      "expression": "`start_date`"
+                    },
+                    {
+                      "name": "months_active",
+                      "expression": "`months_active`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "intervention_name",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100001,
+                    "title": "Intervention",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Intervention"
+                  },
+                  {
+                    "fieldName": "district_name",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100002,
+                    "title": "District",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "District"
+                  },
+                  {
+                    "fieldName": "school_name",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100003,
+                    "title": "School",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "School"
+                  },
+                  {
+                    "fieldName": "intervention_type",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100004,
+                    "title": "Type",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Type"
+                  },
+                  {
+                    "fieldName": "description",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100005,
+                    "title": "Description",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Description"
+                  },
+                  {
+                    "fieldName": "start_date",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "date",
+                    "displayAs": "date",
+                    "visible": true,
+                    "order": 100006,
+                    "title": "Start Date",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Start Date"
+                  },
+                  {
+                    "fieldName": "months_active",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "integer",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100007,
+                    "title": "Months Active",
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Months Active",
+                    "numberFormat": "0"
+                  }
+                ]
+              },
+              "invisibleColumns": [],
+              "allowHTMLByDefault": false,
+              "itemsPerPage": 25,
+              "paginationSize": "default",
+              "condensed": true,
+              "withRowNumber": false,
+              "frame": {
+                "showTitle": true,
+                "title": "Intervention Directory",
+                "showDescription": true,
+                "description": "Named interventions with description and how long they've been active. Own dataset -- filter-bound, not click-cross-filterable from the bars above."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 15,
+            "width": 12,
+            "height": 6
+          }
+        }
+      ]
+    }
+  ]
 }

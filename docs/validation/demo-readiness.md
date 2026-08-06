@@ -124,3 +124,18 @@ single target `databricks_cluster` — do NOT pass --target; (2) a committed
 scripts/.venv (1,187 files) spammed copy errors into every run sandbox —
 purged + gitignored. Second run: TERMINATED SUCCESS, PASS=420 WARN=7
 ERROR=0 (dbt 1.10 adds NO-OP=11 for target-disabled models).
+
+## Cross-filtering restructure (2026-08-06, final)
+
+Product semantics (docs-confirmed): clicks cross-filter ONLY widgets on the
+SAME dataset (bar/heatmap/pie/scatter emit). All 11 dashboards consolidated
+onto shared row-level datasets with widget-level aggregation (executive: 1
+dataset for all 10 widgets; watchlist: 1 dataset — click a risk band and
+the student table follows; access map: unioned 3-layer geo dataset so the
+district bar filters the combined map + counters). 12 emitters, each
+sharing its dataset with >=2 widgets (statically asserted); 86/86 widget
+queries executed live; published 16:39. Grain-mismatched charts (daily
+trends, grade bar, directory/freshness tables) are filter-widget-bound and
+say so in their descriptions. Bonus fix: intervention table now surfaces
+assessment-bearing months first (assessments are termly — 21% of
+school-months — a naive date sort led with an all-null run).
