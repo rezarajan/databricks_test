@@ -1,4 +1,4 @@
-{{ config(post_hook=apply_school_row_filter()) }}
+{{ config(post_hook="{{ apply_school_row_filter() }}") }}
 
 {#
   Grain: student x academic_year. The finest-grain cross-domain participation

@@ -1,4 +1,4 @@
-{{ config(post_hook=apply_school_row_filter()) }}
+{{ config(post_hook="{{ apply_school_row_filter() }}") }}
 
 {#
   Grain: student_id x academic_year. The "drill to student" mart

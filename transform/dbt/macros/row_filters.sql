@@ -21,6 +21,25 @@
   must have a matching row.
 #}
 
+{#
+  on-run-start #1: make sure gold.access_scope EXISTS before the UDFs below
+  are created -- Databricks validates a SQL UDF's body at CREATE FUNCTION
+  time, and on a fresh warehouse on-run-start fires before `dbt seed` has
+  materialized seeds/access_scope.csv. Harmless when the seed already exists
+  (IF NOT EXISTS); the seed load then supplies/refreshes the actual rows.
+#}
+{% macro ensure_access_scope_table() %}
+{%- if target.type == 'databricks' -%}
+create table if not exists {{ target.catalog }}.gold.access_scope (
+    principal   string,
+    scope_type  string,
+    scope_value string
+)
+{%- else -%}
+select 1
+{%- endif -%}
+{% endmacro %}
+
 {% macro create_district_row_filter_udf() %}
 {%- if target.type == 'databricks' -%}
 create or replace function {{ target.catalog }}.gold.district_row_filter(district_name string)

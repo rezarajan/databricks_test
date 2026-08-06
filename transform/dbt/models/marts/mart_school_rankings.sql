@@ -1,4 +1,4 @@
-{{ config(post_hook=apply_school_row_filter()) }}
+{{ config(post_hook="{{ apply_school_row_filter() }}") }}
 
 {#
   Grain: school_id x academic_year. One row per school per year: a composite

@@ -1,4 +1,4 @@
-{{ config(post_hook=apply_school_row_filter()) }}
+{{ config(post_hook="{{ apply_school_row_filter() }}") }}
 
 -- Grain: school x academic_year. Governed metric mart for Superset -- all
 -- rate math is done via macros/metrics.sql, identical to

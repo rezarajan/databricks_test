@@ -28,7 +28,13 @@ clean-targets:
 # renders a harmless `select 1` on every other target (Trino/local), per the
 # macro's own header comment, so `dbt parse`/`dbt build --target local` never
 # sees an empty/invalid on-run-start statement.
+# The UDF bodies reference gold.access_scope, and Databricks validates the
+# body at CREATE FUNCTION time -- but on-run-start executes BEFORE `dbt seed`
+# materializes seeds/access_scope.csv on a fresh warehouse. ensure_access_scope
+# pre-creates an empty shell (create table if not exists) so function creation
+# never races the seed; the seed then (re)loads the real rows.
 on-run-start:
+  - "{{ ensure_access_scope_table() }}"
   - "{{ create_district_row_filter_udf() }}"
   - "{{ create_school_row_filter_udf() }}"
 
@@ -67,7 +73,13 @@ models:
     # alone are the access boundary, not row filters).
     pub:
       +schema: pub
-      +materialized: view
+      # TABLES, deliberately: UC row filters on the underlying gold marts
+      # evaluate against the QUERYING user even through a view, so a
+      # view-based pub layer returns 0 rows to the public persona (verified
+      # live). A table snapshots the suppressed aggregates at build time
+      # under the dbt runner's (admin) rights and serves everyone the same
+      # public-safe rows.
+      +materialized: table
     # Real-time (CDF-fed) operational views (docs/analytics-catalog.md §7).
     # Land in `gold` (rt_* naming) per instructions; each model individually
     # guards `enabled` on `target.type == 'databricks'` (Lakebase CDF has no

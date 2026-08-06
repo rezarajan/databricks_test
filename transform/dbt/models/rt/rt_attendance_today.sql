@@ -12,6 +12,15 @@
   view must read the RAW Lakebase source at query time for intraday
   freshness; staging models only refresh on the next batch dbt run.
 
+  "Today" is the LATEST attendance_date present in the feed, not
+  current_date(): the generated calendar only contains school days (and a
+  demo `just lakebase-tick` advances one school day past the seed end), so
+  keying on wall-clock current_date() renders the dashboard permanently
+  empty on weekends/holidays/any day the demo isn't ticked. The latest
+  school day is exactly what a "this morning's capture" wall shows once
+  ticks flow, and it is still minutes-fresh: a tick's rows appear here
+  ~15 s after they land in Lakebase.
+
   enrolled_count denominator: the most recent academic_year row on
   mart_metrics_attendance_school (not itself intraday-fresh) -- the best
   "today's roster size" available without a second Lakebase read; documented
@@ -29,7 +38,10 @@ with today_events as (
         ) as _rn
     from {{ source('bronze_lb', 'lb_attendance_events_history') }}
     where _pg_change_type != 'update_preimage'
-      and cast(attendance_date as date) = current_date()
+      and cast(attendance_date as date) = (
+          select max(cast(attendance_date as date))
+          from {{ source('bronze_lb', 'lb_attendance_events_history') }}
+      )
 
 ),
 

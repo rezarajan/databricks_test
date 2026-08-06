@@ -1,4 +1,4 @@
-{{ config(post_hook=apply_district_row_filter()) }}
+{{ config(post_hook="{{ apply_district_row_filter() }}") }}
 
 -- Grain: district x attendance_date. Rolled up from agg_attendance_school_daily
 -- (which is itself derived from fct_attendance) via dim_school's own claimed

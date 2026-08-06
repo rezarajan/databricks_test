@@ -34,8 +34,27 @@ bound to `gold.access_scope`). Proof queries — run after each `dbt build`:
 select count(distinct district_name) from lakehouse.gold.mart_metrics_attendance_school;
 ```
 
-Results are appended below by the deploy run (see the deploy section of
-TASK_PROGRESS.md for the run that produced them).
+**PROVEN LIVE (2026-08-06, post `dbt build` PASS=377):** the same query on
+`gold.mart_metrics_attendance_school` as four identities:
+
+| Identity | distinct districts | rows | sample rows returned |
+|---|---|---|---|
+| operator (edu-admins) | **8** | 150 | all districts, all schools |
+| demo-supervisor-victoria SP | **1 (Victoria)** | 22 | only Victoria schools (ASJA colleges, Naparima, Barrackpore East, …) |
+| demo-principal-qrc SP | **1 (Port of Spain & Environs)** | 2 (two academic years) | **only Queen's Royal College** |
+| demo-public-parent SP | **INSUFFICIENT_PERMISSIONS** on gold | — | `pub.pub_district_annual` returns the suppressed district aggregates instead |
+
+Implementation notes discovered live:
+* `post_hook=apply_school_row_filter()` (bare macro call in config) renders
+  `{{ this }}` at parse time with the DEFAULT schema — hooks must be the
+  string form `post_hook="{{ apply_school_row_filter() }}"`.
+* The UDFs reference `gold.access_scope`, and Databricks validates UDF
+  bodies at CREATE FUNCTION — on-run-start now pre-creates an empty shell
+  before `dbt seed` runs (`ensure_access_scope_table()`).
+* `pub.*` must be TABLES, not views: row filters on underlying gold marts
+  evaluate against the QUERYING user through a view, so a view-based pub
+  layer returned 0 rows to the public persona. Snapshot tables fix it
+  (verified: public SP reads real district aggregates).
 
 ## Real-time note
 

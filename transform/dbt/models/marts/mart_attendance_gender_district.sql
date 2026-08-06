@@ -1,4 +1,4 @@
-{{ config(post_hook=apply_district_row_filter()) }}
+{{ config(post_hook="{{ apply_district_row_filter() }}") }}
 
 {#
   Grain: academic_year x district_name x gender. District-grain rollup of

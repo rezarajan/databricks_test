@@ -1,4 +1,4 @@
-{{ config(post_hook=apply_school_row_filter()) }}
+{{ config(post_hook="{{ apply_school_row_filter() }}") }}
 
 -- Grain: school x attendance_date. school_name/district_name denormalized on
 -- so this mart can carry its own Unity Catalog row filter

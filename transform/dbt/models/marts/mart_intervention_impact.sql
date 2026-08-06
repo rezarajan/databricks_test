@@ -1,4 +1,4 @@
-{{ config(post_hook=apply_school_row_filter()) }}
+{{ config(post_hook="{{ apply_school_row_filter() }}") }}
 
 {#
   gold.mart_intervention_impact -- the SHARED INTERFACE frozen in

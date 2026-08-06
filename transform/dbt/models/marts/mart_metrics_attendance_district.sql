@@ -1,4 +1,4 @@
-{{ config(post_hook=apply_district_row_filter()) }}
+{{ config(post_hook="{{ apply_district_row_filter() }}") }}
 
 -- Grain: district x academic_year. Same macro-driven math as
 -- mart_metrics_attendance_school, rolled up one level via district_id
