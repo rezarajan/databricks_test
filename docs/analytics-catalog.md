@@ -171,3 +171,53 @@ explore/chart → dashboard → persona/space**, recorded as dbt `exposures`
 and checked by `reporting/lightdash`'s field-ID cross-check. The demo deck
 (docs/demo/) walks dashboards 1→10 in order, then proves the access model
 (§1.3), then shows the real-time tick (§7).
+
+---
+
+## 9. Geospatial analytics (school access & planning)
+
+**Executive questions:** Which students live outside a 3 km radius of ANY
+school? Where should new schools be placed?
+
+### Data
+
+| Data | Source | Sensitivity |
+|---|---|---|
+| School coordinates | `sis.schools.latitude/longitude` (approximate, town-level WGS84) | Institutional fact — staff-visible, publishable |
+| Student home coordinates | `sis.students.home_latitude/home_longitude` | **PII** — see controls below |
+
+### Marts
+
+| Mart | Grain | Content |
+|---|---|---|
+| `dim_school` (+lat/lon) | school | map layer 1: school locations |
+| `gold.mart_student_school_distance` | student × year | haversine distance to own school + nearest school, `outside_3km_any` flag — **derived values only, NO coordinates** |
+| `gold.mart_geo_coverage_cells` | H3 cell (res 8, ~0.7 km) | students, out-of-3km students per cell + cell centroid; **k-suppressed: cells with < 5 students are dropped** |
+| `gold.mart_school_coverage` | school × year | % of roster within 3 km, distance percentiles |
+| `gold.mart_proposed_school_sites` | proposed site | prediction: highest-underserved-density cell clusters ≥3 km apart → proposed site centroid, est. students served, district, rank |
+
+### PII protection (direct AND indirect)
+
+1. **Raw home coordinates never leave silver.** Bronze/silver keep source
+   fidelity but those schemas are granted to `edu-admins` only — the
+   already-proven schema-grant boundary. Gold's student-grain mart carries
+   distances and flags, not positions.
+2. **Aggregation with k-suppression** (indirect-leakage control): the map
+   layer is H3 cells (~0.7 km) showing counts, and any cell with fewer than
+   5 students is suppressed — no dot-on-a-house inference, no
+   single-student cells, and centroids are cell centers, not homes.
+3. **Row-level scoping still applies**: the student-grain distance mart and
+   coverage cells carry district/school columns and the same UC row
+   filters as every scoped mart — a District Supervisor maps only their
+   district; principals only their school's roster.
+4. **Public/parents** get no student-derived geo data at all (school
+   locations only, if ever published via `pub`).
+5. Proposed-site outputs are aggregates over suppressed cells — safe by
+   construction.
+
+### Surfaces
+
+Databricks AI/BI dashboard "School Access Map": symbol map of schools,
+H3-cell underserved density, proposed-site markers, out-of-3km KPIs by
+district. (Lightdash 1.58 has no map chart type — the map lives in the
+Databricks mirror suite; Lightdash carries the tabular/KPI versions.)

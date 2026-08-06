@@ -1,0 +1,297 @@
+{
+  "datasets": [
+    {
+      "name": "intervention_treated_schools_ds",
+      "displayName": "Treated Schools",
+      "queryLines": [
+        "SELECT COUNT(DISTINCT CASE WHEN is_treated THEN school_id END) AS treated_school_count\n",
+        "FROM lakehouse.gold.mart_intervention_impact"
+      ]
+    },
+    {
+      "name": "intervention_attendance_by_period_ds",
+      "displayName": "Attendance Rate by Period",
+      "queryLines": [
+        "SELECT period, AVG(attendance_rate) AS avg_attendance_rate\n",
+        "FROM lakehouse.gold.mart_intervention_impact\n",
+        "GROUP BY period\n",
+        "ORDER BY period"
+      ]
+    },
+    {
+      "name": "intervention_assessment_by_period_ds",
+      "displayName": "Assessment Score by Period",
+      "queryLines": [
+        "SELECT period, AVG(assessment_avg) AS avg_assessment_avg\n",
+        "FROM lakehouse.gold.mart_intervention_impact\n",
+        "GROUP BY period\n",
+        "ORDER BY period"
+      ]
+    },
+    {
+      "name": "intervention_school_detail_ds",
+      "displayName": "School Profile x Period Detail",
+      "queryLines": [
+        "SELECT school_profile,\n",
+        "       period,\n",
+        "       SUM(enrolled_students) AS total_enrolled_students,\n",
+        "       AVG(attendance_rate) AS avg_attendance_rate,\n",
+        "       AVG(assessment_avg) AS avg_assessment_avg\n",
+        "FROM lakehouse.gold.mart_intervention_impact\n",
+        "GROUP BY school_profile, period\n",
+        "ORDER BY school_profile"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "main",
+      "displayName": "Overview",
+      "layout": [
+        {
+          "widget": {
+            "name": "intervention_text",
+            "textbox_spec": "## Diff-in-differences, live\n\nThis dashboard queries `gold.mart_intervention_impact` -- pre/post/control attendance and assessment trends for schools that received a named intervention (school profiles, `sis.interventions`, monthly rollups). See `docs/data-story-intervention-impact.md` for the intended curve shape."
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "intervention_treated_schools_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "intervention_treated_schools_ds",
+                  "fields": [
+                    {
+                      "name": "treated_school_count",
+                      "expression": "`treated_school_count`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "treated_school_count",
+                  "displayName": "Treated Schools",
+                  "format": {
+                    "type": "number-plain"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Treated Schools"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "intervention_attendance_by_period_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "intervention_attendance_by_period_ds",
+                  "fields": [
+                    {
+                      "name": "period",
+                      "expression": "`period`"
+                    },
+                    {
+                      "name": "avg_attendance_rate",
+                      "expression": "`avg_attendance_rate`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "period",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Period"
+                },
+                "y": {
+                  "fieldName": "avg_attendance_rate",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Avg Attendance Rate"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Attendance Rate by Period"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "intervention_assessment_by_period_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "intervention_assessment_by_period_ds",
+                  "fields": [
+                    {
+                      "name": "period",
+                      "expression": "`period`"
+                    },
+                    {
+                      "name": "avg_assessment_avg",
+                      "expression": "`avg_assessment_avg`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "period",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Period"
+                },
+                "y": {
+                  "fieldName": "avg_assessment_avg",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Avg Assessment Score"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Assessment Score by Period"
+              }
+            }
+          },
+          "position": {
+            "x": 7,
+            "y": 2,
+            "width": 5,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "intervention_school_detail_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "intervention_school_detail_ds",
+                  "fields": [
+                    {
+                      "name": "school_profile",
+                      "expression": "`school_profile`"
+                    },
+                    {
+                      "name": "period",
+                      "expression": "`period`"
+                    },
+                    {
+                      "name": "total_enrolled_students",
+                      "expression": "`total_enrolled_students`"
+                    },
+                    {
+                      "name": "avg_attendance_rate",
+                      "expression": "`avg_attendance_rate`"
+                    },
+                    {
+                      "name": "avg_assessment_avg",
+                      "expression": "`avg_assessment_avg`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "school_profile",
+                    "displayName": "School Profile",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "period",
+                    "displayName": "Period",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "total_enrolled_students",
+                    "displayName": "Enrolled Students",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "avg_attendance_rate",
+                    "displayName": "Avg Attendance Rate",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "avg_assessment_avg",
+                    "displayName": "Avg Assessment Score",
+                    "booleanValues": null
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "School Profile x Period Detail"
+              },
+              "allowHTMLByDefault": false
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 8,
+            "width": 12,
+            "height": 6
+          }
+        }
+      ]
+    }
+  ]
+}

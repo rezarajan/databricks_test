@@ -36,6 +36,10 @@ CREATE TABLE sis.schools (
     -- boards). e.g. 'Government' | 'Catholic' | 'Anglican' | 'Presbyterian'
     -- | 'Hindu' | 'Muslim' | 'Seventh-day Adventist' | 'Private'.
     denomination TEXT NOT NULL,
+    -- Approximate campus coordinates (WGS84, town-level accuracy). School
+    -- locations are institutional facts, NOT PII.
+    latitude    DOUBLE PRECISION NOT NULL,
+    longitude   DOUBLE PRECISION NOT NULL,
     opened_on   DATE NOT NULL,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -57,6 +61,13 @@ CREATE TABLE sis.students (
     last_name    TEXT NOT NULL,
     date_of_birth DATE NOT NULL,
     gender       TEXT NOT NULL,           -- 'F' | 'M' | 'X'
+    -- Student home coordinates (WGS84). **PII.** Bronze/silver preserve them
+    -- verbatim (source fidelity), but they are admin-only there (schema
+    -- grants) and NEVER surface in gold/pub at student grain -- gold carries
+    -- only derived distances/flags and k-suppressed (>=5 students) H3-cell
+    -- aggregates. See docs/analytics-catalog.md (geo/PII section).
+    home_latitude  DOUBLE PRECISION NOT NULL,
+    home_longitude DOUBLE PRECISION NOT NULL,
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );

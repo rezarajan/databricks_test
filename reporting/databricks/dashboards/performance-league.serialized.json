@@ -1,0 +1,306 @@
+{
+  "datasets": [
+    {
+      "name": "league_top20_ds",
+      "displayName": "National Top 20 (latest year)",
+      "queryLines": [
+        "SELECT national_rank, school_name, school_type, school_profile,\n",
+        "       composite_score, percentile, has_active_intervention\n",
+        "FROM lakehouse.gold.mart_school_rankings\n",
+        "WHERE academic_year = (SELECT MAX(academic_year) FROM lakehouse.gold.mart_school_rankings)\n",
+        "  AND national_rank <= 20\n",
+        "ORDER BY national_rank ASC\n",
+        "LIMIT 20"
+      ]
+    },
+    {
+      "name": "league_bottom10_ds",
+      "displayName": "National Bottom 10 (latest year)",
+      "queryLines": [
+        "SELECT national_rank, school_name, school_type, school_profile,\n",
+        "       composite_score, percentile, has_active_intervention\n",
+        "FROM lakehouse.gold.mart_school_rankings\n",
+        "WHERE academic_year = (SELECT MAX(academic_year) FROM lakehouse.gold.mart_school_rankings)\n",
+        "ORDER BY national_rank DESC\n",
+        "LIMIT 10"
+      ]
+    },
+    {
+      "name": "league_scatter_ds",
+      "displayName": "Composite Score vs Rank (latest year)",
+      "queryLines": [
+        "SELECT school_name, school_profile, composite_score, national_rank\n",
+        "FROM lakehouse.gold.mart_school_rankings\n",
+        "WHERE academic_year = (SELECT MAX(academic_year) FROM lakehouse.gold.mart_school_rankings)\n",
+        "ORDER BY national_rank ASC\n",
+        "LIMIT 500"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "main",
+      "displayName": "Overview",
+      "layout": [
+        {
+          "widget": {
+            "name": "league_top20_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "league_top20_ds",
+                  "fields": [
+                    {
+                      "name": "national_rank",
+                      "expression": "`national_rank`"
+                    },
+                    {
+                      "name": "school_name",
+                      "expression": "`school_name`"
+                    },
+                    {
+                      "name": "school_type",
+                      "expression": "`school_type`"
+                    },
+                    {
+                      "name": "school_profile",
+                      "expression": "`school_profile`"
+                    },
+                    {
+                      "name": "composite_score",
+                      "expression": "`composite_score`"
+                    },
+                    {
+                      "name": "percentile",
+                      "expression": "`percentile`"
+                    },
+                    {
+                      "name": "has_active_intervention",
+                      "expression": "`has_active_intervention`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "national_rank",
+                    "displayName": "Rank",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "school_name",
+                    "displayName": "School Name",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "school_type",
+                    "displayName": "School Type",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "school_profile",
+                    "displayName": "School Profile",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "composite_score",
+                    "displayName": "Composite Score",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "percentile",
+                    "displayName": "Percentile",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "has_active_intervention",
+                    "displayName": "Has Active Intervention",
+                    "booleanValues": null
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "National Top 20"
+              },
+              "allowHTMLByDefault": false
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "league_bottom10_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "league_bottom10_ds",
+                  "fields": [
+                    {
+                      "name": "national_rank",
+                      "expression": "`national_rank`"
+                    },
+                    {
+                      "name": "school_name",
+                      "expression": "`school_name`"
+                    },
+                    {
+                      "name": "school_type",
+                      "expression": "`school_type`"
+                    },
+                    {
+                      "name": "school_profile",
+                      "expression": "`school_profile`"
+                    },
+                    {
+                      "name": "composite_score",
+                      "expression": "`composite_score`"
+                    },
+                    {
+                      "name": "percentile",
+                      "expression": "`percentile`"
+                    },
+                    {
+                      "name": "has_active_intervention",
+                      "expression": "`has_active_intervention`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "national_rank",
+                    "displayName": "Rank",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "school_name",
+                    "displayName": "School Name",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "school_type",
+                    "displayName": "School Type",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "school_profile",
+                    "displayName": "School Profile",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "composite_score",
+                    "displayName": "Composite Score",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "percentile",
+                    "displayName": "Percentile",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "has_active_intervention",
+                    "displayName": "Has Active Intervention",
+                    "booleanValues": null
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "National Bottom 10"
+              },
+              "allowHTMLByDefault": false
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "league_scatter_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "league_scatter_ds",
+                  "fields": [
+                    {
+                      "name": "composite_score",
+                      "expression": "`composite_score`"
+                    },
+                    {
+                      "name": "national_rank",
+                      "expression": "`national_rank`"
+                    },
+                    {
+                      "name": "school_name",
+                      "expression": "`school_name`"
+                    },
+                    {
+                      "name": "school_profile",
+                      "expression": "`school_profile`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "scatter",
+              "encodings": {
+                "x": {
+                  "fieldName": "composite_score",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Composite Score"
+                },
+                "y": {
+                  "fieldName": "national_rank",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "National Rank"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Composite Score vs Rank"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 8,
+            "width": 12,
+            "height": 6
+          }
+        }
+      ]
+    }
+  ]
+}

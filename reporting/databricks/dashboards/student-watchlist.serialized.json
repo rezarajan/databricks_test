@@ -1,0 +1,341 @@
+{
+  "datasets": [
+    {
+      "name": "watchlist_risk_band_counts_ds",
+      "displayName": "Students by Risk Band",
+      "queryLines": [
+        "SELECT risk_band, COUNT(DISTINCT student_id) AS student_count\n",
+        "FROM lakehouse.gold.mart_student_watchlist\n",
+        "GROUP BY risk_band\n",
+        "ORDER BY student_count DESC"
+      ]
+    },
+    {
+      "name": "watchlist_high_risk_ds",
+      "displayName": "High-Risk Students",
+      "queryLines": [
+        "SELECT student_code, first_name, last_name, school_name, days_absent,\n",
+        "       attendance_rate, latest_assessment_avg\n",
+        "FROM lakehouse.gold.mart_student_watchlist\n",
+        "WHERE risk_band = 'high'\n",
+        "ORDER BY attendance_rate ASC\n",
+        "LIMIT 500"
+      ]
+    },
+    {
+      "name": "watchlist_students_ds",
+      "displayName": "Student Watchlist",
+      "queryLines": [
+        "SELECT student_code, first_name, last_name, gender, school_name, grade_level,\n",
+        "       academic_year, days_absent, days_present, attendance_rate,\n",
+        "       latest_assessment_avg, risk_band\n",
+        "FROM lakehouse.gold.mart_student_watchlist\n",
+        "ORDER BY attendance_rate ASC\n",
+        "LIMIT 500"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "main",
+      "displayName": "Overview",
+      "layout": [
+        {
+          "widget": {
+            "name": "watchlist_risk_band_counts_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "watchlist_risk_band_counts_ds",
+                  "fields": [
+                    {
+                      "name": "risk_band",
+                      "expression": "`risk_band`"
+                    },
+                    {
+                      "name": "student_count",
+                      "expression": "`student_count`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "risk_band",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Risk Band"
+                },
+                "y": {
+                  "fieldName": "student_count",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Students"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Students by Risk Band"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "watchlist_high_risk_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "watchlist_high_risk_ds",
+                  "fields": [
+                    {
+                      "name": "student_code",
+                      "expression": "`student_code`"
+                    },
+                    {
+                      "name": "first_name",
+                      "expression": "`first_name`"
+                    },
+                    {
+                      "name": "last_name",
+                      "expression": "`last_name`"
+                    },
+                    {
+                      "name": "school_name",
+                      "expression": "`school_name`"
+                    },
+                    {
+                      "name": "days_absent",
+                      "expression": "`days_absent`"
+                    },
+                    {
+                      "name": "attendance_rate",
+                      "expression": "`attendance_rate`"
+                    },
+                    {
+                      "name": "latest_assessment_avg",
+                      "expression": "`latest_assessment_avg`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "student_code",
+                    "displayName": "Student Code",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "first_name",
+                    "displayName": "First Name",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "last_name",
+                    "displayName": "Last Name",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "school_name",
+                    "displayName": "School Name",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "days_absent",
+                    "displayName": "Days Absent",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "attendance_rate",
+                    "displayName": "Attendance Rate",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "latest_assessment_avg",
+                    "displayName": "Latest Assessment Avg",
+                    "booleanValues": null
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "High-Risk Students"
+              },
+              "allowHTMLByDefault": false
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 0,
+            "width": 8,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "watchlist_students_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "watchlist_students_ds",
+                  "fields": [
+                    {
+                      "name": "student_code",
+                      "expression": "`student_code`"
+                    },
+                    {
+                      "name": "first_name",
+                      "expression": "`first_name`"
+                    },
+                    {
+                      "name": "last_name",
+                      "expression": "`last_name`"
+                    },
+                    {
+                      "name": "gender",
+                      "expression": "`gender`"
+                    },
+                    {
+                      "name": "school_name",
+                      "expression": "`school_name`"
+                    },
+                    {
+                      "name": "grade_level",
+                      "expression": "`grade_level`"
+                    },
+                    {
+                      "name": "academic_year",
+                      "expression": "`academic_year`"
+                    },
+                    {
+                      "name": "days_absent",
+                      "expression": "`days_absent`"
+                    },
+                    {
+                      "name": "days_present",
+                      "expression": "`days_present`"
+                    },
+                    {
+                      "name": "attendance_rate",
+                      "expression": "`attendance_rate`"
+                    },
+                    {
+                      "name": "latest_assessment_avg",
+                      "expression": "`latest_assessment_avg`"
+                    },
+                    {
+                      "name": "risk_band",
+                      "expression": "`risk_band`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "student_code",
+                    "displayName": "Student Code",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "first_name",
+                    "displayName": "First Name",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "last_name",
+                    "displayName": "Last Name",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "gender",
+                    "displayName": "Gender",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "school_name",
+                    "displayName": "School Name",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "grade_level",
+                    "displayName": "Grade Level",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "academic_year",
+                    "displayName": "Academic Year",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "days_absent",
+                    "displayName": "Days Absent",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "days_present",
+                    "displayName": "Days Present",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "attendance_rate",
+                    "displayName": "Attendance Rate",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "latest_assessment_avg",
+                    "displayName": "Latest Assessment Avg",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "risk_band",
+                    "displayName": "Risk Band",
+                    "booleanValues": null
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Student Watchlist"
+              },
+              "allowHTMLByDefault": false
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 12,
+            "height": 6
+          }
+        }
+      ]
+    }
+  ]
+}

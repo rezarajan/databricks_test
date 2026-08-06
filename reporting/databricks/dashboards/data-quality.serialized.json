@@ -1,0 +1,345 @@
+{
+  "datasets": [
+    {
+      "name": "dq_checks_by_layer_ds",
+      "displayName": "Checks by Layer",
+      "queryLines": [
+        "SELECT layer,\n",
+        "       COUNT(*) FILTER (WHERE status = 'fail') AS failed_checks,\n",
+        "       COUNT(*) FILTER (WHERE status = 'warn') AS warned_checks\n",
+        "FROM lakehouse.dq.rpt_dq_check_results\n",
+        "GROUP BY layer\n",
+        "ORDER BY failed_checks DESC"
+      ]
+    },
+    {
+      "name": "dq_injected_vs_found_ds",
+      "displayName": "Injected vs Found Defects",
+      "queryLines": [
+        "SELECT defect_type,\n",
+        "       SUM(injected_count) AS total_injected_defects,\n",
+        "       SUM(found_count) AS total_found_defects\n",
+        "FROM lakehouse.dq.dq_source_defect_summary\n",
+        "GROUP BY defect_type\n",
+        "ORDER BY total_injected_defects DESC"
+      ]
+    },
+    {
+      "name": "dq_freshness_ds",
+      "displayName": "Source Freshness",
+      "queryLines": [
+        "SELECT table_name,\n",
+        "       status,\n",
+        "       AVG(age_seconds) AS avg_age_seconds,\n",
+        "       MAX(age_seconds) AS max_age_seconds\n",
+        "FROM lakehouse.dq.rpt_dq_asset_freshness\n",
+        "GROUP BY table_name, status\n",
+        "ORDER BY max_age_seconds DESC"
+      ]
+    },
+    {
+      "name": "dq_run_summary_trend_ds",
+      "displayName": "Run Summary Trend",
+      "queryLines": [
+        "SELECT run_started_at,\n",
+        "       SUM(passed) AS total_passed,\n",
+        "       SUM(warned) AS total_warned,\n",
+        "       SUM(failed) AS total_failed\n",
+        "FROM lakehouse.dq.rpt_dq_run_summary\n",
+        "GROUP BY run_started_at\n",
+        "ORDER BY run_started_at"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "main",
+      "displayName": "Overview",
+      "layout": [
+        {
+          "widget": {
+            "name": "dq_checks_by_layer_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "dq_checks_by_layer_ds",
+                  "fields": [
+                    {
+                      "name": "layer",
+                      "expression": "`layer`"
+                    },
+                    {
+                      "name": "failed_checks",
+                      "expression": "`failed_checks`"
+                    },
+                    {
+                      "name": "warned_checks",
+                      "expression": "`warned_checks`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "layer",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Layer"
+                },
+                "y": [
+                  {
+                    "fieldName": "failed_checks",
+                    "scale": {
+                      "type": "quantitative"
+                    },
+                    "displayName": "Failed Checks"
+                  },
+                  {
+                    "fieldName": "warned_checks",
+                    "scale": {
+                      "type": "quantitative"
+                    },
+                    "displayName": "Warned Checks"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Checks by Layer"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "dq_injected_vs_found_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "dq_injected_vs_found_ds",
+                  "fields": [
+                    {
+                      "name": "defect_type",
+                      "expression": "`defect_type`"
+                    },
+                    {
+                      "name": "total_injected_defects",
+                      "expression": "`total_injected_defects`"
+                    },
+                    {
+                      "name": "total_found_defects",
+                      "expression": "`total_found_defects`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "defect_type",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Defect Type"
+                },
+                "y": [
+                  {
+                    "fieldName": "total_injected_defects",
+                    "scale": {
+                      "type": "quantitative"
+                    },
+                    "displayName": "Injected"
+                  },
+                  {
+                    "fieldName": "total_found_defects",
+                    "scale": {
+                      "type": "quantitative"
+                    },
+                    "displayName": "Found"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Injected vs Found Defects"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "dq_freshness_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "dq_freshness_ds",
+                  "fields": [
+                    {
+                      "name": "table_name",
+                      "expression": "`table_name`"
+                    },
+                    {
+                      "name": "status",
+                      "expression": "`status`"
+                    },
+                    {
+                      "name": "avg_age_seconds",
+                      "expression": "`avg_age_seconds`"
+                    },
+                    {
+                      "name": "max_age_seconds",
+                      "expression": "`max_age_seconds`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "table_name",
+                    "displayName": "Source Table",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "status",
+                    "displayName": "Status",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "avg_age_seconds",
+                    "displayName": "Avg Age (s)",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "max_age_seconds",
+                    "displayName": "Max Age (s)",
+                    "booleanValues": null
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Source Freshness"
+              },
+              "allowHTMLByDefault": false
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "dq_run_summary_trend_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "dq_run_summary_trend_ds",
+                  "fields": [
+                    {
+                      "name": "run_started_at",
+                      "expression": "`run_started_at`"
+                    },
+                    {
+                      "name": "total_passed",
+                      "expression": "`total_passed`"
+                    },
+                    {
+                      "name": "total_warned",
+                      "expression": "`total_warned`"
+                    },
+                    {
+                      "name": "total_failed",
+                      "expression": "`total_failed`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "run_started_at",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Run Started At"
+                },
+                "y": [
+                  {
+                    "fieldName": "total_passed",
+                    "scale": {
+                      "type": "quantitative"
+                    },
+                    "displayName": "Passed"
+                  },
+                  {
+                    "fieldName": "total_warned",
+                    "scale": {
+                      "type": "quantitative"
+                    },
+                    "displayName": "Warned"
+                  },
+                  {
+                    "fieldName": "total_failed",
+                    "scale": {
+                      "type": "quantitative"
+                    },
+                    "displayName": "Failed"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Run Summary Trend"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 6,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ]
+    }
+  ]
+}

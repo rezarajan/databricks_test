@@ -1,0 +1,304 @@
+{
+  "datasets": [
+    {
+      "name": "district_ops_attendance_rate_ds",
+      "displayName": "District Attendance Rate (latest year)",
+      "queryLines": [
+        "SELECT district_name, academic_year, MAX(attendance_rate) AS attendance_rate_headline\n",
+        "FROM lakehouse.gold.mart_metrics_attendance_district\n",
+        "WHERE academic_year = (SELECT MAX(academic_year) FROM lakehouse.gold.mart_metrics_attendance_district)\n",
+        "GROUP BY district_name, academic_year\n",
+        "ORDER BY academic_year DESC\n",
+        "LIMIT 10"
+      ]
+    },
+    {
+      "name": "district_ops_daily_trend_ds",
+      "displayName": "District Daily Attendance Trend",
+      "queryLines": [
+        "SELECT attendance_date,\n",
+        "       SUM(present_count) * 1.0 / NULLIF(SUM(recorded_count), 0) AS attendance_rate_pct\n",
+        "FROM lakehouse.gold.agg_attendance_district_daily\n",
+        "GROUP BY attendance_date\n",
+        "ORDER BY attendance_date"
+      ]
+    },
+    {
+      "name": "district_ops_school_leaderboard_ds",
+      "displayName": "School Leaderboard (Within District)",
+      "queryLines": [
+        "SELECT school_name,\n",
+        "       academic_year,\n",
+        "       MAX(attendance_rate) AS attendance_rate_headline,\n",
+        "       MAX(avg_assessment_pct) AS avg_assessment_pct_headline\n",
+        "FROM lakehouse.gold.mart_metrics_attendance_school\n",
+        "GROUP BY school_name, academic_year\n",
+        "ORDER BY attendance_rate_headline DESC\n",
+        "LIMIT 100"
+      ]
+    },
+    {
+      "name": "district_ops_chronic_absenteeism_ds",
+      "displayName": "Chronic Absenteeism by School",
+      "queryLines": [
+        "SELECT school_name,\n",
+        "       academic_year,\n",
+        "       MAX(chronic_absentee_rate) AS chronic_absentee_rate_headline\n",
+        "FROM lakehouse.gold.mart_metrics_attendance_school\n",
+        "GROUP BY school_name, academic_year\n",
+        "ORDER BY chronic_absentee_rate_headline DESC\n",
+        "LIMIT 100"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "main",
+      "displayName": "Overview",
+      "layout": [
+        {
+          "widget": {
+            "name": "district_ops_text",
+            "textbox_spec": "## Row-level security, provable\n\nEvery mart on this page carries a Unity Catalog row filter (`macros/row_filters.sql`) keyed off `gold.access_scope` (`seeds/access_scope.csv`). Open this same dashboard as the `demo-supervisor-victoria` service principal and only Victoria district rows appear -- no dashboard-level filter is doing that, the warehouse is, via `embed_credentials = false` (viewer credentials)."
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "district_ops_attendance_rate_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "district_ops_attendance_rate_ds",
+                  "fields": [
+                    {
+                      "name": "attendance_rate_headline",
+                      "expression": "`attendance_rate_headline`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "attendance_rate_headline",
+                  "displayName": "Attendance Rate",
+                  "format": {
+                    "type": "number-percent"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Attendance Rate (latest academic year)"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "district_ops_daily_trend_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "district_ops_daily_trend_ds",
+                  "fields": [
+                    {
+                      "name": "attendance_date",
+                      "expression": "`attendance_date`"
+                    },
+                    {
+                      "name": "attendance_rate_pct",
+                      "expression": "`attendance_rate_pct`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "attendance_date",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Attendance Date"
+                },
+                "y": {
+                  "fieldName": "attendance_rate_pct",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Attendance Rate"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "District Daily Attendance Trend"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 9,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "district_ops_school_leaderboard_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "district_ops_school_leaderboard_ds",
+                  "fields": [
+                    {
+                      "name": "school_name",
+                      "expression": "`school_name`"
+                    },
+                    {
+                      "name": "academic_year",
+                      "expression": "`academic_year`"
+                    },
+                    {
+                      "name": "attendance_rate_headline",
+                      "expression": "`attendance_rate_headline`"
+                    },
+                    {
+                      "name": "avg_assessment_pct_headline",
+                      "expression": "`avg_assessment_pct_headline`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "school_name",
+                    "displayName": "School Name",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "academic_year",
+                    "displayName": "Academic Year",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "attendance_rate_headline",
+                    "displayName": "Attendance Rate",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "avg_assessment_pct_headline",
+                    "displayName": "Avg Assessment Score",
+                    "booleanValues": null
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "School Leaderboard (Within District)"
+              },
+              "allowHTMLByDefault": false
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 8,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "district_ops_chronic_absenteeism_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "district_ops_chronic_absenteeism_ds",
+                  "fields": [
+                    {
+                      "name": "school_name",
+                      "expression": "`school_name`"
+                    },
+                    {
+                      "name": "academic_year",
+                      "expression": "`academic_year`"
+                    },
+                    {
+                      "name": "chronic_absentee_rate_headline",
+                      "expression": "`chronic_absentee_rate_headline`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "school_name",
+                    "displayName": "School Name",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "academic_year",
+                    "displayName": "Academic Year",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "chronic_absentee_rate_headline",
+                    "displayName": "Chronic Absenteeism Rate",
+                    "booleanValues": null
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Chronic Absenteeism by School"
+              },
+              "allowHTMLByDefault": false
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 8,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ]
+    }
+  ]
+}

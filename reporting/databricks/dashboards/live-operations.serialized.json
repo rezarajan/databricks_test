@@ -1,0 +1,275 @@
+{
+  "datasets": [
+    {
+      "name": "live_national_capture_ds",
+      "displayName": "National Capture Rate (Today)",
+      "queryLines": [
+        "SELECT SUM(captured_students) * 1.0 / NULLIF(SUM(enrolled_count), 0) AS national_capture_rate\n",
+        "FROM lakehouse.gold.rt_attendance_today"
+      ]
+    },
+    {
+      "name": "live_capture_by_school_ds",
+      "displayName": "Attendance Capture by School (Today)",
+      "queryLines": [
+        "SELECT school_name, district_name, captured_students, enrolled_count,\n",
+        "       capture_rate, last_event_time\n",
+        "FROM lakehouse.gold.rt_attendance_today\n",
+        "ORDER BY capture_rate ASC\n",
+        "LIMIT 500"
+      ]
+    },
+    {
+      "name": "live_enrollment_changes_ds",
+      "displayName": "Enrollment Changes Today",
+      "queryLines": [
+        "SELECT district_name, new_enrollments, updated_enrollments, deleted_enrollments,\n",
+        "       total_changes, last_change_time\n",
+        "FROM lakehouse.gold.rt_enrollment_changes_today\n",
+        "ORDER BY total_changes DESC\n",
+        "LIMIT 500"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "main",
+      "displayName": "Overview",
+      "layout": [
+        {
+          "widget": {
+            "name": "live_text",
+            "textbox_spec": "## Minutes-fresh, zero pipeline runs\n\nUnlike every other dashboard here (refreshed on the next `dbt build`), `gold.rt_attendance_today` / `gold.rt_enrollment_changes_today` read Lakebase's Change Data Feed directly at query time -- a school marking attendance this morning shows up here within minutes, not at the next scheduled pipeline tick."
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "live_national_capture_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "live_national_capture_ds",
+                  "fields": [
+                    {
+                      "name": "national_capture_rate",
+                      "expression": "`national_capture_rate`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "national_capture_rate",
+                  "displayName": "National Capture Rate",
+                  "format": {
+                    "type": "number-percent"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Attendance Capture Rate (Today)"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "live_capture_by_school_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "live_capture_by_school_ds",
+                  "fields": [
+                    {
+                      "name": "school_name",
+                      "expression": "`school_name`"
+                    },
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "captured_students",
+                      "expression": "`captured_students`"
+                    },
+                    {
+                      "name": "enrolled_count",
+                      "expression": "`enrolled_count`"
+                    },
+                    {
+                      "name": "capture_rate",
+                      "expression": "`capture_rate`"
+                    },
+                    {
+                      "name": "last_event_time",
+                      "expression": "`last_event_time`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "school_name",
+                    "displayName": "School Name",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "district_name",
+                    "displayName": "District Name",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "captured_students",
+                    "displayName": "Captured Students",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "enrolled_count",
+                    "displayName": "Enrolled (roster)",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "capture_rate",
+                    "displayName": "Capture Rate",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "last_event_time",
+                    "displayName": "Last Event Time",
+                    "booleanValues": null
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Attendance Capture by School (Today)"
+              },
+              "allowHTMLByDefault": false
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 9,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "live_enrollment_changes_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "live_enrollment_changes_ds",
+                  "fields": [
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "new_enrollments",
+                      "expression": "`new_enrollments`"
+                    },
+                    {
+                      "name": "updated_enrollments",
+                      "expression": "`updated_enrollments`"
+                    },
+                    {
+                      "name": "deleted_enrollments",
+                      "expression": "`deleted_enrollments`"
+                    },
+                    {
+                      "name": "total_changes",
+                      "expression": "`total_changes`"
+                    },
+                    {
+                      "name": "last_change_time",
+                      "expression": "`last_change_time`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "district_name",
+                    "displayName": "District Name",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "new_enrollments",
+                    "displayName": "New",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "updated_enrollments",
+                    "displayName": "Updated",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "deleted_enrollments",
+                    "displayName": "Deleted",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "total_changes",
+                    "displayName": "Total Changes",
+                    "booleanValues": null
+                  },
+                  {
+                    "fieldName": "last_change_time",
+                    "displayName": "Last Change Time",
+                    "booleanValues": null
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Enrollment Changes Today"
+              },
+              "allowHTMLByDefault": false
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 8,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ]
+    }
+  ]
+}

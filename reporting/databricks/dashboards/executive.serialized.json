@@ -1,0 +1,301 @@
+{
+ "datasets": [
+  {
+   "name": "exec_attendance_rate_ds",
+   "displayName": "Attendance Rate (latest year)",
+   "queryLines": [
+    "SELECT academic_year, attendance_rate AS attendance_rate_headline\n",
+    "FROM lakehouse.gold.mart_metrics_overall\n",
+    "WHERE academic_year = (SELECT MAX(academic_year) FROM lakehouse.gold.mart_metrics_overall)"
+   ]
+  },
+  {
+   "name": "exec_assessment_avg_ds",
+   "displayName": "Avg Assessment Score (latest year)",
+   "queryLines": [
+    "SELECT academic_year, avg_assessment_pct AS avg_assessment_pct_headline\n",
+    "FROM lakehouse.gold.mart_metrics_overall\n",
+    "WHERE academic_year = (SELECT MAX(academic_year) FROM lakehouse.gold.mart_metrics_overall)"
+   ]
+  },
+  {
+   "name": "exec_assessment_participation_ds",
+   "displayName": "Assessment Participation (latest year)",
+   "queryLines": [
+    "SELECT academic_year, assessment_participation_rate AS assessment_participation_rate_headline\n",
+    "FROM lakehouse.gold.mart_metrics_overall\n",
+    "WHERE academic_year = (SELECT MAX(academic_year) FROM lakehouse.gold.mart_metrics_overall)"
+   ]
+  },
+  {
+   "name": "exec_enrolled_students_ds",
+   "displayName": "Enrolled Students (latest year)",
+   "queryLines": [
+    "SELECT academic_year, enrolled_count AS total_enrolled\n",
+    "FROM lakehouse.gold.mart_metrics_overall\n",
+    "WHERE academic_year = (SELECT MAX(academic_year) FROM lakehouse.gold.mart_metrics_overall)"
+   ]
+  },
+  {
+   "name": "exec_district_comparison_ds",
+   "displayName": "District Attendance Comparison (latest year)",
+   "queryLines": [
+    "-- Groups by the mart's own denormalized district_name (carried for RLS)\n",
+    "-- instead of joining dim_district: a JOIN + GROUP BY + scalar-subquery\n",
+    "-- combination on a row-filtered table trips a Spark analyzer edge where\n",
+    "-- the filter UDF parameter fails to resolve (verified live 2026-08-06).\n",
+    "SELECT m.district_name AS district_name, MAX(m.attendance_rate) AS attendance_rate_headline\n",
+    "FROM lakehouse.gold.mart_metrics_attendance_district m\n",
+    "WHERE m.academic_year = (SELECT MAX(academic_year) FROM lakehouse.gold.mart_metrics_attendance_district)\n",
+    "GROUP BY m.district_name\n",
+    "ORDER BY attendance_rate_headline DESC"
+   ]
+  }
+ ],
+ "pages": [
+  {
+   "name": "main",
+   "displayName": "Overview",
+   "layout": [
+    {
+     "widget": {
+      "name": "exec_text",
+      "textbox_spec": "## Self-serve, dbt-governed BI\n\nEvery metric on this page (attendance rate, chronic absenteeism, assessment participation/score) is defined once, in dbt (`transform/dbt/models/marts/_marts.yml`), and read here as plain SQL over the governed `gold.mart_metrics_*` tables -- the same formulas `macros/metrics.sql` uses to materialize them. Viewer credentials + Unity Catalog row filters mean every persona sees the SAME dashboard definition with DIFFERENT rows."
+     },
+     "position": {
+      "x": 0,
+      "y": 0,
+      "width": 12,
+      "height": 2
+     }
+    },
+    {
+     "widget": {
+      "name": "exec_attendance_rate_w",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "exec_attendance_rate_ds",
+         "fields": [
+          {
+           "name": "attendance_rate_headline",
+           "expression": "`attendance_rate_headline`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "counter",
+       "encodings": {
+        "value": {
+         "fieldName": "attendance_rate_headline",
+         "displayName": "Attendance Rate",
+         "format": {
+          "type": "number-percent"
+         }
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Attendance Rate (latest academic year)"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 2,
+      "width": 3,
+      "height": 4
+     }
+    },
+    {
+     "widget": {
+      "name": "exec_assessment_avg_w",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "exec_assessment_avg_ds",
+         "fields": [
+          {
+           "name": "avg_assessment_pct_headline",
+           "expression": "`avg_assessment_pct_headline`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "counter",
+       "encodings": {
+        "value": {
+         "fieldName": "avg_assessment_pct_headline",
+         "displayName": "Avg Assessment Score",
+         "format": {
+          "type": "number-percent"
+         }
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Avg Assessment Score (latest academic year)"
+       }
+      }
+     },
+     "position": {
+      "x": 3,
+      "y": 2,
+      "width": 3,
+      "height": 4
+     }
+    },
+    {
+     "widget": {
+      "name": "exec_assessment_participation_w",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "exec_assessment_participation_ds",
+         "fields": [
+          {
+           "name": "assessment_participation_rate_headline",
+           "expression": "`assessment_participation_rate_headline`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "counter",
+       "encodings": {
+        "value": {
+         "fieldName": "assessment_participation_rate_headline",
+         "displayName": "Assessment Participation",
+         "format": {
+          "type": "number-percent"
+         }
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Assessment Participation (latest academic year)"
+       }
+      }
+     },
+     "position": {
+      "x": 6,
+      "y": 2,
+      "width": 3,
+      "height": 4
+     }
+    },
+    {
+     "widget": {
+      "name": "exec_enrolled_students_w",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "exec_enrolled_students_ds",
+         "fields": [
+          {
+           "name": "total_enrolled",
+           "expression": "`total_enrolled`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 2,
+       "widgetType": "counter",
+       "encodings": {
+        "value": {
+         "fieldName": "total_enrolled",
+         "displayName": "Enrolled Students",
+         "format": {
+          "type": "number-plain"
+         }
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "Enrolled Students (latest academic year)"
+       }
+      }
+     },
+     "position": {
+      "x": 9,
+      "y": 2,
+      "width": 3,
+      "height": 4
+     }
+    },
+    {
+     "widget": {
+      "name": "exec_district_comparison_w",
+      "queries": [
+       {
+        "name": "main_query",
+        "query": {
+         "datasetName": "exec_district_comparison_ds",
+         "fields": [
+          {
+           "name": "district_name",
+           "expression": "`district_name`"
+          },
+          {
+           "name": "attendance_rate_headline",
+           "expression": "`attendance_rate_headline`"
+          }
+         ],
+         "disaggregated": true
+        }
+       }
+      ],
+      "spec": {
+       "version": 3,
+       "widgetType": "bar",
+       "encodings": {
+        "x": {
+         "fieldName": "district_name",
+         "scale": {
+          "type": "categorical"
+         },
+         "displayName": "District"
+        },
+        "y": {
+         "fieldName": "attendance_rate_headline",
+         "scale": {
+          "type": "quantitative"
+         },
+         "displayName": "Attendance Rate"
+        }
+       },
+       "frame": {
+        "showTitle": true,
+        "title": "District Attendance Comparison"
+       }
+      }
+     },
+     "position": {
+      "x": 0,
+      "y": 6,
+      "width": 12,
+      "height": 6
+     }
+    }
+   ]
+  }
+ ]
+}
