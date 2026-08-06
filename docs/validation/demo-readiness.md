@@ -89,3 +89,24 @@ Victoria / principal exactly QRC / public denied on gold+dq but reads
   gold marts (not re-verified this pass).
 * Lightdash `scatter` chart + `lessThanOrEqual` filter are best-effort
   (no round-trip against 1.58 exports).
+
+## Databricks dashboard interactivity revision (2026-08-06)
+
+User-reported: blank widgets on 6 mirrors + no cross-chart filtering. Root
+cause (diagnosed against a genuine product-exported .lvdash.json): chart
+widgets must use disaggregated:false with AGGREGATE field expressions;
+table columns need the full display config (booleanValues as an array —
+ours was null); markdown/text tiles use a different spec shape. All 11
+dashboards rewritten to the exact product format, plus:
+* District multi-select (field-based, bound to EVERY dataset per page via
+  associativity queries) + Academic Year single-select (dataset parameter
+  :academic_year, default 2026) — one click filters every chart; native
+  click-to-cross-filter now works on the aggregated v3 charts.
+* Per-widget descriptions (showDescription) with metric definitions.
+* Polish: consistent filter/KPI/chart/table layout, color encodings
+  (gender, period, risk band, school profile), value-sorted bars, legends.
+Verified: 110/110 widget queries executed live with rows (0 failures,
+0 zero-row, 0 all-null); JSON round-trips; applied via tofu (11 changed)
+and published revisions confirmed to carry filters + aggregated queries +
+descriptions (spot-checked Student Watchlist, District Operations, School
+Access Map — 3 maps intact).

@@ -2,44 +2,259 @@
   "datasets": [
     {
       "name": "watchlist_risk_band_counts_ds",
-      "displayName": "Students by Risk Band",
-      "queryLines": [
-        "SELECT risk_band, COUNT(DISTINCT student_id) AS student_count\n",
-        "FROM lakehouse.gold.mart_student_watchlist\n",
-        "GROUP BY risk_band\n",
-        "ORDER BY student_count DESC"
+      "displayName": "Students by Risk Band (selected year)",
+      "query": "SELECT risk_band, district_name, COUNT(DISTINCT student_id) AS student_count\nFROM lakehouse.gold.mart_student_watchlist\nWHERE academic_year = :academic_year\nGROUP BY risk_band, district_name\nORDER BY student_count DESC",
+      "parameters": [
+        {
+          "displayName": "academic_year",
+          "keyword": "academic_year",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "2026"
+                }
+              ]
+            }
+          }
+        }
       ]
     },
     {
       "name": "watchlist_high_risk_ds",
-      "displayName": "High-Risk Students",
-      "queryLines": [
-        "SELECT student_code, first_name, last_name, school_name, days_absent,\n",
-        "       attendance_rate, latest_assessment_avg\n",
-        "FROM lakehouse.gold.mart_student_watchlist\n",
-        "WHERE risk_band = 'high'\n",
-        "ORDER BY attendance_rate ASC\n",
-        "LIMIT 500"
+      "displayName": "High-Risk Students (selected year)",
+      "query": "SELECT student_code, first_name, last_name, district_name, school_name, days_absent,\n       attendance_rate, latest_assessment_avg\nFROM lakehouse.gold.mart_student_watchlist\nWHERE risk_band = 'high' AND academic_year = :academic_year\nORDER BY attendance_rate ASC\nLIMIT 500",
+      "parameters": [
+        {
+          "displayName": "academic_year",
+          "keyword": "academic_year",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "2026"
+                }
+              ]
+            }
+          }
+        }
       ]
     },
     {
       "name": "watchlist_students_ds",
-      "displayName": "Student Watchlist",
-      "queryLines": [
-        "SELECT student_code, first_name, last_name, gender, school_name, grade_level,\n",
-        "       academic_year, days_absent, days_present, attendance_rate,\n",
-        "       latest_assessment_avg, risk_band\n",
-        "FROM lakehouse.gold.mart_student_watchlist\n",
-        "ORDER BY attendance_rate ASC\n",
-        "LIMIT 500"
+      "displayName": "Student Watchlist (selected year)",
+      "query": "SELECT student_code, first_name, last_name, gender, district_name, school_name, grade_level,\n       academic_year, days_absent, days_present, attendance_rate,\n       latest_assessment_avg, risk_band\nFROM lakehouse.gold.mart_student_watchlist\nWHERE academic_year = :academic_year\nORDER BY attendance_rate ASC\nLIMIT 500",
+      "parameters": [
+        {
+          "displayName": "academic_year",
+          "keyword": "academic_year",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "2026"
+                }
+              ]
+            }
+          }
+        }
       ]
     }
   ],
   "pages": [
     {
       "name": "main",
-      "displayName": "Overview",
+      "displayName": "Student Watchlist",
       "layout": [
+        {
+          "widget": {
+            "name": "watchlist_text",
+            "textbox_spec": "# Student Watchlist\n\nPer-student attendance/assessment risk on `gold.mart_student_watchlist`. risk_band = high (chronically absent OR latest assessment < 0.4), medium (attendance rate near the chronic-absenteeism threshold OR assessment < 0.5), else low.\n\nHow to use: pick a district and/or academic year in the filters below to cross-filter every chart, counter and table on this page; click a bar, line series or legend entry to drill the rest of the page to that value."
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "watchlist_district_filter",
+            "queries": [
+              {
+                "name": "dashboards/6b21e8ffd3e4162a46ab2e35ee47aeab/datasets/976363c1359b48bdb29c61a851c8de32_district_name",
+                "query": {
+                  "datasetName": "watchlist_risk_band_counts_ds",
+                  "fields": [
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "district_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/6b21e8ffd3e4162a46ab2e35ee47aeab/datasets/7a79e5a85ac19b20c5d60f7aa3462eb5_district_name",
+                "query": {
+                  "datasetName": "watchlist_high_risk_ds",
+                  "fields": [
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "district_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/6b21e8ffd3e4162a46ab2e35ee47aeab/datasets/28e17a46484ef9ab0d173829beaf88b3_district_name",
+                "query": {
+                  "datasetName": "watchlist_students_ds",
+                  "fields": [
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "district_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "district_name",
+                    "displayName": "district_name",
+                    "queryName": "dashboards/6b21e8ffd3e4162a46ab2e35ee47aeab/datasets/976363c1359b48bdb29c61a851c8de32_district_name"
+                  },
+                  {
+                    "fieldName": "district_name",
+                    "displayName": "district_name",
+                    "queryName": "dashboards/6b21e8ffd3e4162a46ab2e35ee47aeab/datasets/7a79e5a85ac19b20c5d60f7aa3462eb5_district_name"
+                  },
+                  {
+                    "fieldName": "district_name",
+                    "displayName": "district_name",
+                    "queryName": "dashboards/6b21e8ffd3e4162a46ab2e35ee47aeab/datasets/28e17a46484ef9ab0d173829beaf88b3_district_name"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "District",
+                "showDescription": true,
+                "description": "Filter every chart and table by district."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 4,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "watchlist_year_filter",
+            "queries": [
+              {
+                "name": "parameter_dashboards/6b21e8ffd3e4162a46ab2e35ee47aeab/datasets/976363c1359b48bdb29c61a851c8de32_academic_year",
+                "query": {
+                  "datasetName": "watchlist_risk_band_counts_ds",
+                  "parameters": [
+                    {
+                      "name": "academic_year",
+                      "keyword": "academic_year"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_dashboards/6b21e8ffd3e4162a46ab2e35ee47aeab/datasets/7a79e5a85ac19b20c5d60f7aa3462eb5_academic_year",
+                "query": {
+                  "datasetName": "watchlist_high_risk_ds",
+                  "parameters": [
+                    {
+                      "name": "academic_year",
+                      "keyword": "academic_year"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_dashboards/6b21e8ffd3e4162a46ab2e35ee47aeab/datasets/28e17a46484ef9ab0d173829beaf88b3_academic_year",
+                "query": {
+                  "datasetName": "watchlist_students_ds",
+                  "parameters": [
+                    {
+                      "name": "academic_year",
+                      "keyword": "academic_year"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "parameterName": "academic_year",
+                    "queryName": "parameter_dashboards/6b21e8ffd3e4162a46ab2e35ee47aeab/datasets/976363c1359b48bdb29c61a851c8de32_academic_year"
+                  },
+                  {
+                    "parameterName": "academic_year",
+                    "queryName": "parameter_dashboards/6b21e8ffd3e4162a46ab2e35ee47aeab/datasets/7a79e5a85ac19b20c5d60f7aa3462eb5_academic_year"
+                  },
+                  {
+                    "parameterName": "academic_year",
+                    "queryName": "parameter_dashboards/6b21e8ffd3e4162a46ab2e35ee47aeab/datasets/28e17a46484ef9ab0d173829beaf88b3_academic_year"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Academic Year",
+                "showDescription": true,
+                "description": "Academic year for the watchlist."
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 2,
+            "height": 1
+          }
+        },
         {
           "widget": {
             "name": "watchlist_risk_band_counts_w",
@@ -54,11 +269,11 @@
                       "expression": "`risk_band`"
                     },
                     {
-                      "name": "student_count",
-                      "expression": "`student_count`"
+                      "name": "sum(student_count)",
+                      "expression": "SUM(`student_count`)"
                     }
                   ],
-                  "disaggregated": true
+                  "disaggregated": false
                 }
               }
             ],
@@ -74,22 +289,37 @@
                   "displayName": "Risk Band"
                 },
                 "y": {
-                  "fieldName": "student_count",
+                  "fieldName": "sum(student_count)",
                   "scale": {
                     "type": "quantitative"
                   },
                   "displayName": "Students"
+                },
+                "color": {
+                  "fieldName": "risk_band",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "legend": {
+                    "position": "bottom"
+                  },
+                  "displayName": "Risk Band"
+                },
+                "label": {
+                  "show": true
                 }
               },
               "frame": {
                 "showTitle": true,
-                "title": "Students by Risk Band"
+                "title": "Students by Risk Band",
+                "showDescription": true,
+                "description": "Distinct student count per risk band, selected academic year."
               }
             }
           },
           "position": {
             "x": 0,
-            "y": 0,
+            "y": 3,
             "width": 4,
             "height": 6
           }
@@ -114,6 +344,10 @@
                     {
                       "name": "last_name",
                       "expression": "`last_name`"
+                    },
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
                     },
                     {
                       "name": "school_name",
@@ -143,51 +377,242 @@
                 "columns": [
                   {
                     "fieldName": "student_code",
-                    "displayName": "Student Code",
-                    "booleanValues": null
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100001,
+                    "title": "Student Code",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Student Code"
                   },
                   {
                     "fieldName": "first_name",
-                    "displayName": "First Name",
-                    "booleanValues": null
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100002,
+                    "title": "First Name",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "First Name"
                   },
                   {
                     "fieldName": "last_name",
-                    "displayName": "Last Name",
-                    "booleanValues": null
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100003,
+                    "title": "Last Name",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Last Name"
+                  },
+                  {
+                    "fieldName": "district_name",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100004,
+                    "title": "District",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "District"
                   },
                   {
                     "fieldName": "school_name",
-                    "displayName": "School Name",
-                    "booleanValues": null
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100005,
+                    "title": "School Name",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "School Name"
                   },
                   {
                     "fieldName": "days_absent",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "integer",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100006,
+                    "title": "Days Absent",
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
                     "displayName": "Days Absent",
-                    "booleanValues": null
+                    "numberFormat": "0"
                   },
                   {
                     "fieldName": "attendance_rate",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "decimal",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100007,
+                    "title": "Attendance Rate",
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
                     "displayName": "Attendance Rate",
-                    "booleanValues": null
+                    "numberFormat": "0.00"
                   },
                   {
                     "fieldName": "latest_assessment_avg",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "decimal",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100008,
+                    "title": "Latest Assessment Avg",
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
                     "displayName": "Latest Assessment Avg",
-                    "booleanValues": null
+                    "numberFormat": "0.00"
                   }
                 ]
               },
+              "invisibleColumns": [],
+              "allowHTMLByDefault": false,
+              "itemsPerPage": 25,
+              "paginationSize": "default",
+              "condensed": true,
+              "withRowNumber": false,
               "frame": {
                 "showTitle": true,
-                "title": "High-Risk Students"
-              },
-              "allowHTMLByDefault": false
+                "title": "High-Risk Students",
+                "showDescription": true,
+                "description": "Students in the high risk band, lowest attendance rate first, selected academic year."
+              }
             }
           },
           "position": {
             "x": 4,
-            "y": 0,
+            "y": 3,
             "width": 8,
             "height": 6
           }
@@ -216,6 +641,10 @@
                     {
                       "name": "gender",
                       "expression": "`gender`"
+                    },
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
                     },
                     {
                       "name": "school_name",
@@ -261,76 +690,378 @@
                 "columns": [
                   {
                     "fieldName": "student_code",
-                    "displayName": "Student Code",
-                    "booleanValues": null
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100001,
+                    "title": "Student Code",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Student Code"
                   },
                   {
                     "fieldName": "first_name",
-                    "displayName": "First Name",
-                    "booleanValues": null
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100002,
+                    "title": "First Name",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "First Name"
                   },
                   {
                     "fieldName": "last_name",
-                    "displayName": "Last Name",
-                    "booleanValues": null
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100003,
+                    "title": "Last Name",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Last Name"
                   },
                   {
                     "fieldName": "gender",
-                    "displayName": "Gender",
-                    "booleanValues": null
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100004,
+                    "title": "Gender",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Gender"
+                  },
+                  {
+                    "fieldName": "district_name",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100005,
+                    "title": "District",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "District"
                   },
                   {
                     "fieldName": "school_name",
-                    "displayName": "School Name",
-                    "booleanValues": null
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100006,
+                    "title": "School Name",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "School Name"
                   },
                   {
                     "fieldName": "grade_level",
-                    "displayName": "Grade Level",
-                    "booleanValues": null
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100007,
+                    "title": "Grade Level",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Grade Level"
                   },
                   {
                     "fieldName": "academic_year",
-                    "displayName": "Academic Year",
-                    "booleanValues": null
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100008,
+                    "title": "Academic Year",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Academic Year"
                   },
                   {
                     "fieldName": "days_absent",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "integer",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100009,
+                    "title": "Days Absent",
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
                     "displayName": "Days Absent",
-                    "booleanValues": null
+                    "numberFormat": "0"
                   },
                   {
                     "fieldName": "days_present",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "integer",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100010,
+                    "title": "Days Present",
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
                     "displayName": "Days Present",
-                    "booleanValues": null
+                    "numberFormat": "0"
                   },
                   {
                     "fieldName": "attendance_rate",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "decimal",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100011,
+                    "title": "Attendance Rate",
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
                     "displayName": "Attendance Rate",
-                    "booleanValues": null
+                    "numberFormat": "0.00"
                   },
                   {
                     "fieldName": "latest_assessment_avg",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "decimal",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100012,
+                    "title": "Latest Assessment Avg",
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
                     "displayName": "Latest Assessment Avg",
-                    "booleanValues": null
+                    "numberFormat": "0.00"
                   },
                   {
                     "fieldName": "risk_band",
-                    "displayName": "Risk Band",
-                    "booleanValues": null
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100013,
+                    "title": "Risk Band",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Risk Band"
                   }
                 ]
               },
+              "invisibleColumns": [],
+              "allowHTMLByDefault": false,
+              "itemsPerPage": 25,
+              "paginationSize": "default",
+              "condensed": true,
+              "withRowNumber": false,
               "frame": {
                 "showTitle": true,
-                "title": "Student Watchlist"
-              },
-              "allowHTMLByDefault": false
+                "title": "Student Watchlist",
+                "showDescription": true,
+                "description": "All students, lowest attendance rate first, selected academic year."
+              }
             }
           },
           "position": {
             "x": 0,
-            "y": 6,
+            "y": 9,
             "width": 12,
             "height": 6
           }

@@ -2,57 +2,286 @@
   "datasets": [
     {
       "name": "school_deep_attendance_rate_ds",
-      "displayName": "School Attendance Rate (latest year)",
-      "queryLines": [
-        "SELECT school_name, academic_year, MAX(attendance_rate) AS attendance_rate_headline\n",
-        "FROM lakehouse.gold.mart_metrics_attendance_school\n",
-        "WHERE academic_year = (SELECT MAX(academic_year) FROM lakehouse.gold.mart_metrics_attendance_school)\n",
-        "GROUP BY school_name, academic_year\n",
-        "ORDER BY academic_year DESC\n",
-        "LIMIT 10"
+      "displayName": "School Attendance Rate (selected year)",
+      "query": "SELECT school_name, district_name, academic_year, MAX(attendance_rate) AS attendance_rate_headline\nFROM lakehouse.gold.mart_metrics_attendance_school\nWHERE academic_year = :academic_year\nGROUP BY school_name, district_name, academic_year",
+      "parameters": [
+        {
+          "displayName": "academic_year",
+          "keyword": "academic_year",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "2026"
+                }
+              ]
+            }
+          }
+        }
       ]
     },
     {
       "name": "school_deep_grade_breakdown_ds",
-      "displayName": "Attendance by Grade",
-      "queryLines": [
-        "SELECT grade_level, AVG(attendance_rate) AS avg_attendance_rate\n",
-        "FROM lakehouse.gold.mart_student_watchlist\n",
-        "GROUP BY grade_level\n",
-        "ORDER BY grade_level"
+      "displayName": "Attendance by Grade (selected year)",
+      "query": "SELECT grade_level, district_name, AVG(attendance_rate) AS avg_attendance_rate\nFROM lakehouse.gold.mart_student_watchlist\nWHERE academic_year = :academic_year\nGROUP BY grade_level, district_name\nORDER BY grade_level",
+      "parameters": [
+        {
+          "displayName": "academic_year",
+          "keyword": "academic_year",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "2026"
+                }
+              ]
+            }
+          }
+        }
       ]
     },
     {
       "name": "school_deep_gender_split_ds",
-      "displayName": "Gender Split",
-      "queryLines": [
-        "SELECT school_name,\n",
-        "       gender,\n",
-        "       MAX(attendance_rate) AS attendance_rate_headline,\n",
-        "       AVG(avg_assessment_pct) AS avg_assessment_pct_unweighted\n",
-        "FROM lakehouse.gold.mart_attendance_gender\n",
-        "GROUP BY school_name, gender\n",
-        "ORDER BY school_name"
+      "displayName": "Gender Split (selected year)",
+      "query": "SELECT school_name, district_name, gender,\n       MAX(attendance_rate) AS attendance_rate_headline,\n       AVG(avg_assessment_pct) AS avg_assessment_pct_unweighted\nFROM lakehouse.gold.mart_attendance_gender\nWHERE academic_year = :academic_year\nGROUP BY school_name, district_name, gender\nORDER BY school_name",
+      "parameters": [
+        {
+          "displayName": "academic_year",
+          "keyword": "academic_year",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "2026"
+                }
+              ]
+            }
+          }
+        }
       ]
     },
     {
       "name": "school_deep_daily_trend_ds",
       "displayName": "School Daily Attendance Trend",
-      "queryLines": [
-        "SELECT school_name,\n",
-        "       attendance_date,\n",
-        "       SUM(present_count) * 1.0 / NULLIF(SUM(recorded_count), 0) AS attendance_rate_pct\n",
-        "FROM lakehouse.gold.agg_attendance_school_daily\n",
-        "GROUP BY school_name, attendance_date\n",
-        "ORDER BY attendance_date"
-      ]
+      "query": "SELECT school_name, district_name, attendance_date,\n       SUM(present_count) * 1.0 / NULLIF(SUM(recorded_count), 0) AS attendance_rate_pct\nFROM lakehouse.gold.agg_attendance_school_daily\nGROUP BY school_name, district_name, attendance_date\nORDER BY attendance_date"
     }
   ],
   "pages": [
     {
       "name": "main",
-      "displayName": "Overview",
+      "displayName": "School Deep-Dive",
       "layout": [
+        {
+          "widget": {
+            "name": "school_deep_text",
+            "textbox_spec": "# School Deep-Dive\n\nAttendance, grade and gender breakdowns for a single school or district.\n\nHow to use: pick a district and/or academic year in the filters below to cross-filter every chart, counter and table on this page; click a bar, line series or legend entry to drill the rest of the page to that value."
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "school_deep_district_filter",
+            "queries": [
+              {
+                "name": "dashboards/99f5b1549cae53e537bd8ff1fd586900/datasets/652fd98f7b77fd7b27a39379160481b9_district_name",
+                "query": {
+                  "datasetName": "school_deep_attendance_rate_ds",
+                  "fields": [
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "district_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/99f5b1549cae53e537bd8ff1fd586900/datasets/b3c03f6f41892185936f3dcf7ae44867_district_name",
+                "query": {
+                  "datasetName": "school_deep_grade_breakdown_ds",
+                  "fields": [
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "district_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/99f5b1549cae53e537bd8ff1fd586900/datasets/e3a204dc3686796c8af6d8a3e0b0afcb_district_name",
+                "query": {
+                  "datasetName": "school_deep_gender_split_ds",
+                  "fields": [
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "district_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/99f5b1549cae53e537bd8ff1fd586900/datasets/655d0375b89bfb9b4bc3f3dd92f2cb7a_district_name",
+                "query": {
+                  "datasetName": "school_deep_daily_trend_ds",
+                  "fields": [
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "district_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "district_name",
+                    "displayName": "district_name",
+                    "queryName": "dashboards/99f5b1549cae53e537bd8ff1fd586900/datasets/652fd98f7b77fd7b27a39379160481b9_district_name"
+                  },
+                  {
+                    "fieldName": "district_name",
+                    "displayName": "district_name",
+                    "queryName": "dashboards/99f5b1549cae53e537bd8ff1fd586900/datasets/b3c03f6f41892185936f3dcf7ae44867_district_name"
+                  },
+                  {
+                    "fieldName": "district_name",
+                    "displayName": "district_name",
+                    "queryName": "dashboards/99f5b1549cae53e537bd8ff1fd586900/datasets/e3a204dc3686796c8af6d8a3e0b0afcb_district_name"
+                  },
+                  {
+                    "fieldName": "district_name",
+                    "displayName": "district_name",
+                    "queryName": "dashboards/99f5b1549cae53e537bd8ff1fd586900/datasets/655d0375b89bfb9b4bc3f3dd92f2cb7a_district_name"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "District",
+                "showDescription": true,
+                "description": "Filter every chart and table by district."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 4,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "school_deep_year_filter",
+            "queries": [
+              {
+                "name": "parameter_dashboards/99f5b1549cae53e537bd8ff1fd586900/datasets/652fd98f7b77fd7b27a39379160481b9_academic_year",
+                "query": {
+                  "datasetName": "school_deep_attendance_rate_ds",
+                  "parameters": [
+                    {
+                      "name": "academic_year",
+                      "keyword": "academic_year"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_dashboards/99f5b1549cae53e537bd8ff1fd586900/datasets/b3c03f6f41892185936f3dcf7ae44867_academic_year",
+                "query": {
+                  "datasetName": "school_deep_grade_breakdown_ds",
+                  "parameters": [
+                    {
+                      "name": "academic_year",
+                      "keyword": "academic_year"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_dashboards/99f5b1549cae53e537bd8ff1fd586900/datasets/e3a204dc3686796c8af6d8a3e0b0afcb_academic_year",
+                "query": {
+                  "datasetName": "school_deep_gender_split_ds",
+                  "parameters": [
+                    {
+                      "name": "academic_year",
+                      "keyword": "academic_year"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "parameterName": "academic_year",
+                    "queryName": "parameter_dashboards/99f5b1549cae53e537bd8ff1fd586900/datasets/652fd98f7b77fd7b27a39379160481b9_academic_year"
+                  },
+                  {
+                    "parameterName": "academic_year",
+                    "queryName": "parameter_dashboards/99f5b1549cae53e537bd8ff1fd586900/datasets/b3c03f6f41892185936f3dcf7ae44867_academic_year"
+                  },
+                  {
+                    "parameterName": "academic_year",
+                    "queryName": "parameter_dashboards/99f5b1549cae53e537bd8ff1fd586900/datasets/e3a204dc3686796c8af6d8a3e0b0afcb_academic_year"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Academic Year",
+                "showDescription": true,
+                "description": "Academic year for attendance-rate, grade and gender breakdowns."
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 2,
+            "height": 1
+          }
+        },
         {
           "widget": {
             "name": "school_deep_attendance_rate_w",
@@ -63,11 +292,11 @@
                   "datasetName": "school_deep_attendance_rate_ds",
                   "fields": [
                     {
-                      "name": "attendance_rate_headline",
-                      "expression": "`attendance_rate_headline`"
+                      "name": "sum(attendance_rate_headline)",
+                      "expression": "SUM(`attendance_rate_headline`)"
                     }
                   ],
-                  "disaggregated": true
+                  "disaggregated": false
                 }
               }
             ],
@@ -76,7 +305,7 @@
               "widgetType": "counter",
               "encodings": {
                 "value": {
-                  "fieldName": "attendance_rate_headline",
+                  "fieldName": "sum(attendance_rate_headline)",
                   "displayName": "Attendance Rate",
                   "format": {
                     "type": "number-percent"
@@ -85,13 +314,15 @@
               },
               "frame": {
                 "showTitle": true,
-                "title": "Attendance Rate (latest academic year)"
+                "title": "Attendance Rate",
+                "showDescription": true,
+                "description": "Attendance rate, selected school(s)/district(s) and academic year."
               }
             }
           },
           "position": {
             "x": 0,
-            "y": 0,
+            "y": 3,
             "width": 3,
             "height": 6
           }
@@ -110,11 +341,11 @@
                       "expression": "`grade_level`"
                     },
                     {
-                      "name": "avg_attendance_rate",
-                      "expression": "`avg_attendance_rate`"
+                      "name": "avg(avg_attendance_rate)",
+                      "expression": "AVG(`avg_attendance_rate`)"
                     }
                   ],
-                  "disaggregated": true
+                  "disaggregated": false
                 }
               }
             ],
@@ -130,22 +361,27 @@
                   "displayName": "Grade Level"
                 },
                 "y": {
-                  "fieldName": "avg_attendance_rate",
+                  "fieldName": "avg(avg_attendance_rate)",
                   "scale": {
                     "type": "quantitative"
                   },
                   "displayName": "Avg Attendance Rate"
+                },
+                "label": {
+                  "show": true
                 }
               },
               "frame": {
                 "showTitle": true,
-                "title": "Attendance by Grade"
+                "title": "Attendance by Grade",
+                "showDescription": true,
+                "description": "Average attendance rate by grade level, selected academic year."
               }
             }
           },
           "position": {
             "x": 3,
-            "y": 0,
+            "y": 3,
             "width": 9,
             "height": 6
           }
@@ -162,6 +398,10 @@
                     {
                       "name": "school_name",
                       "expression": "`school_name`"
+                    },
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
                     },
                     {
                       "name": "gender",
@@ -187,36 +427,160 @@
                 "columns": [
                   {
                     "fieldName": "school_name",
-                    "displayName": "School Name",
-                    "booleanValues": null
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100001,
+                    "title": "School Name",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "School Name"
+                  },
+                  {
+                    "fieldName": "district_name",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100002,
+                    "title": "District",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "District"
                   },
                   {
                     "fieldName": "gender",
-                    "displayName": "Gender",
-                    "booleanValues": null
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100003,
+                    "title": "Gender",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Gender"
                   },
                   {
                     "fieldName": "attendance_rate_headline",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "decimal",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100004,
+                    "title": "Attendance Rate",
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
                     "displayName": "Attendance Rate",
-                    "booleanValues": null
+                    "numberFormat": "0.00"
                   },
                   {
                     "fieldName": "avg_assessment_pct_unweighted",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "decimal",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100005,
+                    "title": "Avg Assessment Score",
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
                     "displayName": "Avg Assessment Score",
-                    "booleanValues": null
+                    "numberFormat": "0.00"
                   }
                 ]
               },
+              "invisibleColumns": [],
+              "allowHTMLByDefault": false,
+              "itemsPerPage": 25,
+              "paginationSize": "default",
+              "condensed": true,
+              "withRowNumber": false,
               "frame": {
                 "showTitle": true,
-                "title": "Gender Split"
-              },
-              "allowHTMLByDefault": false
+                "title": "Gender Split",
+                "showDescription": true,
+                "description": "Attendance rate and average assessment score by gender, selected academic year."
+              }
             }
           },
           "position": {
             "x": 0,
-            "y": 6,
+            "y": 9,
             "width": 6,
             "height": 6
           }
@@ -235,15 +599,15 @@
                       "expression": "`attendance_date`"
                     },
                     {
-                      "name": "attendance_rate_pct",
-                      "expression": "`attendance_rate_pct`"
+                      "name": "avg(attendance_rate_pct)",
+                      "expression": "AVG(`attendance_rate_pct`)"
                     },
                     {
                       "name": "school_name",
                       "expression": "`school_name`"
                     }
                   ],
-                  "disaggregated": true
+                  "disaggregated": false
                 }
               }
             ],
@@ -259,7 +623,7 @@
                   "displayName": "Attendance Date"
                 },
                 "y": {
-                  "fieldName": "attendance_rate_pct",
+                  "fieldName": "avg(attendance_rate_pct)",
                   "scale": {
                     "type": "quantitative"
                   },
@@ -270,18 +634,23 @@
                   "scale": {
                     "type": "categorical"
                   },
+                  "legend": {
+                    "position": "bottom"
+                  },
                   "displayName": "School"
                 }
               },
               "frame": {
                 "showTitle": true,
-                "title": "School Daily Attendance Trend"
+                "title": "School Daily Attendance Trend",
+                "showDescription": true,
+                "description": "Daily attendance rate, one line per school, full history."
               }
             }
           },
           "position": {
             "x": 6,
-            "y": 6,
+            "y": 9,
             "width": 6,
             "height": 6
           }

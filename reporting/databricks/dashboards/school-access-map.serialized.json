@@ -1,641 +1,1265 @@
 {
- "datasets": [
-  {
-   "name": "geo_outside_3km_count_ds",
-   "displayName": "Students Outside 3km of Any School (latest year)",
-   "queryLines": [
-    "SELECT academic_year, SUM(CASE WHEN outside_3km_any THEN 1 ELSE 0 END) AS outside_3km_any_count\n",
-    "FROM lakehouse.gold.mart_student_school_distance\n",
-    "WHERE academic_year = (SELECT MAX(academic_year) FROM lakehouse.gold.mart_student_school_distance)\n",
-    "GROUP BY academic_year"
-   ]
-  },
-  {
-   "name": "geo_pct_within_3km_ds",
-   "displayName": "% Students Within 3km of Any School (latest year)",
-   "queryLines": [
-    "SELECT academic_year,\n",
-    "       CAST(SUM(CASE WHEN outside_3km_any THEN 0 ELSE 1 END) AS DOUBLE) / NULLIF(COUNT(*), 0) AS pct_within_3km_any\n",
-    "FROM lakehouse.gold.mart_student_school_distance\n",
-    "WHERE academic_year = (SELECT MAX(academic_year) FROM lakehouse.gold.mart_student_school_distance)\n",
-    "GROUP BY academic_year"
-   ]
-  },
-  {
-   "name": "geo_proposed_sites_count_ds",
-   "displayName": "Proposed Sites (latest year)",
-   "queryLines": [
-    "SELECT academic_year, COUNT(*) AS proposed_site_count\n",
-    "FROM lakehouse.gold.mart_proposed_school_sites\n",
-    "WHERE academic_year = (SELECT MAX(academic_year) FROM lakehouse.gold.mart_proposed_school_sites)\n",
-    "GROUP BY academic_year"
-   ]
-  },
-  {
-   "name": "geo_schools_map_ds",
-   "displayName": "All Schools (map)",
-   "queryLines": [
-    "-- Map layer 1: all schools, gold.dim_school only (institutional fact, not PII)\n",
-    "SELECT school_id, school_name, school_type, latitude, longitude\n",
-    "FROM lakehouse.gold.dim_school"
-   ]
-  },
-  {
-   "name": "geo_coverage_cells_map_ds",
-   "displayName": "Underserved Density Grid (map, latest year)",
-   "queryLines": [
-    "-- Map layer 2: H3 res-8 coverage cells, ALREADY k-suppressed (>=5 students/cell)\n",
-    "-- by gold.mart_geo_coverage_cells -- no cell here can ever represent < 5 students.\n",
-    "SELECT h3_cell, latitude, longitude, district_name, student_count, outside_3km_any_count\n",
-    "FROM lakehouse.gold.mart_geo_coverage_cells\n",
-    "WHERE academic_year = (SELECT MAX(academic_year) FROM lakehouse.gold.mart_geo_coverage_cells)"
-   ]
-  },
-  {
-   "name": "geo_proposed_sites_map_ds",
-   "displayName": "Proposed New Sites (map, latest year)",
-   "queryLines": [
-    "-- Map layer 3: proposed site centroids -- cell centroids, never a student's home.\n",
-    "SELECT proposed_site_rank, latitude, longitude, district_name,\n",
-    "       underserved_students_within_3km, nearest_existing_school_km\n",
-    "FROM lakehouse.gold.mart_proposed_school_sites\n",
-    "WHERE academic_year = (SELECT MAX(academic_year) FROM lakehouse.gold.mart_proposed_school_sites)\n",
-    "ORDER BY proposed_site_rank"
-   ]
-  },
-  {
-   "name": "geo_proposed_sites_table_ds",
-   "displayName": "Proposed Sites Table (latest year)",
-   "queryLines": [
-    "SELECT proposed_site_rank, district_name, latitude, longitude,\n",
-    "       underserved_students_within_3km, nearest_existing_school_km\n",
-    "FROM lakehouse.gold.mart_proposed_school_sites\n",
-    "WHERE academic_year = (SELECT MAX(academic_year) FROM lakehouse.gold.mart_proposed_school_sites)\n",
-    "ORDER BY proposed_site_rank"
-   ]
-  },
-  {
-   "name": "geo_outside_3km_by_district_ds",
-   "displayName": "Outside 3km by District (latest year)",
-   "queryLines": [
-    "SELECT district_name, SUM(CASE WHEN outside_3km_any THEN 1 ELSE 0 END) AS outside_3km_any_count\n",
-    "FROM lakehouse.gold.mart_student_school_distance\n",
-    "WHERE academic_year = (SELECT MAX(academic_year) FROM lakehouse.gold.mart_student_school_distance)\n",
-    "  AND district_name IS NOT NULL\n",
-    "GROUP BY district_name\n",
-    "ORDER BY outside_3km_any_count DESC"
-   ]
-  }
- ],
- "pages": [
-  {
-   "name": "main",
-   "displayName": "School Access Map",
-   "layout": [
+  "datasets": [
     {
-     "widget": {
-      "name": "geo_text",
-      "textbox_spec": "## Which students live outside 3 km of ANY school? Where should new schools go?\n\nEvery map and KPI on this page reads only governed `gold.*` marts (docs/analytics-catalog.md §9) -- student home coordinates never leave `silver` (admin-only schema grant); the H3 density grid is k-suppressed (cells with < 5 students are dropped before they ever reach `gold.mart_geo_coverage_cells`); and every scoped mart carries the same Unity Catalog row filters as the rest of this dashboard suite, so a District Supervisor or Principal viewing this page sees only their own scope."
-     },
-     "position": {
-      "x": 0,
-      "y": 0,
-      "width": 12,
-      "height": 2
-     }
+      "name": "geo_outside_3km_count_ds",
+      "displayName": "Students Outside 3km of Any School (selected year)",
+      "query": "SELECT academic_year, district_name, SUM(CASE WHEN outside_3km_any THEN 1 ELSE 0 END) AS outside_3km_any_count\nFROM lakehouse.gold.mart_student_school_distance\nWHERE academic_year = :academic_year\nGROUP BY academic_year, district_name",
+      "parameters": [
+        {
+          "displayName": "academic_year",
+          "keyword": "academic_year",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "2026"
+                }
+              ]
+            }
+          }
+        }
+      ]
     },
     {
-     "widget": {
-      "name": "geo_outside_3km_count_w",
-      "queries": [
-       {
-        "name": "main_query",
-        "query": {
-         "datasetName": "geo_outside_3km_count_ds",
-         "fields": [
-          {
-           "name": "outside_3km_any_count",
-           "expression": "`outside_3km_any_count`"
+      "name": "geo_pct_within_3km_ds",
+      "displayName": "% Students Within 3km of Any School (selected year)",
+      "query": "SELECT academic_year, district_name,\n       CAST(SUM(CASE WHEN outside_3km_any THEN 0 ELSE 1 END) AS DOUBLE) / NULLIF(COUNT(*), 0) AS pct_within_3km_any\nFROM lakehouse.gold.mart_student_school_distance\nWHERE academic_year = :academic_year\nGROUP BY academic_year, district_name",
+      "parameters": [
+        {
+          "displayName": "academic_year",
+          "keyword": "academic_year",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "2026"
+                }
+              ]
+            }
           }
-         ],
-         "disaggregated": true
         }
-       }
-      ],
-      "spec": {
-       "version": 2,
-       "widgetType": "counter",
-       "encodings": {
-        "value": {
-         "fieldName": "outside_3km_any_count",
-         "displayName": "Students Outside 3km of Any School",
-         "format": {
-          "type": "number-plain"
-         }
-        }
-       },
-       "frame": {
-        "showTitle": true,
-        "title": "Outside 3km of Any School (latest academic year)"
-       }
-      }
-     },
-     "position": {
-      "x": 0,
-      "y": 2,
-      "width": 4,
-      "height": 4
-     }
+      ]
     },
     {
-     "widget": {
-      "name": "geo_pct_within_3km_w",
-      "queries": [
-       {
-        "name": "main_query",
-        "query": {
-         "datasetName": "geo_pct_within_3km_ds",
-         "fields": [
-          {
-           "name": "pct_within_3km_any",
-           "expression": "`pct_within_3km_any`"
+      "name": "geo_proposed_sites_count_ds",
+      "displayName": "Proposed Sites (selected year)",
+      "query": "SELECT academic_year, district_name, COUNT(*) AS proposed_site_count\nFROM lakehouse.gold.mart_proposed_school_sites\nWHERE academic_year = :academic_year\nGROUP BY academic_year, district_name",
+      "parameters": [
+        {
+          "displayName": "academic_year",
+          "keyword": "academic_year",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "2026"
+                }
+              ]
+            }
           }
-         ],
-         "disaggregated": true
         }
-       }
-      ],
-      "spec": {
-       "version": 2,
-       "widgetType": "counter",
-       "encodings": {
-        "value": {
-         "fieldName": "pct_within_3km_any",
-         "displayName": "% Within 3km of Any School",
-         "format": {
-          "type": "number-percent"
-         }
-        }
-       },
-       "frame": {
-        "showTitle": true,
-        "title": "% Within 3km of Any School (latest academic year)"
-       }
-      }
-     },
-     "position": {
-      "x": 4,
-      "y": 2,
-      "width": 4,
-      "height": 4
-     }
+      ]
     },
     {
-     "widget": {
-      "name": "geo_proposed_sites_count_w",
-      "queries": [
-       {
-        "name": "main_query",
-        "query": {
-         "datasetName": "geo_proposed_sites_count_ds",
-         "fields": [
-          {
-           "name": "proposed_site_count",
-           "expression": "`proposed_site_count`"
-          }
-         ],
-         "disaggregated": true
-        }
-       }
-      ],
-      "spec": {
-       "version": 2,
-       "widgetType": "counter",
-       "encodings": {
-        "value": {
-         "fieldName": "proposed_site_count",
-         "displayName": "Proposed New Sites",
-         "format": {
-          "type": "number-plain"
-         }
-        }
-       },
-       "frame": {
-        "showTitle": true,
-        "title": "Proposed New Sites (latest academic year)"
-       }
-      }
-     },
-     "position": {
-      "x": 8,
-      "y": 2,
-      "width": 4,
-      "height": 4
-     }
+      "name": "geo_schools_map_ds",
+      "displayName": "All Schools (map)",
+      "query": "-- Map layer 1: all schools, gold.dim_school + dim_district only (institutional fact, not PII)\nSELECT s.school_id, s.school_name, s.school_type, d.district_name, s.latitude, s.longitude\nFROM lakehouse.gold.dim_school s\nLEFT JOIN lakehouse.gold.dim_district d ON s.district_id = d.district_id"
     },
     {
-     "widget": {
-      "name": "geo_schools_map_w",
-      "queries": [
-       {
-        "name": "main_query",
-        "query": {
-         "datasetName": "geo_schools_map_ds",
-         "fields": [
-          {
-           "name": "school_name",
-           "expression": "`school_name`"
-          },
-          {
-           "name": "school_type",
-           "expression": "`school_type`"
-          },
-          {
-           "name": "latitude",
-           "expression": "`latitude`"
-          },
-          {
-           "name": "longitude",
-           "expression": "`longitude`"
+      "name": "geo_coverage_cells_map_ds",
+      "displayName": "Underserved Density Grid (map, selected year)",
+      "query": "-- Map layer 2: H3 res-8 coverage cells, ALREADY k-suppressed (>=5 students/cell)\n-- by gold.mart_geo_coverage_cells -- no cell here can ever represent < 5 students.\nSELECT h3_cell, latitude, longitude, district_name, student_count, outside_3km_any_count\nFROM lakehouse.gold.mart_geo_coverage_cells\nWHERE academic_year = :academic_year",
+      "parameters": [
+        {
+          "displayName": "academic_year",
+          "keyword": "academic_year",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "2026"
+                }
+              ]
+            }
           }
-         ],
-         "disaggregated": true
         }
-       }
-      ],
-      "spec": {
-       "version": 2,
-       "widgetType": "symbol-map",
-       "mark": {
-        "opacity": 0.85
-       },
-       "encodings": {
-        "coordinates": {
-         "latitude": {
-          "fieldName": "latitude",
-          "displayName": "Latitude"
-         },
-         "longitude": {
-          "fieldName": "longitude",
-          "displayName": "Longitude"
-         }
-        },
-        "color": {
-         "fieldName": "school_type",
-         "scale": {
-          "type": "categorical"
-         },
-         "displayName": "School Type",
-         "legend": {
-          "position": "right"
-         }
-        },
-        "extra": [
-         {
-          "fieldName": "school_name",
-          "displayName": "School Name"
-         }
-        ]
-       },
-       "frame": {
-        "showTitle": true,
-        "title": "Map 1 -- All Schools (gold.dim_school)"
-       }
-      }
-     },
-     "position": {
-      "x": 0,
-      "y": 6,
-      "width": 6,
-      "height": 8
-     }
+      ]
     },
     {
-     "widget": {
-      "name": "geo_coverage_cells_map_w",
-      "queries": [
-       {
-        "name": "main_query",
-        "query": {
-         "datasetName": "geo_coverage_cells_map_ds",
-         "fields": [
-          {
-           "name": "district_name",
-           "expression": "`district_name`"
-          },
-          {
-           "name": "student_count",
-           "expression": "`student_count`"
-          },
-          {
-           "name": "outside_3km_any_count",
-           "expression": "`outside_3km_any_count`"
-          },
-          {
-           "name": "latitude",
-           "expression": "`latitude`"
-          },
-          {
-           "name": "longitude",
-           "expression": "`longitude`"
+      "name": "geo_proposed_sites_map_ds",
+      "displayName": "Proposed New Sites (map, selected year)",
+      "query": "-- Map layer 3: proposed site centroids -- cell centroids, never a student's home.\nSELECT proposed_site_rank, latitude, longitude, district_name,\n       underserved_students_within_3km, nearest_existing_school_km\nFROM lakehouse.gold.mart_proposed_school_sites\nWHERE academic_year = :academic_year\nORDER BY proposed_site_rank",
+      "parameters": [
+        {
+          "displayName": "academic_year",
+          "keyword": "academic_year",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "2026"
+                }
+              ]
+            }
           }
-         ],
-         "disaggregated": true
         }
-       }
-      ],
-      "spec": {
-       "version": 2,
-       "widgetType": "symbol-map",
-       "mark": {
-        "opacity": 0.7
-       },
-       "encodings": {
-        "coordinates": {
-         "latitude": {
-          "fieldName": "latitude",
-          "displayName": "Latitude"
-         },
-         "longitude": {
-          "fieldName": "longitude",
-          "displayName": "Longitude"
-         }
-        },
-        "color": {
-         "fieldName": "outside_3km_any_count",
-         "scale": {
-          "type": "quantitative"
-         },
-         "displayName": "Outside 3km (Any School) Count"
-        },
-        "size": {
-         "fieldName": "outside_3km_any_count",
-         "scale": {
-          "type": "quantitative"
-         },
-         "displayName": "Outside 3km (Any School) Count"
-        },
-        "extra": [
-         {
-          "fieldName": "district_name",
-          "displayName": "District"
-         },
-         {
-          "fieldName": "student_count",
-          "displayName": "Student Count (cell, k-suppressed >=5)"
-         }
-        ]
-       },
-       "frame": {
-        "showTitle": true,
-        "title": "Map 2 -- Underserved Density Grid, H3 res 8 (gold.mart_geo_coverage_cells, k-suppressed)"
-       }
-      }
-     },
-     "position": {
-      "x": 6,
-      "y": 6,
-      "width": 6,
-      "height": 8
-     }
+      ]
     },
     {
-     "widget": {
-      "name": "geo_proposed_sites_map_w",
-      "queries": [
-       {
-        "name": "main_query",
-        "query": {
-         "datasetName": "geo_proposed_sites_map_ds",
-         "fields": [
-          {
-           "name": "proposed_site_rank",
-           "expression": "`proposed_site_rank`"
-          },
-          {
-           "name": "district_name",
-           "expression": "`district_name`"
-          },
-          {
-           "name": "underserved_students_within_3km",
-           "expression": "`underserved_students_within_3km`"
-          },
-          {
-           "name": "nearest_existing_school_km",
-           "expression": "`nearest_existing_school_km`"
-          },
-          {
-           "name": "latitude",
-           "expression": "`latitude`"
-          },
-          {
-           "name": "longitude",
-           "expression": "`longitude`"
+      "name": "geo_proposed_sites_table_ds",
+      "displayName": "Proposed Sites Table (selected year)",
+      "query": "SELECT proposed_site_rank, district_name, latitude, longitude,\n       underserved_students_within_3km, nearest_existing_school_km\nFROM lakehouse.gold.mart_proposed_school_sites\nWHERE academic_year = :academic_year\nORDER BY proposed_site_rank",
+      "parameters": [
+        {
+          "displayName": "academic_year",
+          "keyword": "academic_year",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "2026"
+                }
+              ]
+            }
           }
-         ],
-         "disaggregated": true
         }
-       }
-      ],
-      "spec": {
-       "version": 2,
-       "widgetType": "symbol-map",
-       "mark": {
-        "opacity": 0.9
-       },
-       "encodings": {
-        "coordinates": {
-         "latitude": {
-          "fieldName": "latitude",
-          "displayName": "Latitude"
-         },
-         "longitude": {
-          "fieldName": "longitude",
-          "displayName": "Longitude"
-         }
-        },
-        "color": {
-         "fieldName": "proposed_site_rank",
-         "scale": {
-          "type": "quantitative"
-         },
-         "displayName": "Proposed Site Rank"
-        },
-        "size": {
-         "fieldName": "underserved_students_within_3km",
-         "scale": {
-          "type": "quantitative"
-         },
-         "displayName": "Underserved Students Within 3km"
-        },
-        "extra": [
-         {
-          "fieldName": "district_name",
-          "displayName": "District"
-         },
-         {
-          "fieldName": "nearest_existing_school_km",
-          "displayName": "Nearest Existing School (km)"
-         }
-        ]
-       },
-       "frame": {
-        "showTitle": true,
-        "title": "Map 3 -- Proposed New Sites (gold.mart_proposed_school_sites, top 5)"
-       }
-      }
-     },
-     "position": {
-      "x": 0,
-      "y": 14,
-      "width": 6,
-      "height": 8
-     }
+      ]
     },
     {
-     "widget": {
-      "name": "geo_proposed_sites_table_w",
-      "queries": [
-       {
-        "name": "main_query",
-        "query": {
-         "datasetName": "geo_proposed_sites_table_ds",
-         "fields": [
-          {
-           "name": "proposed_site_rank",
-           "expression": "`proposed_site_rank`"
-          },
-          {
-           "name": "district_name",
-           "expression": "`district_name`"
-          },
-          {
-           "name": "latitude",
-           "expression": "`latitude`"
-          },
-          {
-           "name": "longitude",
-           "expression": "`longitude`"
-          },
-          {
-           "name": "underserved_students_within_3km",
-           "expression": "`underserved_students_within_3km`"
-          },
-          {
-           "name": "nearest_existing_school_km",
-           "expression": "`nearest_existing_school_km`"
+      "name": "geo_outside_3km_by_district_ds",
+      "displayName": "Outside 3km by District (selected year)",
+      "query": "SELECT district_name, SUM(CASE WHEN outside_3km_any THEN 1 ELSE 0 END) AS outside_3km_any_count\nFROM lakehouse.gold.mart_student_school_distance\nWHERE academic_year = :academic_year AND district_name IS NOT NULL\nGROUP BY district_name\nORDER BY outside_3km_any_count DESC",
+      "parameters": [
+        {
+          "displayName": "academic_year",
+          "keyword": "academic_year",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "2026"
+                }
+              ]
+            }
           }
-         ],
-         "disaggregated": true
         }
-       }
-      ],
-      "spec": {
-       "version": 1,
-       "widgetType": "table",
-       "encodings": {
-        "columns": [
-         {
-          "fieldName": "proposed_site_rank",
-          "displayName": "Rank",
-          "booleanValues": null
-         },
-         {
-          "fieldName": "district_name",
-          "displayName": "District",
-          "booleanValues": null
-         },
-         {
-          "fieldName": "latitude",
-          "displayName": "Latitude",
-          "booleanValues": null
-         },
-         {
-          "fieldName": "longitude",
-          "displayName": "Longitude",
-          "booleanValues": null
-         },
-         {
-          "fieldName": "underserved_students_within_3km",
-          "displayName": "Underserved Students Within 3km",
-          "booleanValues": null
-         },
-         {
-          "fieldName": "nearest_existing_school_km",
-          "displayName": "Nearest Existing School (km)",
-          "booleanValues": null
-         }
-        ]
-       },
-       "frame": {
-        "showTitle": true,
-        "title": "Proposed Sites (Top 5)"
-       },
-       "allowHTMLByDefault": false
-      }
-     },
-     "position": {
-      "x": 6,
-      "y": 14,
-      "width": 6,
-      "height": 8
-     }
-    },
-    {
-     "widget": {
-      "name": "geo_outside_3km_by_district_w",
-      "queries": [
-       {
-        "name": "main_query",
-        "query": {
-         "datasetName": "geo_outside_3km_by_district_ds",
-         "fields": [
-          {
-           "name": "district_name",
-           "expression": "`district_name`"
-          },
-          {
-           "name": "outside_3km_any_count",
-           "expression": "`outside_3km_any_count`"
-          }
-         ],
-         "disaggregated": true
-        }
-       }
-      ],
-      "spec": {
-       "version": 3,
-       "widgetType": "bar",
-       "encodings": {
-        "x": {
-         "fieldName": "district_name",
-         "scale": {
-          "type": "categorical"
-         },
-         "displayName": "District"
-        },
-        "y": {
-         "fieldName": "outside_3km_any_count",
-         "scale": {
-          "type": "quantitative"
-         },
-         "displayName": "Outside 3km of Any School"
-        }
-       },
-       "frame": {
-        "showTitle": true,
-        "title": "Outside 3km of Any School, by District"
-       }
-      }
-     },
-     "position": {
-      "x": 0,
-      "y": 22,
-      "width": 12,
-      "height": 6
-     }
+      ]
     }
-   ]
-  }
- ]
+  ],
+  "pages": [
+    {
+      "name": "main",
+      "displayName": "School Access Map",
+      "layout": [
+        {
+          "widget": {
+            "name": "geo_text",
+            "textbox_spec": "## Which students live outside 3 km of ANY school? Where should new schools go?\n\nEvery map and KPI on this page reads only governed `gold.*` marts (docs/analytics-catalog.md \u00a79) -- student home coordinates never leave `silver` (admin-only schema grant); the H3 density grid is k-suppressed (cells with < 5 students are dropped before they ever reach `gold.mart_geo_coverage_cells`); and every scoped mart carries the same Unity Catalog row filters as the rest of this dashboard suite.\n\nHow to use: pick a district and/or academic year in the filters below to cross-filter every chart, counter and table on this page; click a bar, line series or legend entry to drill the rest of the page to that value."
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "geo_district_filter",
+            "queries": [
+              {
+                "name": "dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/696f2562fa67b854bc5b27c4e5741fdd_district_name",
+                "query": {
+                  "datasetName": "geo_outside_3km_count_ds",
+                  "fields": [
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "district_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/4dce87083f82e654f1bb24d030ccafd5_district_name",
+                "query": {
+                  "datasetName": "geo_pct_within_3km_ds",
+                  "fields": [
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "district_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/9799fc26b7e02730a712e72b2a7a910e_district_name",
+                "query": {
+                  "datasetName": "geo_proposed_sites_count_ds",
+                  "fields": [
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "district_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/71d9ae4c45ea98628b949f59f6098fe0_district_name",
+                "query": {
+                  "datasetName": "geo_schools_map_ds",
+                  "fields": [
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "district_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/3d8c584750e8d95ffe6751c14142ef81_district_name",
+                "query": {
+                  "datasetName": "geo_coverage_cells_map_ds",
+                  "fields": [
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "district_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/fcf610f2794a34900e901e2ac6f7dee3_district_name",
+                "query": {
+                  "datasetName": "geo_proposed_sites_map_ds",
+                  "fields": [
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "district_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/2aa056ae90f10a72cb8de043ed6451c9_district_name",
+                "query": {
+                  "datasetName": "geo_proposed_sites_table_ds",
+                  "fields": [
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "district_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/97f11fc563c4d7b470f9c1cf4f833291_district_name",
+                "query": {
+                  "datasetName": "geo_outside_3km_by_district_ds",
+                  "fields": [
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "district_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "district_name",
+                    "displayName": "district_name",
+                    "queryName": "dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/696f2562fa67b854bc5b27c4e5741fdd_district_name"
+                  },
+                  {
+                    "fieldName": "district_name",
+                    "displayName": "district_name",
+                    "queryName": "dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/4dce87083f82e654f1bb24d030ccafd5_district_name"
+                  },
+                  {
+                    "fieldName": "district_name",
+                    "displayName": "district_name",
+                    "queryName": "dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/9799fc26b7e02730a712e72b2a7a910e_district_name"
+                  },
+                  {
+                    "fieldName": "district_name",
+                    "displayName": "district_name",
+                    "queryName": "dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/71d9ae4c45ea98628b949f59f6098fe0_district_name"
+                  },
+                  {
+                    "fieldName": "district_name",
+                    "displayName": "district_name",
+                    "queryName": "dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/3d8c584750e8d95ffe6751c14142ef81_district_name"
+                  },
+                  {
+                    "fieldName": "district_name",
+                    "displayName": "district_name",
+                    "queryName": "dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/fcf610f2794a34900e901e2ac6f7dee3_district_name"
+                  },
+                  {
+                    "fieldName": "district_name",
+                    "displayName": "district_name",
+                    "queryName": "dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/2aa056ae90f10a72cb8de043ed6451c9_district_name"
+                  },
+                  {
+                    "fieldName": "district_name",
+                    "displayName": "district_name",
+                    "queryName": "dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/97f11fc563c4d7b470f9c1cf4f833291_district_name"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "District",
+                "showDescription": true,
+                "description": "Filter every KPI, map and table by district."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 4,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "geo_year_filter",
+            "queries": [
+              {
+                "name": "parameter_dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/696f2562fa67b854bc5b27c4e5741fdd_academic_year",
+                "query": {
+                  "datasetName": "geo_outside_3km_count_ds",
+                  "parameters": [
+                    {
+                      "name": "academic_year",
+                      "keyword": "academic_year"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/4dce87083f82e654f1bb24d030ccafd5_academic_year",
+                "query": {
+                  "datasetName": "geo_pct_within_3km_ds",
+                  "parameters": [
+                    {
+                      "name": "academic_year",
+                      "keyword": "academic_year"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/9799fc26b7e02730a712e72b2a7a910e_academic_year",
+                "query": {
+                  "datasetName": "geo_proposed_sites_count_ds",
+                  "parameters": [
+                    {
+                      "name": "academic_year",
+                      "keyword": "academic_year"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/71d9ae4c45ea98628b949f59f6098fe0_academic_year",
+                "query": {
+                  "datasetName": "geo_schools_map_ds",
+                  "parameters": [
+                    {
+                      "name": "academic_year",
+                      "keyword": "academic_year"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/3d8c584750e8d95ffe6751c14142ef81_academic_year",
+                "query": {
+                  "datasetName": "geo_coverage_cells_map_ds",
+                  "parameters": [
+                    {
+                      "name": "academic_year",
+                      "keyword": "academic_year"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/fcf610f2794a34900e901e2ac6f7dee3_academic_year",
+                "query": {
+                  "datasetName": "geo_proposed_sites_map_ds",
+                  "parameters": [
+                    {
+                      "name": "academic_year",
+                      "keyword": "academic_year"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/2aa056ae90f10a72cb8de043ed6451c9_academic_year",
+                "query": {
+                  "datasetName": "geo_proposed_sites_table_ds",
+                  "parameters": [
+                    {
+                      "name": "academic_year",
+                      "keyword": "academic_year"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/97f11fc563c4d7b470f9c1cf4f833291_academic_year",
+                "query": {
+                  "datasetName": "geo_outside_3km_by_district_ds",
+                  "parameters": [
+                    {
+                      "name": "academic_year",
+                      "keyword": "academic_year"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "parameterName": "academic_year",
+                    "queryName": "parameter_dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/696f2562fa67b854bc5b27c4e5741fdd_academic_year"
+                  },
+                  {
+                    "parameterName": "academic_year",
+                    "queryName": "parameter_dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/4dce87083f82e654f1bb24d030ccafd5_academic_year"
+                  },
+                  {
+                    "parameterName": "academic_year",
+                    "queryName": "parameter_dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/9799fc26b7e02730a712e72b2a7a910e_academic_year"
+                  },
+                  {
+                    "parameterName": "academic_year",
+                    "queryName": "parameter_dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/71d9ae4c45ea98628b949f59f6098fe0_academic_year"
+                  },
+                  {
+                    "parameterName": "academic_year",
+                    "queryName": "parameter_dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/3d8c584750e8d95ffe6751c14142ef81_academic_year"
+                  },
+                  {
+                    "parameterName": "academic_year",
+                    "queryName": "parameter_dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/fcf610f2794a34900e901e2ac6f7dee3_academic_year"
+                  },
+                  {
+                    "parameterName": "academic_year",
+                    "queryName": "parameter_dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/2aa056ae90f10a72cb8de043ed6451c9_academic_year"
+                  },
+                  {
+                    "parameterName": "academic_year",
+                    "queryName": "parameter_dashboards/cf3cdae9d31508f40aa796f177d05046/datasets/97f11fc563c4d7b470f9c1cf4f833291_academic_year"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Academic Year",
+                "showDescription": true,
+                "description": "Academic year for every KPI, map and table on this page."
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 2,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "geo_outside_3km_count_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "geo_outside_3km_count_ds",
+                  "fields": [
+                    {
+                      "name": "sum(outside_3km_any_count)",
+                      "expression": "SUM(`outside_3km_any_count`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(outside_3km_any_count)",
+                  "displayName": "Students Outside 3km of Any School",
+                  "format": {
+                    "type": "number-plain"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Outside 3km of Any School",
+                "showDescription": true,
+                "description": "Students with no school within 3km of their home, selected academic year."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 4,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "geo_pct_within_3km_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "geo_pct_within_3km_ds",
+                  "fields": [
+                    {
+                      "name": "avg(pct_within_3km_any)",
+                      "expression": "AVG(`pct_within_3km_any`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(pct_within_3km_any)",
+                  "displayName": "% Within 3km of Any School",
+                  "format": {
+                    "type": "number-percent"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "% Within 3km of Any School",
+                "showDescription": true,
+                "description": "Share of students within 3km of at least one school, selected academic year."
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 3,
+            "width": 4,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "geo_proposed_sites_count_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "geo_proposed_sites_count_ds",
+                  "fields": [
+                    {
+                      "name": "sum(proposed_site_count)",
+                      "expression": "SUM(`proposed_site_count`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(proposed_site_count)",
+                  "displayName": "Proposed New Sites",
+                  "format": {
+                    "type": "number-plain"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Proposed New Sites",
+                "showDescription": true,
+                "description": "Candidate new-school sites recommended by the coverage-gap model, selected academic year."
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 3,
+            "width": 4,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "geo_schools_map_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "geo_schools_map_ds",
+                  "fields": [
+                    {
+                      "name": "latitude",
+                      "expression": "`latitude`"
+                    },
+                    {
+                      "name": "longitude",
+                      "expression": "`longitude`"
+                    },
+                    {
+                      "name": "school_type",
+                      "expression": "`school_type`"
+                    },
+                    {
+                      "name": "school_name",
+                      "expression": "`school_name`"
+                    },
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "symbol-map",
+              "mark": {
+                "opacity": 0.85
+              },
+              "encodings": {
+                "coordinates": {
+                  "latitude": {
+                    "fieldName": "latitude",
+                    "displayName": "Latitude"
+                  },
+                  "longitude": {
+                    "fieldName": "longitude",
+                    "displayName": "Longitude"
+                  }
+                },
+                "color": {
+                  "fieldName": "school_type",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "School Type",
+                  "legend": {
+                    "position": "right"
+                  }
+                },
+                "extra": [
+                  {
+                    "fieldName": "school_name",
+                    "displayName": "school_name"
+                  },
+                  {
+                    "fieldName": "district_name",
+                    "displayName": "district_name"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Map 1 -- All Schools",
+                "showDescription": true,
+                "description": "Every school's approximate campus coordinates, colored by school type; filter by district to zoom to a district's schools."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "geo_coverage_cells_map_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "geo_coverage_cells_map_ds",
+                  "fields": [
+                    {
+                      "name": "latitude",
+                      "expression": "`latitude`"
+                    },
+                    {
+                      "name": "longitude",
+                      "expression": "`longitude`"
+                    },
+                    {
+                      "name": "outside_3km_any_count",
+                      "expression": "`outside_3km_any_count`"
+                    },
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "student_count",
+                      "expression": "`student_count`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "symbol-map",
+              "mark": {
+                "opacity": 0.7
+              },
+              "encodings": {
+                "coordinates": {
+                  "latitude": {
+                    "fieldName": "latitude",
+                    "displayName": "Latitude"
+                  },
+                  "longitude": {
+                    "fieldName": "longitude",
+                    "displayName": "Longitude"
+                  }
+                },
+                "color": {
+                  "fieldName": "outside_3km_any_count",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Outside 3km (Any School) Count",
+                  "legend": {
+                    "position": "right"
+                  }
+                },
+                "size": {
+                  "fieldName": "outside_3km_any_count",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Outside 3km (Any School) Count"
+                },
+                "extra": [
+                  {
+                    "fieldName": "district_name",
+                    "displayName": "district_name"
+                  },
+                  {
+                    "fieldName": "student_count",
+                    "displayName": "student_count"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Map 2 -- Underserved Density Grid (H3 res 8)",
+                "showDescription": true,
+                "description": "K-suppressed (>=5 students) H3 grid cells, sized/colored by how many students in that cell are outside 3km of any school, selected academic year."
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 7,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "geo_proposed_sites_map_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "geo_proposed_sites_map_ds",
+                  "fields": [
+                    {
+                      "name": "latitude",
+                      "expression": "`latitude`"
+                    },
+                    {
+                      "name": "longitude",
+                      "expression": "`longitude`"
+                    },
+                    {
+                      "name": "proposed_site_rank",
+                      "expression": "`proposed_site_rank`"
+                    },
+                    {
+                      "name": "underserved_students_within_3km",
+                      "expression": "`underserved_students_within_3km`"
+                    },
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "nearest_existing_school_km",
+                      "expression": "`nearest_existing_school_km`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "symbol-map",
+              "mark": {
+                "opacity": 0.9
+              },
+              "encodings": {
+                "coordinates": {
+                  "latitude": {
+                    "fieldName": "latitude",
+                    "displayName": "Latitude"
+                  },
+                  "longitude": {
+                    "fieldName": "longitude",
+                    "displayName": "Longitude"
+                  }
+                },
+                "color": {
+                  "fieldName": "proposed_site_rank",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Proposed Site Rank",
+                  "legend": {
+                    "position": "right"
+                  }
+                },
+                "size": {
+                  "fieldName": "underserved_students_within_3km",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Underserved Students Within 3km"
+                },
+                "extra": [
+                  {
+                    "fieldName": "district_name",
+                    "displayName": "district_name"
+                  },
+                  {
+                    "fieldName": "nearest_existing_school_km",
+                    "displayName": "nearest_existing_school_km"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Map 3 -- Proposed New Sites (Top 5)",
+                "showDescription": true,
+                "description": "Top-5 candidate new-school site centroids from the coverage-gap model, sized by underserved students within 3km, selected academic year."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 15,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "geo_proposed_sites_table_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "geo_proposed_sites_table_ds",
+                  "fields": [
+                    {
+                      "name": "proposed_site_rank",
+                      "expression": "`proposed_site_rank`"
+                    },
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "latitude",
+                      "expression": "`latitude`"
+                    },
+                    {
+                      "name": "longitude",
+                      "expression": "`longitude`"
+                    },
+                    {
+                      "name": "underserved_students_within_3km",
+                      "expression": "`underserved_students_within_3km`"
+                    },
+                    {
+                      "name": "nearest_existing_school_km",
+                      "expression": "`nearest_existing_school_km`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "proposed_site_rank",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "integer",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100001,
+                    "title": "Rank",
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Rank",
+                    "numberFormat": "0"
+                  },
+                  {
+                    "fieldName": "district_name",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100002,
+                    "title": "District",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "District"
+                  },
+                  {
+                    "fieldName": "latitude",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "decimal",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100003,
+                    "title": "Latitude",
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Latitude",
+                    "numberFormat": "0.00"
+                  },
+                  {
+                    "fieldName": "longitude",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "decimal",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100004,
+                    "title": "Longitude",
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Longitude",
+                    "numberFormat": "0.00"
+                  },
+                  {
+                    "fieldName": "underserved_students_within_3km",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "integer",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100005,
+                    "title": "Underserved Students Within 3km",
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Underserved Students Within 3km",
+                    "numberFormat": "0"
+                  },
+                  {
+                    "fieldName": "nearest_existing_school_km",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "decimal",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100006,
+                    "title": "Nearest Existing School (km)",
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Nearest Existing School (km)",
+                    "numberFormat": "0.00"
+                  }
+                ]
+              },
+              "invisibleColumns": [],
+              "allowHTMLByDefault": false,
+              "itemsPerPage": 25,
+              "paginationSize": "default",
+              "condensed": true,
+              "withRowNumber": false,
+              "frame": {
+                "showTitle": true,
+                "title": "Proposed Sites (Top 5)",
+                "showDescription": true,
+                "description": "Tabular detail for the top-5 proposed new-school sites, selected academic year."
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 15,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "geo_outside_3km_by_district_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "geo_outside_3km_by_district_ds",
+                  "fields": [
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "sum(outside_3km_any_count)",
+                      "expression": "SUM(`outside_3km_any_count`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "district_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "District"
+                },
+                "y": {
+                  "fieldName": "sum(outside_3km_any_count)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Outside 3km of Any School"
+                },
+                "color": {
+                  "fieldName": "district_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "legend": {
+                    "position": "bottom"
+                  },
+                  "displayName": "District"
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Outside 3km of Any School, by District",
+                "showDescription": true,
+                "description": "Count of students outside 3km of any school per district, selected academic year."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 23,
+            "width": 12,
+            "height": 6
+          }
+        }
+      ]
+    }
+  ]
 }

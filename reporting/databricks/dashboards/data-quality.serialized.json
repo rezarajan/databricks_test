@@ -3,59 +3,41 @@
     {
       "name": "dq_checks_by_layer_ds",
       "displayName": "Checks by Layer",
-      "queryLines": [
-        "SELECT layer,\n",
-        "       COUNT(*) FILTER (WHERE status = 'fail') AS failed_checks,\n",
-        "       COUNT(*) FILTER (WHERE status = 'warn') AS warned_checks\n",
-        "FROM lakehouse.dq.rpt_dq_check_results\n",
-        "GROUP BY layer\n",
-        "ORDER BY failed_checks DESC"
-      ]
+      "query": "SELECT layer,\n       COUNT(*) FILTER (WHERE status = 'fail') AS failed_checks,\n       COUNT(*) FILTER (WHERE status = 'warn') AS warned_checks\nFROM lakehouse.dq.rpt_dq_check_results\nGROUP BY layer\nORDER BY failed_checks DESC"
     },
     {
       "name": "dq_injected_vs_found_ds",
       "displayName": "Injected vs Found Defects",
-      "queryLines": [
-        "SELECT defect_type,\n",
-        "       SUM(injected_count) AS total_injected_defects,\n",
-        "       SUM(found_count) AS total_found_defects\n",
-        "FROM lakehouse.dq.dq_source_defect_summary\n",
-        "GROUP BY defect_type\n",
-        "ORDER BY total_injected_defects DESC"
-      ]
+      "query": "SELECT defect_type,\n       SUM(injected_count) AS total_injected_defects,\n       SUM(found_count) AS total_found_defects\nFROM lakehouse.dq.dq_source_defect_summary\nGROUP BY defect_type\nORDER BY total_injected_defects DESC"
     },
     {
       "name": "dq_freshness_ds",
       "displayName": "Source Freshness",
-      "queryLines": [
-        "SELECT table_name,\n",
-        "       status,\n",
-        "       AVG(age_seconds) AS avg_age_seconds,\n",
-        "       MAX(age_seconds) AS max_age_seconds\n",
-        "FROM lakehouse.dq.rpt_dq_asset_freshness\n",
-        "GROUP BY table_name, status\n",
-        "ORDER BY max_age_seconds DESC"
-      ]
+      "query": "SELECT table_name, status,\n       AVG(age_seconds) AS avg_age_seconds,\n       MAX(age_seconds) AS max_age_seconds\nFROM lakehouse.dq.rpt_dq_asset_freshness\nGROUP BY table_name, status\nORDER BY max_age_seconds DESC"
     },
     {
       "name": "dq_run_summary_trend_ds",
       "displayName": "Run Summary Trend",
-      "queryLines": [
-        "SELECT run_started_at,\n",
-        "       SUM(passed) AS total_passed,\n",
-        "       SUM(warned) AS total_warned,\n",
-        "       SUM(failed) AS total_failed\n",
-        "FROM lakehouse.dq.rpt_dq_run_summary\n",
-        "GROUP BY run_started_at\n",
-        "ORDER BY run_started_at"
-      ]
+      "query": "SELECT run_started_at,\n       SUM(passed) AS total_passed, SUM(warned) AS total_warned, SUM(failed) AS total_failed\nFROM lakehouse.dq.rpt_dq_run_summary\nGROUP BY run_started_at\nORDER BY run_started_at"
     }
   ],
   "pages": [
     {
       "name": "main",
-      "displayName": "Overview",
+      "displayName": "Data Quality",
       "layout": [
+        {
+          "widget": {
+            "name": "dq_text",
+            "textbox_spec": "# Data Quality\n\ndbt test outcomes (`dq.check_results`), the injected-vs-found defect reconciliation (`dq.dq_source_defect_summary` -- ground-truth defects datagen injected vs. what silver/gold DQ flags actually caught) and source freshness, loaded by `quality/` after every `dbt build`. This page has no district/year filters: DQ results are platform-wide, not scoped to a viewer's district.\n\nHow to use: click a bar or legend entry to cross-filter the other charts on this page."
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
         {
           "widget": {
             "name": "dq_checks_by_layer_w",
@@ -70,15 +52,11 @@
                       "expression": "`layer`"
                     },
                     {
-                      "name": "failed_checks",
-                      "expression": "`failed_checks`"
-                    },
-                    {
-                      "name": "warned_checks",
-                      "expression": "`warned_checks`"
+                      "name": "sum(failed_checks)",
+                      "expression": "SUM(`failed_checks`)"
                     }
                   ],
-                  "disaggregated": true
+                  "disaggregated": false
                 }
               }
             ],
@@ -93,32 +71,38 @@
                   },
                   "displayName": "Layer"
                 },
-                "y": [
-                  {
-                    "fieldName": "failed_checks",
-                    "scale": {
-                      "type": "quantitative"
-                    },
-                    "displayName": "Failed Checks"
+                "y": {
+                  "fieldName": "sum(failed_checks)",
+                  "scale": {
+                    "type": "quantitative"
                   },
-                  {
-                    "fieldName": "warned_checks",
-                    "scale": {
-                      "type": "quantitative"
-                    },
-                    "displayName": "Warned Checks"
-                  }
-                ]
+                  "displayName": "Failed Checks"
+                },
+                "color": {
+                  "fieldName": "layer",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "legend": {
+                    "position": "bottom"
+                  },
+                  "displayName": "Layer"
+                },
+                "label": {
+                  "show": true
+                }
               },
               "frame": {
                 "showTitle": true,
-                "title": "Checks by Layer"
+                "title": "Checks by Layer",
+                "showDescription": true,
+                "description": "Failed and warned dbt test counts per model layer (staging/silver/gold)."
               }
             }
           },
           "position": {
             "x": 0,
-            "y": 0,
+            "y": 2,
             "width": 6,
             "height": 6
           }
@@ -137,15 +121,11 @@
                       "expression": "`defect_type`"
                     },
                     {
-                      "name": "total_injected_defects",
-                      "expression": "`total_injected_defects`"
-                    },
-                    {
-                      "name": "total_found_defects",
-                      "expression": "`total_found_defects`"
+                      "name": "sum(total_injected_defects)",
+                      "expression": "SUM(`total_injected_defects`)"
                     }
                   ],
-                  "disaggregated": true
+                  "disaggregated": false
                 }
               }
             ],
@@ -160,32 +140,38 @@
                   },
                   "displayName": "Defect Type"
                 },
-                "y": [
-                  {
-                    "fieldName": "total_injected_defects",
-                    "scale": {
-                      "type": "quantitative"
-                    },
-                    "displayName": "Injected"
+                "y": {
+                  "fieldName": "sum(total_injected_defects)",
+                  "scale": {
+                    "type": "quantitative"
                   },
-                  {
-                    "fieldName": "total_found_defects",
-                    "scale": {
-                      "type": "quantitative"
-                    },
-                    "displayName": "Found"
-                  }
-                ]
+                  "displayName": "Injected"
+                },
+                "color": {
+                  "fieldName": "defect_type",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "legend": {
+                    "position": "bottom"
+                  },
+                  "displayName": "Defect Type"
+                },
+                "label": {
+                  "show": true
+                }
               },
               "frame": {
                 "showTitle": true,
-                "title": "Injected vs Found Defects"
+                "title": "Injected vs Found Defects",
+                "showDescription": true,
+                "description": "Ground-truth injected defect counts (datagen) vs. defects actually surfaced by silver/gold DQ flags, by defect type."
               }
             }
           },
           "position": {
             "x": 6,
-            "y": 0,
+            "y": 2,
             "width": 6,
             "height": 6
           }
@@ -227,36 +213,133 @@
                 "columns": [
                   {
                     "fieldName": "table_name",
-                    "displayName": "Source Table",
-                    "booleanValues": null
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100001,
+                    "title": "Source Table",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Source Table"
                   },
                   {
                     "fieldName": "status",
-                    "displayName": "Status",
-                    "booleanValues": null
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 100002,
+                    "title": "Status",
+                    "allowSearch": false,
+                    "alignContent": "left",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "displayName": "Status"
                   },
                   {
                     "fieldName": "avg_age_seconds",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "decimal",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100003,
+                    "title": "Avg Age (s)",
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
                     "displayName": "Avg Age (s)",
-                    "booleanValues": null
+                    "numberFormat": "0.00"
                   },
                   {
                     "fieldName": "max_age_seconds",
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true,
+                    "type": "decimal",
+                    "displayAs": "number",
+                    "visible": true,
+                    "order": 100004,
+                    "title": "Max Age (s)",
+                    "allowSearch": false,
+                    "alignContent": "right",
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
                     "displayName": "Max Age (s)",
-                    "booleanValues": null
+                    "numberFormat": "0.00"
                   }
                 ]
               },
+              "invisibleColumns": [],
+              "allowHTMLByDefault": false,
+              "itemsPerPage": 25,
+              "paginationSize": "default",
+              "condensed": true,
+              "withRowNumber": false,
               "frame": {
                 "showTitle": true,
-                "title": "Source Freshness"
-              },
-              "allowHTMLByDefault": false
+                "title": "Source Freshness",
+                "showDescription": true,
+                "description": "Bronze source table freshness vs. dbt source freshness thresholds."
+              }
             }
           },
           "position": {
             "x": 0,
-            "y": 6,
+            "y": 8,
             "width": 6,
             "height": 6
           }
@@ -275,19 +358,11 @@
                       "expression": "`run_started_at`"
                     },
                     {
-                      "name": "total_passed",
-                      "expression": "`total_passed`"
-                    },
-                    {
-                      "name": "total_warned",
-                      "expression": "`total_warned`"
-                    },
-                    {
-                      "name": "total_failed",
-                      "expression": "`total_failed`"
+                      "name": "sum(total_passed)",
+                      "expression": "SUM(`total_passed`)"
                     }
                   ],
-                  "disaggregated": true
+                  "disaggregated": false
                 }
               }
             ],
@@ -302,39 +377,25 @@
                   },
                   "displayName": "Run Started At"
                 },
-                "y": [
-                  {
-                    "fieldName": "total_passed",
-                    "scale": {
-                      "type": "quantitative"
-                    },
-                    "displayName": "Passed"
+                "y": {
+                  "fieldName": "sum(total_passed)",
+                  "scale": {
+                    "type": "quantitative"
                   },
-                  {
-                    "fieldName": "total_warned",
-                    "scale": {
-                      "type": "quantitative"
-                    },
-                    "displayName": "Warned"
-                  },
-                  {
-                    "fieldName": "total_failed",
-                    "scale": {
-                      "type": "quantitative"
-                    },
-                    "displayName": "Failed"
-                  }
-                ]
+                  "displayName": "Passed"
+                }
               },
               "frame": {
                 "showTitle": true,
-                "title": "Run Summary Trend"
+                "title": "Run Summary Trend",
+                "showDescription": true,
+                "description": "Passed/warned/failed dbt test counts across recent quality-loader runs."
               }
             }
           },
           "position": {
             "x": 6,
-            "y": 6,
+            "y": 8,
             "width": 6,
             "height": 6
           }

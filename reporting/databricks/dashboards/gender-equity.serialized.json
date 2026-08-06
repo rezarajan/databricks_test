@@ -2,50 +2,220 @@
   "datasets": [
     {
       "name": "gender_attendance_gap_ds",
-      "displayName": "National Attendance Gap (F-M) (latest year)",
-      "queryLines": [
-        "SELECT academic_year, attendance_rate_gap_f_m AS attendance_rate_gap_f_m_headline\n",
-        "FROM lakehouse.gold.mart_metrics_overall\n",
-        "WHERE academic_year = (SELECT MAX(academic_year) FROM lakehouse.gold.mart_metrics_overall)"
+      "displayName": "National Attendance Gap (F-M) (selected year)",
+      "query": "SELECT academic_year, attendance_rate_gap_f_m AS attendance_rate_gap_f_m_headline\nFROM lakehouse.gold.mart_metrics_overall\nWHERE academic_year = :academic_year",
+      "parameters": [
+        {
+          "displayName": "academic_year",
+          "keyword": "academic_year",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "2026"
+                }
+              ]
+            }
+          }
+        }
       ]
     },
     {
       "name": "gender_score_gap_ds",
-      "displayName": "National Assessment Score Gap (F-M) (latest year)",
-      "queryLines": [
-        "SELECT academic_year, avg_assessment_pct_gap_f_m AS avg_assessment_pct_gap_f_m_headline\n",
-        "FROM lakehouse.gold.mart_metrics_overall\n",
-        "WHERE academic_year = (SELECT MAX(academic_year) FROM lakehouse.gold.mart_metrics_overall)"
+      "displayName": "National Assessment Score Gap (F-M) (selected year)",
+      "query": "SELECT academic_year, avg_assessment_pct_gap_f_m AS avg_assessment_pct_gap_f_m_headline\nFROM lakehouse.gold.mart_metrics_overall\nWHERE academic_year = :academic_year",
+      "parameters": [
+        {
+          "displayName": "academic_year",
+          "keyword": "academic_year",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "2026"
+                }
+              ]
+            }
+          }
+        }
       ]
     },
     {
       "name": "gender_gap_trend_ds",
       "displayName": "Attendance Gap Trend (F-M)",
-      "queryLines": [
-        "SELECT academic_year, attendance_rate_gap_f_m AS attendance_rate_gap_f_m_headline\n",
-        "FROM lakehouse.gold.mart_metrics_overall\n",
-        "ORDER BY academic_year"
-      ]
+      "query": "SELECT academic_year, attendance_rate_gap_f_m AS attendance_rate_gap_f_m_headline\nFROM lakehouse.gold.mart_metrics_overall\nORDER BY academic_year"
     },
     {
       "name": "gender_attendance_by_district_ds",
-      "displayName": "Attendance Rate by District (F vs M) (latest year)",
-      "queryLines": [
-        "SELECT district_name,\n",
-        "       MAX(attendance_rate_f) AS attendance_rate_f_headline,\n",
-        "       MAX(attendance_rate_m) AS attendance_rate_m_headline\n",
-        "FROM lakehouse.gold.mart_metrics_attendance_district\n",
-        "WHERE academic_year = (SELECT MAX(academic_year) FROM lakehouse.gold.mart_metrics_attendance_district)\n",
-        "GROUP BY district_name\n",
-        "ORDER BY district_name"
+      "displayName": "Attendance Rate by District (F vs M) (selected year)",
+      "query": "SELECT district_name,\n       MAX(attendance_rate_f) AS attendance_rate_f_headline,\n       MAX(attendance_rate_m) AS attendance_rate_m_headline\nFROM lakehouse.gold.mart_metrics_attendance_district\nWHERE academic_year = :academic_year\nGROUP BY district_name\nORDER BY district_name",
+      "parameters": [
+        {
+          "displayName": "academic_year",
+          "keyword": "academic_year",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "2026"
+                }
+              ]
+            }
+          }
+        }
       ]
     }
   ],
   "pages": [
     {
       "name": "main",
-      "displayName": "Overview",
+      "displayName": "Gender Equity",
       "layout": [
+        {
+          "widget": {
+            "name": "gender_text",
+            "textbox_spec": "# Gender Equity\n\nAttendance and assessment-score gaps between female and male students. attendance_rate_gap_f_m / avg_assessment_pct_gap_f_m = female rate minus male rate; positive means girls outperform boys on that metric.\n\nHow to use: pick a district and/or academic year in the filters below to cross-filter every chart, counter and table on this page; click a bar, line series or legend entry to drill the rest of the page to that value."
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "gender_district_filter",
+            "queries": [
+              {
+                "name": "dashboards/1ca1970f60d39926032796b954ede8f6/datasets/7823fd6e2188160b5555dd5368800be8_district_name",
+                "query": {
+                  "datasetName": "gender_attendance_by_district_ds",
+                  "fields": [
+                    {
+                      "name": "district_name",
+                      "expression": "`district_name`"
+                    },
+                    {
+                      "name": "district_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "district_name",
+                    "displayName": "district_name",
+                    "queryName": "dashboards/1ca1970f60d39926032796b954ede8f6/datasets/7823fd6e2188160b5555dd5368800be8_district_name"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "District",
+                "showDescription": true,
+                "description": "Filter the by-district chart (national KPIs are not district-scoped)."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 4,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "gender_year_filter",
+            "queries": [
+              {
+                "name": "parameter_dashboards/1ca1970f60d39926032796b954ede8f6/datasets/9143f10e809143ce0253d2e3d6ae238f_academic_year",
+                "query": {
+                  "datasetName": "gender_attendance_gap_ds",
+                  "parameters": [
+                    {
+                      "name": "academic_year",
+                      "keyword": "academic_year"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_dashboards/1ca1970f60d39926032796b954ede8f6/datasets/f1cf9c46dd7754ab784598084a7be21b_academic_year",
+                "query": {
+                  "datasetName": "gender_score_gap_ds",
+                  "parameters": [
+                    {
+                      "name": "academic_year",
+                      "keyword": "academic_year"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_dashboards/1ca1970f60d39926032796b954ede8f6/datasets/7823fd6e2188160b5555dd5368800be8_academic_year",
+                "query": {
+                  "datasetName": "gender_attendance_by_district_ds",
+                  "parameters": [
+                    {
+                      "name": "academic_year",
+                      "keyword": "academic_year"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "parameterName": "academic_year",
+                    "queryName": "parameter_dashboards/1ca1970f60d39926032796b954ede8f6/datasets/9143f10e809143ce0253d2e3d6ae238f_academic_year"
+                  },
+                  {
+                    "parameterName": "academic_year",
+                    "queryName": "parameter_dashboards/1ca1970f60d39926032796b954ede8f6/datasets/f1cf9c46dd7754ab784598084a7be21b_academic_year"
+                  },
+                  {
+                    "parameterName": "academic_year",
+                    "queryName": "parameter_dashboards/1ca1970f60d39926032796b954ede8f6/datasets/7823fd6e2188160b5555dd5368800be8_academic_year"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Academic Year",
+                "showDescription": true,
+                "description": "Academic year for the KPI counters and by-district chart."
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 2,
+            "height": 1
+          }
+        },
         {
           "widget": {
             "name": "gender_attendance_gap_w",
@@ -56,11 +226,11 @@
                   "datasetName": "gender_attendance_gap_ds",
                   "fields": [
                     {
-                      "name": "attendance_rate_gap_f_m_headline",
-                      "expression": "`attendance_rate_gap_f_m_headline`"
+                      "name": "max(attendance_rate_gap_f_m_headline)",
+                      "expression": "MAX(`attendance_rate_gap_f_m_headline`)"
                     }
                   ],
-                  "disaggregated": true
+                  "disaggregated": false
                 }
               }
             ],
@@ -69,7 +239,7 @@
               "widgetType": "counter",
               "encodings": {
                 "value": {
-                  "fieldName": "attendance_rate_gap_f_m_headline",
+                  "fieldName": "max(attendance_rate_gap_f_m_headline)",
                   "displayName": "Attendance Rate Gap (F-M)",
                   "format": {
                     "type": "number-percent"
@@ -78,13 +248,15 @@
               },
               "frame": {
                 "showTitle": true,
-                "title": "Attendance Rate Gap F-M (latest academic year)"
+                "title": "Attendance Rate Gap (F-M)",
+                "showDescription": true,
+                "description": "National attendance-rate gap: female rate minus male rate, selected academic year."
               }
             }
           },
           "position": {
             "x": 0,
-            "y": 0,
+            "y": 3,
             "width": 3,
             "height": 6
           }
@@ -99,11 +271,11 @@
                   "datasetName": "gender_score_gap_ds",
                   "fields": [
                     {
-                      "name": "avg_assessment_pct_gap_f_m_headline",
-                      "expression": "`avg_assessment_pct_gap_f_m_headline`"
+                      "name": "max(avg_assessment_pct_gap_f_m_headline)",
+                      "expression": "MAX(`avg_assessment_pct_gap_f_m_headline`)"
                     }
                   ],
-                  "disaggregated": true
+                  "disaggregated": false
                 }
               }
             ],
@@ -112,7 +284,7 @@
               "widgetType": "counter",
               "encodings": {
                 "value": {
-                  "fieldName": "avg_assessment_pct_gap_f_m_headline",
+                  "fieldName": "max(avg_assessment_pct_gap_f_m_headline)",
                   "displayName": "Assessment Score Gap (F-M)",
                   "format": {
                     "type": "number-percent"
@@ -121,13 +293,15 @@
               },
               "frame": {
                 "showTitle": true,
-                "title": "Avg Assessment Score Gap F-M (latest academic year)"
+                "title": "Assessment Score Gap (F-M)",
+                "showDescription": true,
+                "description": "National average-assessment-score gap: female minus male, selected academic year."
               }
             }
           },
           "position": {
             "x": 3,
-            "y": 0,
+            "y": 3,
             "width": 3,
             "height": 6
           }
@@ -146,11 +320,11 @@
                       "expression": "`academic_year`"
                     },
                     {
-                      "name": "attendance_rate_gap_f_m_headline",
-                      "expression": "`attendance_rate_gap_f_m_headline`"
+                      "name": "max(attendance_rate_gap_f_m_headline)",
+                      "expression": "MAX(`attendance_rate_gap_f_m_headline`)"
                     }
                   ],
-                  "disaggregated": true
+                  "disaggregated": false
                 }
               }
             ],
@@ -166,7 +340,7 @@
                   "displayName": "Academic Year"
                 },
                 "y": {
-                  "fieldName": "attendance_rate_gap_f_m_headline",
+                  "fieldName": "max(attendance_rate_gap_f_m_headline)",
                   "scale": {
                     "type": "quantitative"
                   },
@@ -175,13 +349,15 @@
               },
               "frame": {
                 "showTitle": true,
-                "title": "Attendance Gap Trend (F-M)"
+                "title": "Attendance Gap Trend (F-M)",
+                "showDescription": true,
+                "description": "National attendance-rate gap (F-M) across all academic years."
               }
             }
           },
           "position": {
             "x": 6,
-            "y": 0,
+            "y": 3,
             "width": 6,
             "height": 6
           }
@@ -200,15 +376,11 @@
                       "expression": "`district_name`"
                     },
                     {
-                      "name": "attendance_rate_f_headline",
-                      "expression": "`attendance_rate_f_headline`"
-                    },
-                    {
-                      "name": "attendance_rate_m_headline",
-                      "expression": "`attendance_rate_m_headline`"
+                      "name": "sum(attendance_rate_f_headline)",
+                      "expression": "SUM(`attendance_rate_f_headline`)"
                     }
                   ],
-                  "disaggregated": true
+                  "disaggregated": false
                 }
               }
             ],
@@ -223,32 +395,28 @@
                   },
                   "displayName": "District"
                 },
-                "y": [
-                  {
-                    "fieldName": "attendance_rate_f_headline",
-                    "scale": {
-                      "type": "quantitative"
-                    },
-                    "displayName": "Female"
+                "y": {
+                  "fieldName": "sum(attendance_rate_f_headline)",
+                  "scale": {
+                    "type": "quantitative"
                   },
-                  {
-                    "fieldName": "attendance_rate_m_headline",
-                    "scale": {
-                      "type": "quantitative"
-                    },
-                    "displayName": "Male"
-                  }
-                ]
+                  "displayName": "Female"
+                },
+                "label": {
+                  "show": true
+                }
               },
               "frame": {
                 "showTitle": true,
-                "title": "Attendance Rate by District (F vs M)"
+                "title": "Attendance Rate by District (F vs M)",
+                "showDescription": true,
+                "description": "Female vs male attendance rate per district, selected academic year."
               }
             }
           },
           "position": {
             "x": 0,
-            "y": 6,
+            "y": 9,
             "width": 12,
             "height": 6
           }
