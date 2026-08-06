@@ -12,7 +12,7 @@ metricQuery:
   dimensions:
     - mart_student_watchlist_grade_level
   metrics:
-    - mart_student_watchlist_attendance_rate_avg_attendance_rate
+    - mart_student_watchlist_avg_attendance_rate
   filters: {}
   sorts:
     - fieldId: mart_student_watchlist_grade_level
@@ -28,7 +28,7 @@ chartConfig:
     layout:
       xField: mart_student_watchlist_grade_level
       yField:
-        - mart_student_watchlist_attendance_rate_avg_attendance_rate
+        - mart_student_watchlist_avg_attendance_rate
       showGridX: false
     eChartsConfig:
       yAxis:
@@ -43,7 +43,7 @@ chartConfig:
             xRef:
               field: mart_student_watchlist_grade_level
             yRef:
-              field: mart_student_watchlist_attendance_rate_avg_attendance_rate
+              field: mart_student_watchlist_avg_attendance_rate
           yAxisIndex: 0
 dashboardSlug: school-deep-dive
 spaceSlug: education
@@ -51,5 +51,5 @@ slug: school-deep-bar-grade-breakdown
 tableConfig:
   columnOrder:
     - mart_student_watchlist_grade_level
-    - mart_student_watchlist_attendance_rate_avg_attendance_rate
+    - mart_student_watchlist_avg_attendance_rate
 version: 1

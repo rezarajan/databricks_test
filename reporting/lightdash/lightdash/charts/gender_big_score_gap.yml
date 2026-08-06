@@ -11,7 +11,7 @@ metricQuery:
   dimensions:
     - mart_metrics_overall_academic_year
   metrics:
-    - mart_metrics_overall_avg_assessment_pct_gap_f_m_avg_assessment_pct_gap_f_m_headline
+    - mart_metrics_overall_avg_assessment_pct_gap_f_m_headline
   filters: {}
   sorts:
     - fieldId: mart_metrics_overall_academic_year
@@ -25,7 +25,7 @@ chartConfig:
   type: big_number
   config:
     label: Avg Assessment Score Gap F-M (latest academic year)
-    selectedField: mart_metrics_overall_avg_assessment_pct_gap_f_m_avg_assessment_pct_gap_f_m_headline
+    selectedField: mart_metrics_overall_avg_assessment_pct_gap_f_m_headline
     showBigNumberLabel: true
     showComparison: false
 dashboardSlug: gender-equity
@@ -34,5 +34,5 @@ slug: gender-big-score-gap
 tableConfig:
   columnOrder:
     - mart_metrics_overall_academic_year
-    - mart_metrics_overall_avg_assessment_pct_gap_f_m_avg_assessment_pct_gap_f_m_headline
+    - mart_metrics_overall_avg_assessment_pct_gap_f_m_headline
 version: 1

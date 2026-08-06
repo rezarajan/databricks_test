@@ -7,7 +7,7 @@ metricQuery:
   dimensions:
     - mart_metrics_overall_academic_year
   metrics:
-    - mart_metrics_overall_enrolled_count_total_enrolled
+    - mart_metrics_overall_total_enrolled
   filters: {}
   sorts:
     - fieldId: mart_metrics_overall_academic_year
@@ -21,7 +21,7 @@ chartConfig:
   type: big_number
   config:
     label: Enrolled Students (latest academic year)
-    selectedField: mart_metrics_overall_enrolled_count_total_enrolled
+    selectedField: mart_metrics_overall_total_enrolled
     showBigNumberLabel: true
     showComparison: false
 dashboardSlug: executive
@@ -30,5 +30,5 @@ slug: exec-big-enrolled-students
 tableConfig:
   columnOrder:
     - mart_metrics_overall_academic_year
-    - mart_metrics_overall_enrolled_count_total_enrolled
+    - mart_metrics_overall_total_enrolled
 version: 1

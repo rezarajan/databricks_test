@@ -15,7 +15,7 @@ metricQuery:
     - agg_attendance_school_daily_school_name
     - agg_attendance_school_daily_attendance_date
   metrics:
-    - agg_attendance_school_daily_recorded_count_attendance_rate_pct
+    - agg_attendance_school_daily_attendance_rate_pct
   filters: {}
   sorts:
     - fieldId: agg_attendance_school_daily_attendance_date
@@ -31,7 +31,7 @@ chartConfig:
     layout:
       xField: agg_attendance_school_daily_attendance_date
       yField:
-        - agg_attendance_school_daily_recorded_count_attendance_rate_pct
+        - agg_attendance_school_daily_attendance_rate_pct
       showGridX: false
     eChartsConfig:
       yAxis:
@@ -47,7 +47,7 @@ chartConfig:
             xRef:
               field: agg_attendance_school_daily_attendance_date
             yRef:
-              field: agg_attendance_school_daily_recorded_count_attendance_rate_pct
+              field: agg_attendance_school_daily_attendance_rate_pct
           yAxisIndex: 0
 dashboardSlug: school-deep-dive
 spaceSlug: education
@@ -56,5 +56,5 @@ tableConfig:
   columnOrder:
     - agg_attendance_school_daily_school_name
     - agg_attendance_school_daily_attendance_date
-    - agg_attendance_school_daily_recorded_count_attendance_rate_pct
+    - agg_attendance_school_daily_attendance_rate_pct
 version: 1

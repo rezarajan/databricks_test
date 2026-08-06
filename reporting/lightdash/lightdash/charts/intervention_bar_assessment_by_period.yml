@@ -10,7 +10,7 @@ metricQuery:
   dimensions:
     - mart_intervention_impact_period
   metrics:
-    - mart_intervention_impact_assessment_avg_avg_assessment_avg
+    - mart_intervention_impact_avg_assessment_avg
   filters: {}
   sorts:
     - fieldId: mart_intervention_impact_period
@@ -26,7 +26,7 @@ chartConfig:
     layout:
       xField: mart_intervention_impact_period
       yField:
-        - mart_intervention_impact_assessment_avg_avg_assessment_avg
+        - mart_intervention_impact_avg_assessment_avg
       showGridX: false
     eChartsConfig:
       yAxis:
@@ -42,7 +42,7 @@ chartConfig:
             xRef:
               field: mart_intervention_impact_period
             yRef:
-              field: mart_intervention_impact_assessment_avg_avg_assessment_avg
+              field: mart_intervention_impact_avg_assessment_avg
           yAxisIndex: 0
 dashboardSlug: intervention-impact
 spaceSlug: education
@@ -50,5 +50,5 @@ slug: intervention-bar-assessment-by-period
 tableConfig:
   columnOrder:
     - mart_intervention_impact_period
-    - mart_intervention_impact_assessment_avg_avg_assessment_avg
+    - mart_intervention_impact_avg_assessment_avg
 version: 1

@@ -10,11 +10,11 @@ metricQuery:
     - rpt_dq_asset_freshness_table_name
     - rpt_dq_asset_freshness_status
   metrics:
-    - rpt_dq_asset_freshness_age_seconds_avg_age_seconds
-    - rpt_dq_asset_freshness_age_seconds_max_age_seconds
+    - rpt_dq_asset_freshness_avg_age_seconds
+    - rpt_dq_asset_freshness_max_age_seconds
   filters: {}
   sorts:
-    - fieldId: rpt_dq_asset_freshness_age_seconds_max_age_seconds
+    - fieldId: rpt_dq_asset_freshness_max_age_seconds
       descending: true
   limit: 500
   metricOverrides: {}
@@ -48,6 +48,6 @@ tableConfig:
   columnOrder:
     - rpt_dq_asset_freshness_table_name
     - rpt_dq_asset_freshness_status
-    - rpt_dq_asset_freshness_age_seconds_avg_age_seconds
-    - rpt_dq_asset_freshness_age_seconds_max_age_seconds
+    - rpt_dq_asset_freshness_avg_age_seconds
+    - rpt_dq_asset_freshness_max_age_seconds
 version: 1

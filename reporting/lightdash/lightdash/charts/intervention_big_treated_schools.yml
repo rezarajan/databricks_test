@@ -9,7 +9,7 @@ metricQuery:
   exploreName: mart_intervention_impact
   dimensions: []
   metrics:
-    - mart_intervention_impact_is_treated_treated_school_count
+    - mart_intervention_impact_treated_school_count
   filters: {}
   sorts: []
   limit: 10
@@ -21,7 +21,7 @@ chartConfig:
   type: big_number
   config:
     label: Treated Schools
-    selectedField: mart_intervention_impact_is_treated_treated_school_count
+    selectedField: mart_intervention_impact_treated_school_count
     showBigNumberLabel: true
     showComparison: false
 dashboardSlug: intervention-impact
@@ -29,5 +29,5 @@ spaceSlug: education
 slug: intervention-big-treated-schools
 tableConfig:
   columnOrder:
-    - mart_intervention_impact_is_treated_treated_school_count
+    - mart_intervention_impact_treated_school_count
 version: 1

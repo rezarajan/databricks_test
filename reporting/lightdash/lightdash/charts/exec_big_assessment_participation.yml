@@ -9,7 +9,7 @@ metricQuery:
   dimensions:
     - mart_metrics_overall_academic_year
   metrics:
-    - mart_metrics_overall_assessment_participation_rate_assessment_participation_rate_headline
+    - mart_metrics_overall_assessment_participation_rate_headline
   filters: {}
   sorts:
     - fieldId: mart_metrics_overall_academic_year
@@ -23,7 +23,7 @@ chartConfig:
   type: big_number
   config:
     label: Assessment Participation (latest academic year)
-    selectedField: mart_metrics_overall_assessment_participation_rate_assessment_participation_rate_headline
+    selectedField: mart_metrics_overall_assessment_participation_rate_headline
     showBigNumberLabel: true
     showComparison: false
 dashboardSlug: executive
@@ -32,5 +32,5 @@ slug: exec-big-assessment-participation
 tableConfig:
   columnOrder:
     - mart_metrics_overall_academic_year
-    - mart_metrics_overall_assessment_participation_rate_assessment_participation_rate_headline
+    - mart_metrics_overall_assessment_participation_rate_headline
 version: 1

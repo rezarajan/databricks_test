@@ -11,7 +11,7 @@ metricQuery:
   dimensions:
     - mart_metrics_overall_academic_year
   metrics:
-    - mart_metrics_overall_attendance_rate_attendance_rate_headline
+    - mart_metrics_overall_attendance_rate_headline
   filters: {}
   sorts:
     - fieldId: mart_metrics_overall_academic_year
@@ -25,7 +25,7 @@ chartConfig:
   type: big_number
   config:
     label: Attendance Rate (latest academic year)
-    selectedField: mart_metrics_overall_attendance_rate_attendance_rate_headline
+    selectedField: mart_metrics_overall_attendance_rate_headline
     showBigNumberLabel: true
     showComparison: false
 dashboardSlug: executive
@@ -34,5 +34,5 @@ slug: exec-big-attendance-rate
 tableConfig:
   columnOrder:
     - mart_metrics_overall_academic_year
-    - mart_metrics_overall_attendance_rate_attendance_rate_headline
+    - mart_metrics_overall_attendance_rate_headline
 version: 1

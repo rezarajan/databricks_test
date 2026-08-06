@@ -12,9 +12,9 @@ metricQuery:
     - mart_intervention_impact_school_profile
     - mart_intervention_impact_period
   metrics:
-    - mart_intervention_impact_enrolled_students_total_enrolled_students
-    - mart_intervention_impact_attendance_rate_avg_attendance_rate
-    - mart_intervention_impact_assessment_avg_avg_assessment_avg
+    - mart_intervention_impact_total_enrolled_students
+    - mart_intervention_impact_avg_attendance_rate
+    - mart_intervention_impact_avg_assessment_avg
   filters: {}
   sorts:
     - fieldId: mart_intervention_impact_school_profile
@@ -43,7 +43,7 @@ tableConfig:
   columnOrder:
     - mart_intervention_impact_school_profile
     - mart_intervention_impact_period
-    - mart_intervention_impact_enrolled_students_total_enrolled_students
-    - mart_intervention_impact_attendance_rate_avg_attendance_rate
-    - mart_intervention_impact_assessment_avg_avg_assessment_avg
+    - mart_intervention_impact_total_enrolled_students
+    - mart_intervention_impact_avg_attendance_rate
+    - mart_intervention_impact_avg_assessment_avg
 version: 1

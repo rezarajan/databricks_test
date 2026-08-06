@@ -11,7 +11,7 @@ metricQuery:
   exploreName: rt_attendance_today
   dimensions: []
   metrics:
-    - rt_attendance_today_capture_rate_national_capture_rate
+    - rt_attendance_today_national_capture_rate
   filters: {}
   sorts: []
   limit: 1
@@ -23,7 +23,7 @@ chartConfig:
   type: big_number
   config:
     label: Attendance Capture Rate (Today)
-    selectedField: rt_attendance_today_capture_rate_national_capture_rate
+    selectedField: rt_attendance_today_national_capture_rate
     showBigNumberLabel: true
     showComparison: false
 dashboardSlug: live-operations
@@ -31,5 +31,5 @@ spaceSlug: education
 slug: live-big-national-capture
 tableConfig:
   columnOrder:
-    - rt_attendance_today_capture_rate_national_capture_rate
+    - rt_attendance_today_national_capture_rate
 version: 1

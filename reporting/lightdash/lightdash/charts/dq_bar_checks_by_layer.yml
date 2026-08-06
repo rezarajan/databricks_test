@@ -10,11 +10,11 @@ metricQuery:
   dimensions:
     - rpt_dq_check_results_layer
   metrics:
-    - rpt_dq_check_results_status_failed_checks
-    - rpt_dq_check_results_status_warned_checks
+    - rpt_dq_check_results_failed_checks
+    - rpt_dq_check_results_warned_checks
   filters: {}
   sorts:
-    - fieldId: rpt_dq_check_results_status_failed_checks
+    - fieldId: rpt_dq_check_results_failed_checks
       descending: true
   limit: 500
   metricOverrides: {}
@@ -27,8 +27,8 @@ chartConfig:
     layout:
       xField: rpt_dq_check_results_layer
       yField:
-        - rpt_dq_check_results_status_failed_checks
-        - rpt_dq_check_results_status_warned_checks
+        - rpt_dq_check_results_failed_checks
+        - rpt_dq_check_results_warned_checks
       showGridX: false
     eChartsConfig:
       yAxis:
@@ -44,7 +44,7 @@ chartConfig:
             xRef:
               field: rpt_dq_check_results_layer
             yRef:
-              field: rpt_dq_check_results_status_failed_checks
+              field: rpt_dq_check_results_failed_checks
           yAxisIndex: 0
         - type: bar
           color: "#F2A541"
@@ -52,7 +52,7 @@ chartConfig:
             xRef:
               field: rpt_dq_check_results_layer
             yRef:
-              field: rpt_dq_check_results_status_warned_checks
+              field: rpt_dq_check_results_warned_checks
           yAxisIndex: 0
 dashboardSlug: data-quality
 spaceSlug: education
@@ -60,6 +60,6 @@ slug: dq-bar-checks-by-layer
 tableConfig:
   columnOrder:
     - rpt_dq_check_results_layer
-    - rpt_dq_check_results_status_failed_checks
-    - rpt_dq_check_results_status_warned_checks
+    - rpt_dq_check_results_failed_checks
+    - rpt_dq_check_results_warned_checks
 version: 1

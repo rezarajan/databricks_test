@@ -10,7 +10,7 @@ metricQuery:
   dimensions:
     - mart_intervention_impact_period
   metrics:
-    - mart_intervention_impact_attendance_rate_avg_attendance_rate
+    - mart_intervention_impact_avg_attendance_rate
   filters: {}
   sorts:
     - fieldId: mart_intervention_impact_period
@@ -26,7 +26,7 @@ chartConfig:
     layout:
       xField: mart_intervention_impact_period
       yField:
-        - mart_intervention_impact_attendance_rate_avg_attendance_rate
+        - mart_intervention_impact_avg_attendance_rate
       showGridX: false
     eChartsConfig:
       yAxis:
@@ -41,7 +41,7 @@ chartConfig:
             xRef:
               field: mart_intervention_impact_period
             yRef:
-              field: mart_intervention_impact_attendance_rate_avg_attendance_rate
+              field: mart_intervention_impact_avg_attendance_rate
           yAxisIndex: 0
 dashboardSlug: intervention-impact
 spaceSlug: education
@@ -49,5 +49,5 @@ slug: intervention-bar-attendance-by-period
 tableConfig:
   columnOrder:
     - mart_intervention_impact_period
-    - mart_intervention_impact_attendance_rate_avg_attendance_rate
+    - mart_intervention_impact_avg_attendance_rate
 version: 1

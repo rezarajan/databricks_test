@@ -9,7 +9,7 @@ metricQuery:
   dimensions:
     - mart_metrics_overall_academic_year
   metrics:
-    - mart_metrics_overall_attendance_rate_gap_f_m_attendance_rate_gap_f_m_headline
+    - mart_metrics_overall_attendance_rate_gap_f_m_headline
   filters: {}
   sorts:
     - fieldId: mart_metrics_overall_academic_year
@@ -25,7 +25,7 @@ chartConfig:
     layout:
       xField: mart_metrics_overall_academic_year
       yField:
-        - mart_metrics_overall_attendance_rate_gap_f_m_attendance_rate_gap_f_m_headline
+        - mart_metrics_overall_attendance_rate_gap_f_m_headline
       showGridX: false
     eChartsConfig:
       yAxis:
@@ -41,7 +41,7 @@ chartConfig:
             xRef:
               field: mart_metrics_overall_academic_year
             yRef:
-              field: mart_metrics_overall_attendance_rate_gap_f_m_attendance_rate_gap_f_m_headline
+              field: mart_metrics_overall_attendance_rate_gap_f_m_headline
           yAxisIndex: 0
 dashboardSlug: gender-equity
 spaceSlug: education
@@ -49,5 +49,5 @@ slug: gender-ts-gap-trend
 tableConfig:
   columnOrder:
     - mart_metrics_overall_academic_year
-    - mart_metrics_overall_attendance_rate_gap_f_m_attendance_rate_gap_f_m_headline
+    - mart_metrics_overall_attendance_rate_gap_f_m_headline
 version: 1

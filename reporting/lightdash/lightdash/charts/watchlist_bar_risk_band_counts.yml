@@ -9,10 +9,10 @@ metricQuery:
   dimensions:
     - mart_student_watchlist_risk_band
   metrics:
-    - mart_student_watchlist_student_id_student_count
+    - mart_student_watchlist_student_count
   filters: {}
   sorts:
-    - fieldId: mart_student_watchlist_student_id_student_count
+    - fieldId: mart_student_watchlist_student_count
       descending: true
   limit: 500
   metricOverrides: {}
@@ -25,7 +25,7 @@ chartConfig:
     layout:
       xField: mart_student_watchlist_risk_band
       yField:
-        - mart_student_watchlist_student_id_student_count
+        - mart_student_watchlist_student_count
       showGridX: false
     eChartsConfig:
       yAxis:
@@ -41,7 +41,7 @@ chartConfig:
             xRef:
               field: mart_student_watchlist_risk_band
             yRef:
-              field: mart_student_watchlist_student_id_student_count
+              field: mart_student_watchlist_student_count
           yAxisIndex: 0
 dashboardSlug: student-watchlist
 spaceSlug: education
@@ -49,5 +49,5 @@ slug: watchlist-bar-risk-band-counts
 tableConfig:
   columnOrder:
     - mart_student_watchlist_risk_band
-    - mart_student_watchlist_student_id_student_count
+    - mart_student_watchlist_student_count
 version: 1

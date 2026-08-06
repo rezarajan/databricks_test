@@ -12,8 +12,8 @@ metricQuery:
   dimensions:
     - mart_metrics_attendance_district_district_name
   metrics:
-    - mart_metrics_attendance_district_attendance_rate_f_attendance_rate_f_headline
-    - mart_metrics_attendance_district_attendance_rate_m_attendance_rate_m_headline
+    - mart_metrics_attendance_district_attendance_rate_f_headline
+    - mart_metrics_attendance_district_attendance_rate_m_headline
   filters:
     dimensions:
       id: 6a1c2f3e-4444-4a11-9a11-000000000040
@@ -38,8 +38,8 @@ chartConfig:
     layout:
       xField: mart_metrics_attendance_district_district_name
       yField:
-        - mart_metrics_attendance_district_attendance_rate_f_attendance_rate_f_headline
-        - mart_metrics_attendance_district_attendance_rate_m_attendance_rate_m_headline
+        - mart_metrics_attendance_district_attendance_rate_f_headline
+        - mart_metrics_attendance_district_attendance_rate_m_headline
       showGridX: false
     eChartsConfig:
       yAxis:
@@ -55,7 +55,7 @@ chartConfig:
             xRef:
               field: mart_metrics_attendance_district_district_name
             yRef:
-              field: mart_metrics_attendance_district_attendance_rate_f_attendance_rate_f_headline
+              field: mart_metrics_attendance_district_attendance_rate_f_headline
           name: Female
           yAxisIndex: 0
         - type: bar
@@ -64,7 +64,7 @@ chartConfig:
             xRef:
               field: mart_metrics_attendance_district_district_name
             yRef:
-              field: mart_metrics_attendance_district_attendance_rate_m_attendance_rate_m_headline
+              field: mart_metrics_attendance_district_attendance_rate_m_headline
           name: Male
           yAxisIndex: 0
 dashboardSlug: gender-equity
@@ -73,6 +73,6 @@ slug: gender-bar-attendance-by-district
 tableConfig:
   columnOrder:
     - mart_metrics_attendance_district_district_name
-    - mart_metrics_attendance_district_attendance_rate_f_attendance_rate_f_headline
-    - mart_metrics_attendance_district_attendance_rate_m_attendance_rate_m_headline
+    - mart_metrics_attendance_district_attendance_rate_f_headline
+    - mart_metrics_attendance_district_attendance_rate_m_headline
 version: 1

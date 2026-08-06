@@ -12,8 +12,8 @@ metricQuery:
     - mart_attendance_gender_school_name
     - mart_attendance_gender_gender
   metrics:
-    - mart_attendance_gender_attendance_rate_attendance_rate_headline
-    - mart_attendance_gender_avg_assessment_pct_avg_assessment_pct_unweighted
+    - mart_attendance_gender_attendance_rate_headline
+    - mart_attendance_gender_avg_assessment_pct_unweighted
   filters: {}
   sorts:
     - fieldId: mart_attendance_gender_school_name
@@ -42,6 +42,6 @@ tableConfig:
   columnOrder:
     - mart_attendance_gender_school_name
     - mart_attendance_gender_gender
-    - mart_attendance_gender_attendance_rate_attendance_rate_headline
-    - mart_attendance_gender_avg_assessment_pct_avg_assessment_pct_unweighted
+    - mart_attendance_gender_attendance_rate_headline
+    - mart_attendance_gender_avg_assessment_pct_unweighted
 version: 1

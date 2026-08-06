@@ -10,9 +10,9 @@ metricQuery:
   dimensions:
     - rpt_dq_run_summary_run_started_at
   metrics:
-    - rpt_dq_run_summary_passed_total_passed
-    - rpt_dq_run_summary_warned_total_warned
-    - rpt_dq_run_summary_failed_total_failed
+    - rpt_dq_run_summary_total_passed
+    - rpt_dq_run_summary_total_warned
+    - rpt_dq_run_summary_total_failed
   filters: {}
   sorts:
     - fieldId: rpt_dq_run_summary_run_started_at
@@ -28,9 +28,9 @@ chartConfig:
     layout:
       xField: rpt_dq_run_summary_run_started_at
       yField:
-        - rpt_dq_run_summary_passed_total_passed
-        - rpt_dq_run_summary_warned_total_warned
-        - rpt_dq_run_summary_failed_total_failed
+        - rpt_dq_run_summary_total_passed
+        - rpt_dq_run_summary_total_warned
+        - rpt_dq_run_summary_total_failed
       showGridX: false
     eChartsConfig:
       yAxis:
@@ -46,7 +46,7 @@ chartConfig:
             xRef:
               field: rpt_dq_run_summary_run_started_at
             yRef:
-              field: rpt_dq_run_summary_passed_total_passed
+              field: rpt_dq_run_summary_total_passed
           yAxisIndex: 0
         - type: line
           color: "#F2A541"
@@ -54,7 +54,7 @@ chartConfig:
             xRef:
               field: rpt_dq_run_summary_run_started_at
             yRef:
-              field: rpt_dq_run_summary_warned_total_warned
+              field: rpt_dq_run_summary_total_warned
           yAxisIndex: 0
         - type: line
           color: "#E4572E"
@@ -62,7 +62,7 @@ chartConfig:
             xRef:
               field: rpt_dq_run_summary_run_started_at
             yRef:
-              field: rpt_dq_run_summary_failed_total_failed
+              field: rpt_dq_run_summary_total_failed
           yAxisIndex: 0
 dashboardSlug: data-quality
 spaceSlug: education
@@ -70,7 +70,7 @@ slug: dq-ts-run-summary-trend
 tableConfig:
   columnOrder:
     - rpt_dq_run_summary_run_started_at
-    - rpt_dq_run_summary_passed_total_passed
-    - rpt_dq_run_summary_warned_total_warned
-    - rpt_dq_run_summary_failed_total_failed
+    - rpt_dq_run_summary_total_passed
+    - rpt_dq_run_summary_total_warned
+    - rpt_dq_run_summary_total_failed
 version: 1

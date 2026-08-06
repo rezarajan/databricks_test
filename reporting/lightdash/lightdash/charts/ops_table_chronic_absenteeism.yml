@@ -12,12 +12,12 @@ metricQuery:
     - dim_district_district_name
     - mart_student_participation_academic_year
   metrics:
-    - mart_student_participation_student_id_enrolled_students
-    - mart_student_participation_is_chronic_absentee_chronic_absentee_count
-    - mart_student_participation_is_chronic_absentee_chronic_absenteeism_rate_pct
+    - mart_student_participation_enrolled_students
+    - mart_student_participation_chronic_absentee_count
+    - mart_student_participation_chronic_absenteeism_rate_pct
   filters: {}
   sorts:
-    - fieldId: mart_student_participation_is_chronic_absentee_chronic_absenteeism_rate_pct
+    - fieldId: mart_student_participation_chronic_absenteeism_rate_pct
       descending: true
   limit: 500
   metricOverrides: {}
@@ -43,7 +43,7 @@ tableConfig:
   columnOrder:
     - dim_district_district_name
     - mart_student_participation_academic_year
-    - mart_student_participation_student_id_enrolled_students
-    - mart_student_participation_is_chronic_absentee_chronic_absentee_count
-    - mart_student_participation_is_chronic_absentee_chronic_absenteeism_rate_pct
+    - mart_student_participation_enrolled_students
+    - mart_student_participation_chronic_absentee_count
+    - mart_student_participation_chronic_absenteeism_rate_pct
 version: 1
