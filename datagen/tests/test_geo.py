@@ -120,8 +120,11 @@ def test_rural_and_prestige_bands_widen_the_tail_vs_default():
 
 def test_point_on_land_true_for_known_land_points():
     # Port of Spain and Scarborough (Tobago capital) town centres.
+    # (11.18, -60.74) -- the old hand-drawn-polygon test point -- is
+    # actually in Rockly Bay per the REAL coastline; use a genuine
+    # Scarborough land point instead.
     assert geo.point_on_land(10.66, -61.52)
-    assert geo.point_on_land(11.18, -60.74)
+    assert geo.point_on_land(11.181, -60.745)
 
 
 def test_point_on_land_false_for_known_sea_points():

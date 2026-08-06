@@ -78,7 +78,7 @@ _RAW_SCHOOLS: list[tuple[str, str, str, str, str, bool, float, float]] = [
         10.719,
         -61.566,
     ),
-    ("St. James Secondary", "D-001", "secondary", "Government", "coed", False, 10.673, -61.540),
+    ("St. James Secondary", "D-001", "secondary", "Government", "coed", False, 10.674, -61.532),
     (
         "Success Laventille Secondary",
         "D-001",

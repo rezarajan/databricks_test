@@ -5,6 +5,7 @@ description = "Seeded, deterministic operational data generator for the SIS sour
 requires-python = ">=3.12"
 dependencies = [
     "psycopg[binary]>=3.2,<4.0",
+    "shapely==2.0.6",
 ]
 
 [project.scripts]

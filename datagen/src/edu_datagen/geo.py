@@ -77,86 +77,51 @@ def in_tt_bounds(lat: float, lon: float) -> bool:
     return TT_LAT_MIN <= lat <= TT_LAT_MAX and TT_LON_MIN <= lon <= TT_LON_MAX
 
 
-# --- Coarse land polygons (Trinidad, Tobago) ----------------------------
+# --- Land mask: REAL T&T coastline (geoBoundaries TTO ADM0) --------------
 #
-# Student homes must land on land, not in the sea -- coastal schools were
-# producing heatmap cells offshore. These are hand-drawn, deliberately
-# coarse (lat, lon) coastline outlines: slightly conservative (i.e. cutting
-# inside the true coastline here and there) is fine, the only hard
-# requirement is that nothing in the sea tests as "on land". Three vertices
-# in each list carry a small local bump (see the trailing comments) so that
-# every one of the 75 real school coordinates in `tt_schools.py` (after
-# jitter) tests on-land -- verified by
-# `test_tt_schools.test_every_school_lands_on_land`. Widen locally if new
-# schools are added and fail that test; never move a school to fit the
-# polygon.
-TRINIDAD_POLYGON: list[tuple[float, float]] = [
-    (10.84, -60.92),
-    (10.8366, -60.941),  # local bump: covers Toco Secondary / Toco RC Primary
-    (10.79, -61.10),
-    (10.77, -61.30),
-    (10.75, -61.50),
-    (10.69, -61.66),
-    (10.65, -61.60),
-    (10.66, -61.52),
-    (10.6588, -61.5218),  # local bump: covers Tranquillity Government Primary
-    (10.57, -61.47),
-    (10.42, -61.48),
-    (10.32, -61.474),
-    # San Fernando waterfront reaches ~-61.478 (King's Wharf); the earlier
-    # -61.47 vertex clipped ~60 m of real city and pushed two coastal cell
-    # means "offshore" in the on-land proof (they are on land in reality).
-    (10.28, -61.478),
-    (10.25, -61.62),
-    (10.18, -61.68),
-    (10.07, -61.90),
-    (10.05, -61.85),
-    (10.06, -61.65),
-    (10.08, -61.27),
-    (10.14, -61.02),
-    (10.29, -61.00),
-    (10.50, -61.03),
-    (10.68, -61.03),
-]
+# The first land fix used hand-drawn ~20-vertex polygons; the dashboard
+# still showed points "in the ocean" where those outlines diverged from the
+# real coastline. This revision uses the AUTHORITATIVE national boundary --
+# geoBoundaries gbOpen TTO ADM0 (OSM-derived, 5 polygons / ~12.3k vertices,
+# CC-BY: www.geoboundaries.org), shipped with the package at
+# data/tto_adm0.geojson -- via shapely:
+#
+#   point_on_land(lat, lon)        strict containment in the real polygon;
+#                                  used by tests + downstream verification.
+#   point_on_land_inner(lat, lon)  the same polygon shrunk ~220 m inland
+#                                  (buffer(-0.002 deg)); used for HOME
+#                                  SAMPLING, so cell means / aggregates
+#                                  derived from homes stay comfortably on
+#                                  land even at the shoreline.
+#
+# Prepared geometries make the containment tests O(log n)-ish and fast
+# enough for rejection sampling across 20k students.
 
-TOBAGO_POLYGON: list[tuple[float, float]] = [
-    (11.15, -60.84),
-    (11.20, -60.85),
-    (11.25, -60.78),
-    (11.32, -60.62),
-    (11.36, -60.52),
-    (11.33, -60.49),
-    (11.26, -60.58),
-    (11.2503, -60.5802),  # local bump: covers Roxborough Anglican Primary
-    (11.18, -60.72),
-    (11.14, -60.80),
-]
+import json as _json
+from importlib.resources import files as _files
 
+from shapely.geometry import Point as _Point
+from shapely.geometry import shape as _shape
+from shapely.prepared import prep as _prep
 
-def _point_in_polygon(lat: float, lon: float, polygon: list[tuple[float, float]]) -> bool:
-    """Standard ray-casting point-in-polygon test (PNPOLY), applied with
-    (lat, lon) in place of the usual (x, y) -- consistent throughout, so the
-    substitution doesn't affect correctness."""
-    n = len(polygon)
-    inside = False
-    j = n - 1
-    for i in range(n):
-        lat_i, lon_i = polygon[i]
-        lat_j, lon_j = polygon[j]
-        if ((lon_i > lon) != (lon_j > lon)) and (
-            lat < (lat_j - lat_i) * (lon - lon_i) / (lon_j - lon_i) + lat_i
-        ):
-            inside = not inside
-        j = i
-    return inside
+_LAND = _shape(
+    _json.loads(_files("edu_datagen").joinpath("data/tto_adm0.geojson").read_text())[
+        "features"
+    ][0]["geometry"]
+)
+_LAND_INNER = _LAND.buffer(-0.002)  # ~220 m inland at T&T's latitude
+_LAND_PREPARED = _prep(_LAND)
+_LAND_INNER_PREPARED = _prep(_LAND_INNER)
 
 
 def point_on_land(lat: float, lon: float) -> bool:
-    """True if (lat, lon) falls inside the coarse Trinidad or Tobago land
-    polygon. Used to reject student-home draws that land in the sea."""
-    return _point_in_polygon(lat, lon, TRINIDAD_POLYGON) or _point_in_polygon(
-        lat, lon, TOBAGO_POLYGON
-    )
+    """True iff (lat, lon) is inside the real T&T land polygon."""
+    return _LAND_PREPARED.contains(_Point(lon, lat))
+
+
+def point_on_land_inner(lat: float, lon: float) -> bool:
+    """True iff (lat, lon) is on land AND at least ~220 m from the coast."""
+    return _LAND_INNER_PREPARED.contains(_Point(lon, lat))
 
 
 # --- School coordinate jitter (seed-independent, stable per school) ----
@@ -285,7 +250,7 @@ def sample_home_coords(
         distance_km = rng.uniform(band[0], band[1])
         bearing = _draw_bearing(rng, school_name)
         lat, lon = _project(school_lat, school_lon, distance_km, bearing)
-        if point_on_land(lat, lon):
+        if point_on_land_inner(lat, lon):
             return round(lat, 6), round(lon, 6)
 
     # Extremely unlikely to be reached (coastal bands are wide relative to
@@ -298,7 +263,12 @@ def sample_home_coords(
         distance_km = rng.uniform(band[0], band[1]) * shrink_factor
         bearing = _draw_bearing(rng, school_name)
         lat, lon = _project(school_lat, school_lon, distance_km, bearing)
-        if point_on_land(lat, lon):
+        if point_on_land_inner(lat, lon):
             return round(lat, 6), round(lon, 6)
 
-    return round(school_lat, 6), round(school_lon, 6)  # pragma: no cover
+    # Terminal fallback: the school's own coordinate. Guaranteed strictly on
+    # land (test_tt_schools.test_every_school_lands_on_land vs the REAL
+    # polygon), though possibly within the 220 m shore margin -- acceptable
+    # for the handful of shoreline schools where the inner mask is
+    # unreachable at small distances.
+    return round(school_lat, 6), round(school_lon, 6)
