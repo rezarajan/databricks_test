@@ -248,7 +248,9 @@ Lakebase schema `admissions`, replicated by its own CDF into
 |---|---|---|
 | `dim_child` | child | birth-year/age-band only (no DOB, no name) |
 | `dim_guardian` | guardian | non-PII guardian attributes only |
-| `dim_admission_school` | school (admissions domain) | school/ECCE-centre attributes |
+| `dim_admission_school` | school (admissions domain) | supertype: all school/ECCE-centre attributes (type-specific columns NULL for the other type) |
+| `dim_primary_school` | primary school | subtype of `dim_admission_school`: no `ecce_code`; `sea_code` enforced not-null + unique; `denominational_board` lives here |
+| `dim_ecce_centre` | ECCE centre | subtype of `dim_admission_school`: no `sea_code`/`denominational_board`; `ecce_code` scoped to where it is meaningful |
 | `fct_application` | application | one row per parent-portal application, PII-free |
 | `agg_admissions_school_year` | school × year | application counts/rates by school and year |
 

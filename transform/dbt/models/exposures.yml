@@ -234,6 +234,8 @@ exposures:
       rollups are already computed in the gold marts below.
     depends_on:
       - ref('dim_admission_school')
+      - ref('dim_primary_school')
+      - ref('dim_ecce_centre')
       - ref('dim_child')
       - ref('dim_guardian')
       - ref('fct_application')

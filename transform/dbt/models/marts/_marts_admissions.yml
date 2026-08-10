@@ -145,6 +145,195 @@ models:
         data_type: timestamp
         data_tests: [not_null]
 
+  - name: dim_primary_school
+    description: >-
+      Subtype of dim_admission_school: PRIMARY schools only (487). Grain --
+      school_id (conformed key, joins fct_application.school_id). Carries
+      only attributes meaningful for primary schools -- no ecce_code
+      (structurally NULL on this type in the supertype) -- and upgrades
+      sea_code to enforced not_null + unique (holds for 487/487 in the
+      export). denominational_board lives here only (Government Assisted
+      board schools are all primary).
+    config:
+      contract:
+        enforced: true
+      meta:
+        owner: education-analytics
+        primary_key: school_id
+    columns:
+      - name: school_id
+        data_type: *string_type
+        description: Primary key; conformed with dim_admission_school.
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('dim_admission_school')
+                field: school_id
+      - name: school_name
+        data_type: *string_type
+        data_tests: [not_null]
+      - name: sea_code
+        data_type: *string_type
+        description: >-
+          SEA (Secondary Entrance Assessment) centre code. Every primary
+          school in the export carries a unique code, so unlike the
+          supertype this is enforced.
+        data_tests: [not_null, unique]
+      - name: education_district
+        data_type: *string_type
+        data_tests: [not_null]
+      - name: authority
+        data_type: *string_type
+        data_tests: [not_null]
+      - name: denominational_board
+        data_type: *string_type
+        description: >-
+          School board/denomination; populated for Government Assisted
+          schools (111 of 487), NULL for fully-Government schools.
+      - name: city
+        data_type: *string_type
+        description: See dim_admission_school.city (source + inferred).
+        data_tests:
+          - not_null:
+              config: {severity: warn}
+      - name: regional_corporation
+        data_type: *string_type
+        description: See dim_admission_school.regional_corporation.
+        data_tests:
+          - not_null:
+              config: {severity: warn}
+      - name: constituency
+        data_type: *string_type
+        description: See dim_admission_school.constituency.
+        data_tests:
+          - not_null:
+              config: {severity: warn}
+      - name: location_inferred
+        data_type: boolean
+        description: Provenance flag inherited from dim_admission_school.
+        data_tests: [not_null]
+      - name: max_intake_capacity
+        data_type: bigint
+        data_tests: [not_null]
+      - name: used_capacity
+        data_type: bigint
+        data_tests: [not_null]
+      - name: enrolled_capacity
+        data_type: bigint
+        data_tests: [not_null]
+      - name: school_longitude
+        data_type: double
+        data_tests:
+          - not_null:
+              config: {severity: warn}
+      - name: school_latitude
+        data_type: double
+        data_tests:
+          - not_null:
+              config: {severity: warn}
+      - name: created_at
+        data_type: timestamp
+        data_tests: [not_null]
+      - name: updated_at
+        data_type: timestamp
+        data_tests: [not_null]
+
+  - name: dim_ecce_centre
+    description: >-
+      Subtype of dim_admission_school: ECCE (Early Childhood Care &
+      Education) centres only (152). Grain -- school_id (conformed key,
+      joins fct_application.school_id). No sea_code / denominational_board
+      columns (structurally absent on this type: 0/152 in the export).
+      Source defects surface here instead of being hidden by the mixed
+      supertype population: 2 centres lack an ecce_code and one code is
+      shared by two centres -- both warn.
+    config:
+      contract:
+        enforced: true
+      meta:
+        owner: education-analytics
+        primary_key: school_id
+    columns:
+      - name: school_id
+        data_type: *string_type
+        description: Primary key; conformed with dim_admission_school.
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('dim_admission_school')
+                field: school_id
+      - name: school_name
+        data_type: *string_type
+        data_tests: [not_null]
+      - name: ecce_code
+        data_type: *string_type
+        description: >-
+          Ministry-assigned ECCE centre code. Source defects (warn): 2
+          centres lack a code; one code value is shared by two centres
+          (149 distinct across 150 populated).
+        data_tests:
+          - not_null:
+              config: {severity: warn}
+          - unique:
+              config: {severity: warn}
+      - name: education_district
+        data_type: *string_type
+        data_tests: [not_null]
+      - name: authority
+        data_type: *string_type
+        data_tests: [not_null]
+      - name: city
+        data_type: *string_type
+        description: See dim_admission_school.city (source + inferred).
+        data_tests:
+          - not_null:
+              config: {severity: warn}
+      - name: regional_corporation
+        data_type: *string_type
+        description: See dim_admission_school.regional_corporation.
+        data_tests:
+          - not_null:
+              config: {severity: warn}
+      - name: constituency
+        data_type: *string_type
+        description: See dim_admission_school.constituency.
+        data_tests:
+          - not_null:
+              config: {severity: warn}
+      - name: location_inferred
+        data_type: boolean
+        description: Provenance flag inherited from dim_admission_school.
+        data_tests: [not_null]
+      - name: max_intake_capacity
+        data_type: bigint
+        data_tests: [not_null]
+      - name: used_capacity
+        data_type: bigint
+        data_tests: [not_null]
+      - name: enrolled_capacity
+        data_type: bigint
+        data_tests: [not_null]
+      - name: school_longitude
+        data_type: double
+        data_tests:
+          - not_null:
+              config: {severity: warn}
+      - name: school_latitude
+        data_type: double
+        data_tests:
+          - not_null:
+              config: {severity: warn}
+      - name: created_at
+        data_type: timestamp
+        data_tests: [not_null]
+      - name: updated_at
+        data_type: timestamp
+        data_tests: [not_null]
+
   - name: dim_child
     description: >-
       One row per child. Grain -- child_id. PII-FREE BY CONSTRUCTION: no
