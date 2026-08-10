@@ -8,7 +8,7 @@
 
 with source as (
 
-    {{ bronze_source('dq_injected_defects', loaded_at_column='injected_at') }}
+    {{ bronze_source('dq_injected_defects') }}
 
 )
 

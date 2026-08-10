@@ -1,5 +1,3 @@
-{{ config(enabled=(target.type == 'databricks')) }}
-
 {#
   DATABRICKS-ONLY (docs/analytics-catalog.md §7, dashboard 10 "Live
   Operations"). Reads Lakebase CDF history directly (models/staging/

@@ -1,21 +1,30 @@
 version: 2
 
-# Superset dashboards, per platform/contracts/platform-contract.md (Superset
-# is reachable at http://localhost:8088 locally / Azure Container Apps on
-# Azure). URLs are the in-app dashboard permalinks assigned by
-# reporting/superset/import_assets.py; kept stable via the exported asset
-# YAML (asset UUIDs), not hand-configured in the Superset UI.
+# Live BI layer: 11 Databricks AI/BI Lakeview dashboards, deployed as
+# `databricks_dashboard` resources via tofu into `/Shared/edu-dashboards`
+# (reporting/databricks/, infra/azure/envs/dev/) -- serialized dataset/layout
+# JSON checked in at reporting/databricks/dashboards/*.serialized.json, one
+# file per dashboard, imported by tofu apply (never hand-configured in the
+# Lakeview UI). URLs below are the `https://<databricks_workspace_url>/
+# dashboardsv3/<slug>` convention, `<slug>` matching each dashboard's
+# `*.serialized.json` basename. Superset and Lightdash (the two earlier
+# viz-layer bake-off candidates) were both retired -- their assets/configs
+# are deleted from the repo; every dashboard now reads Unity Catalog
+# directly with per-viewer row filters (macros/row_filters.sql), and no
+# metric math is defined in any dashboard itself -- all rollups are already
+# computed in the gold marts each exposure below depends_on.
 
 exposures:
   - name: executive_overview
     label: Executive Overview
     type: dashboard
     maturity: medium
-    url: http://localhost:8088/superset/dashboard/executive-overview/
+    url: https://<databricks_workspace_url>/dashboardsv3/executive
     description: >-
       National attendance, enrolment, and assessment performance with trend
       indicators, for platform leadership. Queries governed gold marts only
       -- no metric math is defined in the dashboard itself.
+      reporting/databricks/dashboards/executive.serialized.json.
     depends_on:
       - ref('mart_metrics_overall')
       - ref('mart_metrics_attendance_school')
@@ -32,10 +41,11 @@ exposures:
     label: Attendance Operations
     type: dashboard
     maturity: medium
-    url: http://localhost:8088/superset/dashboard/attendance-operations/
+    url: https://<databricks_workspace_url>/dashboardsv3/attendance-operations
     description: >-
       School/district attendance comparisons, attendance by grade/form,
       chronically absent student aggregates, and historical trends.
+      reporting/databricks/dashboards/attendance-operations.serialized.json.
     depends_on:
       - ref('agg_attendance_school_daily')
       - ref('agg_attendance_district_daily')
@@ -53,34 +63,30 @@ exposures:
     label: Data Quality
     type: dashboard
     maturity: medium
-    url: http://localhost:8088/superset/dashboard/data-quality/
+    url: https://<databricks_workspace_url>/dashboardsv3/data-quality
     description: >-
       Failing checks, affected datasets, freshness, and injected-vs-found
       defect reconciliation, sourced from dq.dq_source_defect_summary and the
       quality/ loader's dq.check_results / dq.asset_freshness tables.
+      reporting/databricks/dashboards/data-quality.serialized.json.
     depends_on:
       - ref('dq_source_defect_summary')
-      - source('bronze', 'dq_injected_defects')
+      - source('bronze_lb', 'lb_dq_injected_defects_history')
     owner:
       name: Education Analytics
       email: education-analytics@example.com
     meta:
       owner: education-analytics
 
-  # Lightdash dashboard suite (docs/analytics-catalog.md §6), content-as-code
-  # in reporting/lightdash/lightdash/{charts,dashboards}/*.yml. URL resolves
-  # to the live Container App FQDN (`tofu output lightdash_fqdn`,
-  # infra/azure/envs/dev/outputs.tf) -- see reporting/lightdash/README.md.
-
   - name: intervention_impact
     label: Intervention Impact
     type: dashboard
     maturity: medium
-    url: https://<lightdash_fqdn>/projects/education/dashboards/intervention-impact
+    url: https://<databricks_workspace_url>/dashboardsv3/intervention-impact
     description: >-
       Pre/post/control diff-in-differences showcase: treated-school count,
       attendance/assessment uplift curves per programme, and a school-profile
-      x period detail table. Dashboard 7 (docs/analytics-catalog.md §6).
+      x period detail table. reporting/databricks/dashboards/intervention-impact.serialized.json.
     depends_on:
       - ref('mart_intervention_impact')
     owner:
@@ -93,11 +99,11 @@ exposures:
     label: District Operations
     type: dashboard
     maturity: medium
-    url: https://<lightdash_fqdn>/projects/education/dashboards/district-operations
+    url: https://<databricks_workspace_url>/dashboardsv3/district-operations
     description: >-
       District Supervisor persona (RLS-scoped): district KPI row, school
       leaderboard within the district, daily attendance trend, and a
-      chronic-absenteeism table. Dashboard 2 (docs/analytics-catalog.md §6).
+      chronic-absenteeism table. reporting/databricks/dashboards/district-operations.serialized.json.
     depends_on:
       - ref('mart_metrics_attendance_district')
       - ref('mart_metrics_attendance_school')
@@ -112,11 +118,11 @@ exposures:
     label: School Deep-Dive
     type: dashboard
     maturity: medium
-    url: https://<lightdash_fqdn>/projects/education/dashboards/school-deep-dive
+    url: https://<databricks_workspace_url>/dashboardsv3/school-deep-dive
     description: >-
       Supervisor/Principal persona (RLS-scoped): school KPIs, grade
       breakdown, gender split, and daily trend vs. district average.
-      Dashboard 3 (docs/analytics-catalog.md §6).
+      reporting/databricks/dashboards/school-deep-dive.serialized.json.
     depends_on:
       - ref('mart_metrics_attendance_school')
       - ref('mart_attendance_gender')
@@ -132,12 +138,12 @@ exposures:
     label: Student Watchlist
     type: dashboard
     maturity: medium
-    url: https://<lightdash_fqdn>/projects/education/dashboards/student-watchlist
+    url: https://<databricks_workspace_url>/dashboardsv3/student-watchlist
     description: >-
       Admin/Supervisor/Principal persona (RLS-scoped, student grain): days
       absent, attendance %, latest assessment score, and risk_band per
-      student. Dashboard 4 (docs/analytics-catalog.md §6) -- the "drill to
-      student" archetype.
+      student -- the "drill to student" archetype.
+      reporting/databricks/dashboards/student-watchlist.serialized.json.
     depends_on:
       - ref('mart_student_watchlist')
     owner:
@@ -150,12 +156,12 @@ exposures:
     label: Gender Equity
     type: dashboard
     maturity: medium
-    url: https://<lightdash_fqdn>/projects/education/dashboards/gender-equity
+    url: https://<databricks_workspace_url>/dashboardsv3/gender-equity
     description: >-
       Admin/Supervisor persona: national + district gender-gap KPIs (F-M
       attendance and score), M/F attendance + score by district (grouped
-      bars), and school-grain M/F cohort comparison. Dashboard 5
-      (docs/analytics-catalog.md §6).
+      bars), and school-grain M/F cohort comparison.
+      reporting/databricks/dashboards/gender-equity.serialized.json.
     depends_on:
       - ref('mart_metrics_overall')
       - ref('mart_metrics_attendance_district')
@@ -171,12 +177,12 @@ exposures:
     label: School Performance League
     type: dashboard
     maturity: medium
-    url: https://<lightdash_fqdn>/projects/education/dashboards/performance-league
+    url: https://<databricks_workspace_url>/dashboardsv3/performance-league
     description: >-
       Admin persona (+ a published subset public via pub_school_annual):
       national top-20 / bottom-10 leaderboards by composite score, and rank
       vs. school_profile scatter -- prestige (thriving) schools visibly top.
-      Dashboard 6 (docs/analytics-catalog.md §6).
+      reporting/databricks/dashboards/performance-league.serialized.json.
     depends_on:
       - ref('mart_school_rankings')
     owner:
@@ -199,17 +205,39 @@ exposures:
       SQL queries gold marts only, so Unity Catalog row filters + H3-cell
       k-suppression hold for every viewer.
       reporting/databricks/dashboards/school-access-map.serialized.json.
-      NOTE: depends_on deliberately omits ref('mart_geo_coverage_cells') /
-      ref('mart_proposed_school_sites') -- both are
-      `config(enabled=target.type=='databricks')` (H3 built-ins have no
-      Trino equivalent), and an exposure's ref() to a disabled node is a
-      hard `dbt parse` error on `--target local` (same reason
-      live_operations, below, omits its rt_* refs). The underlying models
-      are still gold.mart_geo_coverage_cells / gold.mart_proposed_school_sites
-      (models/marts/_marts.yml).
     depends_on:
       - ref('dim_school')
       - ref('mart_student_school_distance')
+      - ref('mart_geo_coverage_cells')
+      - ref('mart_proposed_school_sites')
+    owner:
+      name: Education Analytics
+      email: education-analytics@example.com
+    meta:
+      owner: education-analytics
+
+  - name: admissions_overview
+    label: Admissions Overview
+    type: dashboard
+    maturity: low
+    url: https://<databricks_workspace_url>/dashboardsv3/admissions-overview
+    description: >-
+      T&T public-school admissions parent-portal showcase (ECCE/primary
+      intake, SEA transfers) -- to come as a Databricks AI/BI Lakeview
+      dashboard, same delivery pattern as `school_access_map`. Planned
+      content: applications-by-status and capacity-utilization by school x
+      education_district (agg_admissions_school_year), an application
+      funnel (fct_application), and a child/guardian demographic-mix panel
+      built ONLY from the PII-free dim_child/dim_guardian (never raw
+      date_of_birth/ethnicity/religion/income_bracket/address -- see
+      macros/pii_guard.sql). No metric math in the dashboard itself; all
+      rollups are already computed in the gold marts below.
+    depends_on:
+      - ref('dim_admission_school')
+      - ref('dim_child')
+      - ref('dim_guardian')
+      - ref('fct_application')
+      - ref('agg_admissions_school_year')
     owner:
       name: Education Analytics
       email: education-analytics@example.com
@@ -220,21 +248,17 @@ exposures:
     label: Live Operations
     type: dashboard
     maturity: low
-    url: https://<lightdash_fqdn>/projects/education/dashboards/live-operations
+    url: https://<databricks_workspace_url>/dashboardsv3/live-operations
     description: >-
       Admin/Supervisor persona: today's attendance-capture % by school and
       enrollment changes today by district, read live off Lakebase CDF
-      (minutes-fresh, Databricks-only -- see models/rt/*.sql). Dashboard 10
-      (docs/analytics-catalog.md §6/§7). NOTE: depends_on deliberately omits
-      ref('rt_attendance_today')/ref('rt_enrollment_changes_today') -- both
-      models are `config(enabled=target.type=='databricks')`, and an
-      exposure's `ref()` to a disabled node is a hard `dbt parse` error
-      (unlike a model-to-model ref, which just cascades the disable). The
-      underlying models are still gold.rt_attendance_today /
-      gold.rt_enrollment_changes_today (models/rt/_rt.yml).
+      (minutes-fresh -- see models/rt/*.sql).
+      reporting/databricks/dashboards/live-operations.serialized.json.
     depends_on:
       - ref('mart_metrics_attendance_school')
       - ref('dim_district')
+      - ref('rt_attendance_today')
+      - ref('rt_enrollment_changes_today')
     owner:
       name: Education Analytics
       email: education-analytics@example.com

@@ -1,17 +1,16 @@
 {#
   Row-level security (docs/analytics-catalog.md §1 "Enforcement", provable
-  at the warehouse layer -- Databricks/Unity Catalog ONLY). Two SQL row-
-  filter UDFs are created once per `dbt build`/`dbt run` invocation
-  (on-run-start, dbt_project.yml) in `{{ target.catalog }}.gold`, then
-  individual scoped gold marts attach them via a per-model `post-hook`
-  config (see `apply_district_row_filter()` / `apply_school_row_filter()`
-  below, wired in `models/marts/_marts.yml`'s `config:` blocks).
+  at the warehouse layer -- Databricks/Unity Catalog). Two SQL row-filter
+  UDFs are created once per `dbt build`/`dbt run` invocation (on-run-start,
+  dbt_project.yml) in `{{ target.catalog }}.gold`, then individual scoped
+  gold marts attach them via a per-model `post-hook` config (see
+  `apply_district_row_filter()` / `apply_school_row_filter()` below, wired
+  in `models/marts/_marts.yml`'s `config:` blocks).
 
-  Every macro here is guarded on `target.type == 'databricks'` and renders a
-  harmless `select 1` on every other target, so the exact same
-  dbt_project.yml / _marts.yml configs work unchanged on `--target local`
-  (Trino) -- local dev never runs UC row filters (Trino/Iceberg has no
-  equivalent primitive) and must stay fully functional without them.
+  Unconditional (Databricks is the project's only target as of the
+  local-kind-stack retirement -- these macros used to guard on
+  `target.type == 'databricks'` and render a harmless `select 1` on Trino;
+  see git history if a non-Databricks target is ever reintroduced).
 
   Scope model: `{{ target.catalog }}.gold.access_scope` (seeds/access_scope.csv)
   maps `principal` (Databricks current_user()) -> `scope_type`
@@ -29,19 +28,14 @@
   (IF NOT EXISTS); the seed load then supplies/refreshes the actual rows.
 #}
 {% macro ensure_access_scope_table() %}
-{%- if target.type == 'databricks' -%}
 create table if not exists {{ target.catalog }}.gold.access_scope (
     principal   string,
     scope_type  string,
     scope_value string
 )
-{%- else -%}
-select 1
-{%- endif -%}
 {% endmacro %}
 
 {% macro create_district_row_filter_udf() %}
-{%- if target.type == 'databricks' -%}
 create or replace function {{ target.catalog }}.gold.district_row_filter(district_name string)
 return
     is_account_group_member('edu-admins')
@@ -52,9 +46,6 @@ return
           and s.scope_type = 'district'
           and s.scope_value = district_name
     )
-{%- else -%}
-select 1
-{%- endif -%}
 {% endmacro %}
 
 {#
@@ -64,7 +55,6 @@ select 1
   has a `school` scope row, satisfied by the second).
 #}
 {% macro create_school_row_filter_udf() %}
-{%- if target.type == 'databricks' -%}
 create or replace function {{ target.catalog }}.gold.school_row_filter(district_name string, school_name string)
 return
     is_account_group_member('edu-admins')
@@ -82,26 +72,15 @@ return
           and s.scope_type = 'school'
           and s.scope_value = school_name
     )
-{%- else -%}
-select 1
-{%- endif -%}
 {% endmacro %}
 
 {# Post-hook for district-grain scoped marts (agg_attendance_district_daily,
    mart_metrics_attendance_district, mart_attendance_gender_district). #}
 {% macro apply_district_row_filter() %}
-{%- if target.type == 'databricks' -%}
 alter table {{ this }} set row filter {{ target.catalog }}.gold.district_row_filter on (district_name)
-{%- else -%}
-select 1
-{%- endif -%}
 {% endmacro %}
 
 {# Post-hook for school/student-grain scoped marts. #}
 {% macro apply_school_row_filter() %}
-{%- if target.type == 'databricks' -%}
 alter table {{ this }} set row filter {{ target.catalog }}.gold.school_row_filter on (district_name, school_name)
-{%- else -%}
-select 1
-{%- endif -%}
 {% endmacro %}

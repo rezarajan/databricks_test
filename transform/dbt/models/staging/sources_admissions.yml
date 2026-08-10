@@ -1,0 +1,854 @@
+version: 2
+
+# Admissions domain bronze source (Trinidad & Tobago public-school admissions
+# parent portal -- ECCE/primary intake, SEA transfers). Same landing shape as
+# models/staging/sources_lakebase.yml (Lakebase CDF history tables under a
+# database-per-domain UC schema), just a SEPARATE schema (bronze_adm, not
+# bronze_lb) because it is a distinct real-CSV-sourced bulk load, not the
+# sis.* synthetic datagen domain. See macros/bronze_source.sql's header
+# comment for the full envelope-mapping rationale (identical mechanism,
+# `source_name='bronze_adm'` / `pg_schema='admissions'` overrides).
+#
+# `lb_schools_history` mirrors sis-style reference data (639 T&T schools/ECCE
+# centres); `lb_parent_portal_history` is a WIDE, application-grain
+# denormalized join of 4 operational entities (applications/children/
+# guardians/geodata) by column prefix -- exactly as exported from the
+# operational Postgres schema, never re-normalized before bronze (source
+# fidelity, per CLAUDE.md's "Bronze preserves source fidelity" rule). ~110 of
+# its 171 columns are direct identifiers or medical/behavioral case-history
+# fields that were deliberately redacted (NULLed) before export -- they are
+# still declared and described here (and carried through stg_adm__children/
+# stg_adm__guardians) for schema parity with the operational system, per
+# CLAUDE.md's "never silently drop/fix data before silver" rule; NONE of them
+# are selected into any gold model (models/marts/_marts_admissions.yml), and
+# macros/pii_guard.sql's on-run-end check fails the build if one ever is.
+#
+# Freshness: manual bulk CSV loads (not a streaming/operational feed like
+# sis.*), so freshness is intentionally OMITTED (`freshness: null`) on both
+# tables rather than configured against a SLA that doesn't apply.
+
+sources:
+  - name: bronze_adm
+    description: >-
+      Lakebase CDF history tables for the admissions domain
+      (infra/azure/envs/dev/lakebase.tf-equivalent for schema `admissions`).
+      Every insert/update/delete on the source Postgres tables lands as a
+      discrete row with five system columns (_pg_change_type, _pg_lsn,
+      _pg_xid, _timestamp, _sort_by) -- see the envelope mapping in
+      macros/bronze_source.sql. Databricks-only.
+    database: lakehouse
+    schema: bronze_adm
+    loader: lakebase-cdf
+    meta:
+      owner: data-platform
+      domain: admissions
+    loaded_at_field: _timestamp
+    freshness: null # manual bulk CSV loads, not a streaming SLA -- see header comment above
+
+    tables:
+      - name: lb_schools_history
+        description: >-
+          Lakebase CDF history of admissions.schools -- 639 T&T public ECCE centres
+          and primary schools (education_district, type, authority, capacities, WKT
+          location). deleted_at is NULL for every row in this export.
+        columns:
+          - name: id
+            description: >-
+              Source surrogate primary key (UUID).
+          - name: sea_code
+            description: >-
+              Ministry-assigned SEA (Secondary Entrance Assessment) centre code; NULL
+              for ECCE-only centres.
+          - name: name
+            description: >-
+              School/centre display name.
+          - name: education_district
+            description: >-
+              One of the 8 Trinidad & Tobago education districts: Caroni, North
+              Eastern, Port of Spain, South Eastern, St. George East, St. Patrick,
+              Tobago, Victoria.
+          - name: type
+            description: >-
+              One of ecce (Early Childhood Care & Education centre) / primary.
+          - name: authority
+            description: >-
+              One of Government, Government (Special), Government Assisted.
+          - name: denominational_board
+            description: >-
+              School board/denomination, populated for Government Assisted schools.
+          - name: telephone_number
+            description: >-
+              Institutional contact telephone number. Organisational contact detail,
+              not personal PII, but excluded from gold (dim_admission_school carries
+              no contact columns by design).
+          - name: email
+            description: >-
+              Institutional contact email address. Same handling as telephone_number.
+          - name: address
+            description: >-
+              Free-text institutional street address.
+          - name: building_number
+            description: >-
+              Building/lot number component of the institutional address.
+          - name: street_name
+            description: >-
+              Street name component of the institutional address.
+          - name: city
+            description: >-
+              City/town component of the institutional address.
+          - name: postal_code
+            description: >-
+              Postal code component of the institutional address.
+          - name: regional_corporation
+            description: >-
+              Local government regional corporation/borough the school falls under.
+          - name: constituency
+            description: >-
+              Political constituency the school falls under.
+          - name: max_intake_capacity
+            description: >-
+              Ministry-set maximum NEW-intake capacity for the current admissions
+              cycle.
+          - name: used_capacity
+            description: >-
+              Intake capacity already consumed by admitted/enrolled applicants this
+              cycle.
+          - name: created_at
+            description: >-
+              Source row creation timestamp.
+          - name: updated_at
+            description: >-
+              Source row last-update timestamp.
+          - name: deleted_at
+            description: >-
+              Soft-delete timestamp; NULL for every row in this export (no schools
+              have been deleted).
+          - name: enrolled_capacity
+            description: >-
+              Total enrolled capacity (current-year headcount ceiling), distinct from
+              max_intake_capacity (new-intake only).
+          - name: coordinates
+            description: >-
+              WKT POINT(longitude latitude) of the school's physical location.
+              Institutional fact, NOT personal PII -- parsed into
+              school_longitude/school_latitude in stg_adm__schools.
+          - name: ecce_code
+            description: >-
+              Ministry-assigned ECCE centre code; NULL for primary-only schools.
+          - name: _pg_change_type
+            description: >-
+              One of insert / update_preimage / update_postimage / delete.
+          - name: _pg_lsn
+            description: >-
+              Raw Postgres LSN of the change.
+          - name: _pg_xid
+            description: >-
+              Postgres transaction id.
+          - name: _timestamp
+            description: >-
+              CDF processing timestamp.
+          - name: _sort_by
+            description: >-
+              Monotonic total-order sort key across all changes (used by
+              macros/cdc.sql's cdc_rank() for "latest state per PK").
+
+      - name: lb_parent_portal_history
+        description: >-
+          Lakebase CDF history of admissions.parent_portal -- a WIDE, APPLICATION-
+          GRAIN denormalized export joining 4 operational entities by column prefix:
+          applications_ (111,978 rows), children_ (27,265 distinct children), users_
+          (25,715 distinct guardians), geodata_ (present on ~55% of rows -- best-
+          effort home geocoding). Referential integrity between the 4 entities is 100%
+          clean in this export. Direct-identifier and medical/behavioral columns were
+          redacted (set to NULL) before export; they are still declared below for
+          schema parity (see this file's header comment) and are TEXT at landing
+          regardless of what their name implies.
+        columns:
+          - name: applications_id
+            description: >-
+              Source surrogate primary key (UUID). Unique per application.
+          - name: applications_year
+            description: >-
+              Admissions cycle year, 2025 or 2026.
+          - name: applications_child_id
+            description: >-
+              FK to children_id (this row's denormalized child).
+          - name: applications_school_id
+            description: >-
+              FK to schools.id -- the school this application is for.
+          - name: applications_guardian_id
+            description: >-
+              FK to users_id -- the guardian who submitted this application.
+          - name: applications_status
+            description: >-
+              One of admitted, enrolled, enrolled_other, enrolled_rescinded,
+              enrolment_revoked, inadmission, pending, pending_amend, rescinded,
+              transfer_cancelled, transfer_denied, transfer_requested, unadmitted.
+          - name: applications_siblings
+            description: >-
+              Operational/administrative field present in the source export; not
+              selected into stg_adm__* models in this phase. Sibling-priority
+              declaration used in ranking.
+          - name: applications_snapshot
+            description: >-
+              Operational/administrative field present in the source export; not
+              selected into stg_adm__* models in this phase. Point-in-time snapshot of
+              the application form content at a given stage.
+          - name: applications_created_at
+            description: >-
+              Source row creation timestamp.
+          - name: applications_updated_at
+            description: >-
+              Source row last-update timestamp.
+          - name: applications_deleted_at
+            description: >-
+              Soft-delete timestamp; NULL while the application is active.
+          - name: applications_phase
+            description: >-
+              Operational/administrative field present in the source export; not
+              selected into stg_adm__* models in this phase. Intake phase/round the
+              application was processed in.
+          - name: applications_active
+            description: >-
+              Boolean-ish text ('True'/'False') -- whether this is the applicant's
+              currently active application (a child may have prior inactive ones).
+          - name: applications_rank
+            description: >-
+              School-choice rank, 1-5; nullable (not every application carries a
+              ranked choice).
+          - name: applications_transfer_from_id
+            description: >-
+              Operational/administrative field present in the source export; not
+              selected into stg_adm__* models in this phase. FK to a prior
+              applications_id when status is one of the transfer_* values.
+          - name: applications_denial_reason
+            description: >-
+              Operational/administrative field present in the source export; not
+              selected into stg_adm__* models in this phase. Ministry-recorded reason
+              code when status is unadmitted/denied.
+          - name: applications_denial_comment
+            description: >-
+              Operational/administrative field present in the source export; not
+              selected into stg_adm__* models in this phase. Free-text elaboration of
+              applications_denial_reason.
+          - name: applications_repeated
+            description: >-
+              Number of times (0-4) this application/grade has been repeated.
+          - name: applications_application_note
+            description: >-
+              Operational/administrative field present in the source export; not
+              selected into stg_adm__* models in this phase. Free-text caseworker
+              note.
+          - name: applications_school_level
+            description: >-
+              One of ecce, primary.
+          - name: applications_special_interests
+            description: >-
+              Operational/administrative field present in the source export; not
+              selected into stg_adm__* models in this phase. Parent-declared special
+              interests/programmes requested.
+          - name: applications_has_volunteer_experience
+            description: >-
+              Operational/administrative field present in the source export; not
+              selected into stg_adm__* models in this phase. Guardian volunteer-
+              experience flag (relevant to some ECCE intake criteria).
+          - name: applications_volunteer_days
+            description: >-
+              Operational/administrative field present in the source export; not
+              selected into stg_adm__* models in this phase. Guardian volunteer-days
+              count.
+          - name: applications_apply_reason
+            description: >-
+              Operational/administrative field present in the source export; not
+              selected into stg_adm__* models in this phase. Free-text reason for
+              applying to this school.
+          - name: applications_ecce_beliefs
+            description: >-
+              Operational/administrative field present in the source export; not
+              selected into stg_adm__* models in this phase. ECCE-specific parental-
+              beliefs/preferences questionnaire field.
+          - name: applications_parental_involvement
+            description: >-
+              Operational/administrative field present in the source export; not
+              selected into stg_adm__* models in this phase. Parental-involvement
+              questionnaire field.
+          - name: applications_operations_consent
+            description: >-
+              Operational/administrative field present in the source export; not
+              selected into stg_adm__* models in this phase. Consent-to-operations
+              checkbox (e.g. data-processing consent).
+          - name: children_id
+            description: >-
+              Source surrogate primary key (UUID). One child may have multiple
+              applications rows in this denormalized export; grain is resolved to one
+              row per child in stg_adm__children.
+          - name: children_guardian_id
+            description: >-
+              FK to users_id -- the child's primary guardian.
+          - name: children_first_name
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: children_last_name
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: children_other_name
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: children_profile_photo
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: children_sex
+            description: >-
+              Child's sex.
+          - name: children_student_email
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: children_temp_email_password
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: children_religion
+            description: >-
+              Child's declared religion. Sensitive attribute -- aggregate-only
+              downstream, never surfaced at row grain in gold.
+          - name: children_date_of_birth
+            description: >-
+              **PII.** Child's date of birth, verbatim from source. Admin-only (silver
+              schema grant); gold carries only derived birth_year/age_band
+              (dim_child), never the raw date.
+          - name: children_birth_certificate_pin
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: children_birth_certificate_attachment
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: children_residency
+            description: >-
+              One of tt_national, non_national, venezuelan_migrant.
+          - name: children_nationality
+            description: >-
+              Child's declared nationality.
+          - name: children_immunisation_status
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_immunisation_attachment
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: children_vaccines
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_ecce
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_ecce_name
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_ecce_address
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_relationship_to_child
+            description: >-
+              The guardian's declared relationship to this child (e.g. parent/legal
+              guardian).
+          - name: children_school_level
+            description: >-
+              One of ecce, primary.
+          - name: children_amendments
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_deleted_at
+            description: >-
+              Soft-delete timestamp; NULL while the child record is active.
+          - name: children_created_at
+            description: >-
+              Source row creation timestamp.
+          - name: children_updated_at
+            description: >-
+              Source row last-update timestamp.
+          - name: children_legal_guardian_attachment
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: children_place_of_birth
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_country_of_birth
+            description: >-
+              Child's country of birth.
+          - name: children_childcare
+            description: >-
+              One of babysitter, daycare, relative -- pre-enrolment childcare
+              arrangement.
+          - name: children_previous_ecce
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_why_removed
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_primary_language
+            description: >-
+              Child's primary language spoken at home.
+          - name: children_primary_language_specified
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_who_disciplines
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_how_disciplined
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_centre_discipline
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_blood_type
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_type_of_birth
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_walked_at
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_talked_at
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_toilet_training_at
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_toilet_trained
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_indicates_toilet
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_diarrhoea
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_diarrhoea_frequency
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_constipation
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_constipation_frequency
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_bowel_time
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_significant_medical_condition
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_allergies_medical_list
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_other_medical_list
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_on_insulin
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_on_medication
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_medication_type
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_medication_frequency
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_is_screened
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_disability_program_specified
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_last_physical_date
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_ill_behavior
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_physician_name
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_physician_contact
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_clinic
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_medical_release
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_special_needs
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_can_feed_self
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_is_weaned
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_special_diet
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_special_diet_specified
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_nsdsl_cannot_eat_foods
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_nsdsl_cannot_eat_other
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_nsdsl_has_serious_illness
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_nsdsl_serious_illness_names
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_nsdsl_is_vegetarian
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_nsdsl_meal_preference
+            description: >-
+              One of breakfast, lunch, both, na -- meal preference recorded for NSDSL
+              (National Schools Dietary Services Limited, the state school-meals
+              company).
+          - name: children_good_appetite
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_chews_non_food
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_trouble_chewing
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_naps
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_nap_time
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_previous_group_experience
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_group_experience_reaction
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_interests
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_fears
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_special_family_circumstance
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_special_family_circumstance_details
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_has_parental_status
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_parental_statuses
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_parental_status_remark
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_household
+            description: >-
+              One of both_parents, one_parent, legal_guardian.
+          - name: children_ethnicity
+            description: >-
+              Child's declared ethnicity. Sensitive attribute -- aggregate-only
+              downstream, never surfaced at row grain in gold.
+          - name: children_ethnicity_specified
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_income_bracket
+            description: >-
+              Monthly household income band in TTD: one of 0-1000, 1001-3000,
+              3001-9000, 9001-20000, >20000. Sensitive attribute -- aggregate-only
+              downstream.
+          - name: children_highest_household_education
+            description: >-
+              Highest education level attained within the child's household. Sensitive
+              socio-demographic attribute.
+          - name: children_medical_condition_list
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_disability_types
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: children_disability_programs
+            description: >-
+              **Sensitive (medical/behavioral/case-history).** Redacted at export (all
+              NULL); retained for schema parity with operational dumps.
+          - name: users_id
+            description: >-
+              Source surrogate primary key (UUID). Guardian identity for this
+              application.
+          - name: users_first_name
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: users_last_name
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: users_email
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: users_email_verified_at
+            description: >-
+              Timestamp the guardian's email was verified; NULL if unverified.
+          - name: users_password
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: users_remember_token
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: users_last_login_at
+            description: >-
+              Guardian's last portal login timestamp.
+          - name: users_last_login_ip
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: users_profile_completed
+            description: >-
+              Boolean-ish flag -- whether the guardian's profile is complete.
+          - name: users_physical_street_address
+            description: >-
+              **PII.** Guardian's physical street address, verbatim from source.
+              Admin-only (silver schema grant); never surfaced in gold/pub.
+          - name: users_physical_city
+            description: >-
+              **PII.** Guardian's physical city, verbatim from source. Same handling
+              as physical_street_address.
+          - name: users_postal_code
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: users_postal_street_address
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: users_postal_city
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: users_same_postal
+            description: >-
+              Boolean-ish flag -- whether the postal address is the same as the
+              physical address.
+          - name: users_address_attachment
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: users_authorization_attachment
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: users_authorization_attachment_required
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: users_contact_number
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: users_residency
+            description: >-
+              One of tt_national, non_national, venezuelan_migrant.
+          - name: users_nationality
+            description: >-
+              Guardian's declared nationality.
+          - name: users_personal_identification_number_type
+            description: >-
+              One of national_id, passport, driver_permit, foreign_passport,
+              foreign_driver_permit, migrant_registration_card, non_national_id.
+          - name: users_personal_identification_number
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: users_personal_identification_number_attachment
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: users_ministers_permit
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: users_bypass
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: users_amendments
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: users_created_at
+            description: >-
+              Source row creation timestamp.
+          - name: users_updated_at
+            description: >-
+              Source row last-update timestamp.
+          - name: users_deleted_at
+            description: >-
+              Soft-delete timestamp; NULL while the guardian record is active.
+          - name: users_optional_attachment_required
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: users_optional_attachment
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: users_sex
+            description: >-
+              Guardian's sex.
+          - name: users_education
+            description: >-
+              One of primary, secondary, tertiary -- guardian's highest education
+              level.
+          - name: users_mobile_contact_number
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: users_other_contact_number
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: users_occupation
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: users_employer
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: users_hours_of_employment
+            description: >-
+              **PII (direct identifier).** Redacted at export (all NULL); retained for
+              schema parity with operational dumps.
+          - name: geodata_id
+            description: >-
+              Source surrogate primary key (UUID). Present on ~55% of parent_portal
+              rows (geocoding is optional/best-effort).
+          - name: geodata_user_id
+            description: >-
+              FK to users_id -- the guardian this geocoded address belongs to.
+          - name: geodata_coordinates
+            description: >-
+              **High-sensitivity PII.** WKT POINT(longitude latitude), ~14 decimal
+              places -- the guardian's PRECISE HOME location. Admin-only (silver
+              schema grant); NEVER joinable into gold at user/child grain. Parsed into
+              home_longitude/home_latitude in stg_adm__geodata.
+          - name: geodata_formatted_address
+            description: >-
+              **PII.** Human-readable formatted address corresponding to
+              geodata_coordinates. Same handling as geodata_coordinates.
+          - name: geodata_created_at
+            description: >-
+              Source row creation timestamp.
+          - name: geodata_updated_at
+            description: >-
+              Source row last-update timestamp.
+          - name: _pg_change_type
+            description: >-
+              One of insert / update_preimage / update_postimage / delete.
+          - name: _pg_lsn
+            description: >-
+              Raw Postgres LSN of the change.
+          - name: _pg_xid
+            description: >-
+              Postgres transaction id.
+          - name: _timestamp
+            description: >-
+              CDF processing timestamp.
+          - name: _sort_by
+            description: >-
+              Monotonic total-order sort key across all changes (used by
+              macros/cdc.sql's cdc_rank() for "latest state per PK").

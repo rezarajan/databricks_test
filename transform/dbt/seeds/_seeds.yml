@@ -40,3 +40,46 @@ seeds:
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [principal, scope_type, scope_value]
+
+  - name: pii_registry
+    description: >-
+      Governed catalogue of bare column names that must NEVER appear in a
+      `gold`/`pub` table (macros/pii_guard.sql's `assert_no_pii_leaks()`,
+      run `on-run-end` of every `dbt build`/`dbt run`/`dbt seed`). Landed in
+      `gold` alongside `access_scope` -- same seed-registration pattern,
+      same schema -- purely for consistency of "where governance seeds
+      live"; the guard's own query explicitly excludes this seed's own
+      table (`table_name != 'pii_registry'`) so its 3 harmless column names
+      (column_name/category/note) can never self-trigger. Two categories:
+      `direct_identifier` (names/contacts/national-ID/geolocation/auth
+      fields) and `sensitive_demographic` (ethnicity/religion/income --
+      aggregate-only if ever surfaced). Covers BOTH the sis.* domain (the
+      existing `home_latitude`/`home_longitude` PII columns from
+      `stg_sis__students`) and the admissions domain. `first_name`/
+      `last_name`/`date_of_birth` are registered here (per the admissions
+      redacted-identifier catalogue) even though the pre-existing synthetic
+      sis domain already ships `first_name`/`last_name` on
+      `gold.dim_student`/`gold.mart_student_watchlist` and `date_of_birth` on
+      `gold.dim_student` -- the guard macro documents and hard-codes exactly
+      those table.column pairs as a grandfathered allowlist so the
+      pre-existing sis gold layer keeps building unchanged, while every
+      OTHER occurrence of these column names (including
+      `gold.mart_pii_leak_demo.date_of_birth`, the deliberate leak demo) is
+      still caught.
+    meta:
+      owner: education-analytics
+    config:
+      schema: gold
+    columns:
+      - name: column_name
+        description: Bare column name (case-insensitively matched) that must never appear in gold/pub.
+        data_tests: [not_null, unique]
+      - name: category
+        description: One of direct_identifier, sensitive_demographic.
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['direct_identifier', 'sensitive_demographic']
+      - name: note
+        description: Free-text rationale / domain provenance for this entry.
+        data_tests: [not_null]

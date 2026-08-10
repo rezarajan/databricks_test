@@ -1,0 +1,25 @@
+column_name,category,note
+date_of_birth,direct_identifier,Date of birth. Admissions domain (children_date_of_birth); grandfathered exception for the pre-existing synthetic sis.students date_of_birth already shipped in gold.dim_student -- see macros/pii_guard.sql's documented allowlist.
+date_of_birth_raw,direct_identifier,Raw/unparsed date-of-birth source text (stg_adm__children); never selected into any gold model.
+physical_street_address,direct_identifier,Guardian home street address (admissions domain).
+physical_city,direct_identifier,Guardian home city (admissions domain).
+formatted_address,direct_identifier,Human-readable geocoded home address (admissions domain geodata).
+home_longitude,direct_identifier,Precise home-grain longitude. Covers both domains: sis.students home_longitude and admissions geodata home_longitude.
+home_latitude,direct_identifier,Precise home-grain latitude. Covers both domains -- see home_longitude.
+coordinates_wkt,direct_identifier,Raw WKT home-location point (admissions geodata). Also used non-sensitively for institutional school coordinates in stg_adm__schools; no gold model exposes a column with this exact name for schools though -- dim_admission_school only exposes school_longitude/school_latitude.
+first_name,direct_identifier,Given name. Grandfathered exception for gold.dim_student/gold.mart_student_watchlist (pre-existing synthetic sis domain) -- see macros/pii_guard.sql's documented allowlist; flagged everywhere else.
+last_name,direct_identifier,Family name. Same grandfathered-exception handling as first_name.
+other_name,direct_identifier,Alternate/middle name (admissions children_other_name).
+student_email,direct_identifier,Child's portal email (admissions domain; redacted at export).
+email,direct_identifier,Guardian/user email address.
+contact_number,direct_identifier,Guardian phone number (admissions domain; redacted at export).
+mobile_contact_number,direct_identifier,Guardian mobile phone number (admissions domain; redacted at export).
+personal_identification_number,direct_identifier,National ID / passport / other government ID number (admissions domain; redacted at export).
+birth_certificate_pin,direct_identifier,Child's birth certificate PIN (admissions domain; redacted at export).
+password,direct_identifier,Hashed portal password (admissions domain; redacted at export).
+remember_token,direct_identifier,Portal remember-me auth token (admissions domain; redacted at export).
+last_login_ip,direct_identifier,Portal login IP address (admissions domain; redacted at export).
+last_login_at,direct_identifier,Portal last-login timestamp (admissions domain) -- kept out of gold.dim_guardian by design; only the derived email_verified boolean is exposed.
+ethnicity,sensitive_demographic,Sensitive demographic attribute (admissions children_ethnicity) -- aggregate-only if ever surfaced; never at row grain.
+religion,sensitive_demographic,Sensitive demographic attribute (admissions children_religion) -- aggregate-only if ever surfaced; never at row grain.
+income_bracket,sensitive_demographic,Sensitive household-income band (admissions children_income_bracket) -- aggregate-only if ever surfaced; never at row grain.

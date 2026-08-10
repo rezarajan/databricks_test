@@ -1,10 +1,10 @@
-{{ config(enabled=(target.type == 'databricks'), post_hook="{{ apply_district_row_filter() }}") }}
+{{ config(post_hook="{{ apply_district_row_filter() }}") }}
 
 {#
   Grain: academic_year x proposed_site_rank (top 5 per year)
-  (docs/analytics-catalog.md §9 "prediction"). DATABRICKS-ONLY: depends on
-  gold.mart_geo_coverage_cells (H3, Databricks-only) and reuses
-  haversine_km() over cell centroids.
+  (docs/analytics-catalog.md §9 "prediction"). Depends on
+  gold.mart_geo_coverage_cells (H3-based) and reuses haversine_km() over
+  cell centroids.
 
   Candidate pool = mart_geo_coverage_cells, which is ALREADY k-suppressed
   (>=5 students/cell) -- so every output row here is an aggregate over

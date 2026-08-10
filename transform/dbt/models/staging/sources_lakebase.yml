@@ -91,9 +91,8 @@ sources:
           - name: _sort_by
 
       # The remaining sis.* history tables: consumed by every stg_sis__* model
-      # when the dbt var lakeflow_ingestion_mode = 'lakebase_cdf'
-      # (macros/bronze_source.sql maps the CDF shape onto the cdc envelope).
-      # Name-only entries: source columns mirror platform/contracts/
+      # via macros/bronze_source.sql, which maps the CDF shape onto the cdc
+      # envelope. Name-only entries: source columns mirror platform/contracts/
       # source-schema.sql plus the five _pg_*/_timestamp/_sort_by system
       # columns documented on lb_attendance_events_history above.
       - name: lb_districts_history

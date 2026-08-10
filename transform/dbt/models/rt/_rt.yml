@@ -1,11 +1,9 @@
 version: 2
 
 # Real-time (CDF-fed) operational views (docs/analytics-catalog.md §7).
-# DATABRICKS-ONLY: each model's own `config(enabled=...)` guards on
-# `target.type == 'databricks'` (dbt_project.yml's `rt:` block sets
-# +schema: gold, +materialized: view for both). On `--target local` these
-# nodes are parsed but disabled -- never compiled/run -- so `dbt parse`/
-# `dbt build --target local` stays fully green without Lakebase.
+# Read Lakebase CDF directly (dbt_project.yml's `rt:` block sets
+# +schema: gold, +materialized: view for both) -- always enabled; Databricks
+# is this project's only target as of the local-kind-stack retirement.
 
 models:
   - name: rt_attendance_today
@@ -30,7 +28,7 @@ models:
         description: FK dim_school.
         data_tests: [not_null, unique]
       - name: school_name
-        data_type: "{% if target.type == 'databricks' %}string{% else %}varchar{% endif %}"
+        data_type: string
         data_tests: [not_null]
         meta:
           dimension:
@@ -38,7 +36,7 @@ models:
       - name: district_id
         data_type: bigint
       - name: district_name
-        data_type: "{% if target.type == 'databricks' %}string{% else %}varchar{% endif %}"
+        data_type: string
         meta:
           dimension:
             label: District Name
@@ -87,7 +85,7 @@ models:
               sql: "${total_captured_students} / NULLIF(${total_enrolled_today}, 0)"
               format: percent
       - name: last_event_time
-        data_type: "{% if target.type == 'databricks' %}timestamp{% else %}timestamp(6) with time zone{% endif %}"
+        data_type: timestamp
         description: Latest attendance event _timestamp received today for this school; NULL if none yet.
         meta:
           dimension:
@@ -113,7 +111,7 @@ models:
         data_type: bigint
         data_tests: [unique]
       - name: district_name
-        data_type: "{% if target.type == 'databricks' %}string{% else %}varchar{% endif %}"
+        data_type: string
         meta:
           dimension:
             label: District Name
@@ -150,7 +148,7 @@ models:
               type: sum
               label: Total Enrollment Changes (Today)
       - name: last_change_time
-        data_type: "{% if target.type == 'databricks' %}timestamp{% else %}timestamp(6) with time zone{% endif %}"
+        data_type: timestamp
         description: Latest enrollment change _timestamp received today for this district.
         meta:
           dimension:

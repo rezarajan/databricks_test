@@ -15,19 +15,12 @@ clean-targets:
   - "target"
   - "dbt_packages"
 
-# Trino/Iceberg notes:
-# - The `lakehouse` catalog is a Trino Iceberg connector; every table created in
-#   it defaults to Iceberg table format (`table_type = 'ICEBERG'`), so models do
-#   not need to set that property individually.
+# Unity Catalog notes:
 # - `generate_schema_name` (macros/get_custom_schema.sql) is overridden so the
 #   schema a model lands in is EXACTLY its `+schema` config (silver/gold/dq),
 #   never prefixed with the target's default schema.
 
-# Row-level security (Databricks/Unity Catalog only -- macros/row_filters.sql).
-# Each hook macro internally guards on `target.type == 'databricks'` and
-# renders a harmless `select 1` on every other target (Trino/local), per the
-# macro's own header comment, so `dbt parse`/`dbt build --target local` never
-# sees an empty/invalid on-run-start statement.
+# Row-level security (Databricks/Unity Catalog -- macros/row_filters.sql).
 # The UDF bodies reference gold.access_scope, and Databricks validates the
 # body at CREATE FUNCTION time -- but on-run-start executes BEFORE `dbt seed`
 # materializes seeds/access_scope.csv on a fresh warehouse. ensure_access_scope
@@ -39,15 +32,6 @@ on-run-start:
   - "{{ create_school_row_filter_udf() }}"
 
 vars:
-  # Ingestion-tool dispatch for macros/bronze_source.sql (Stream A,
-  # feat/ingestion-lakeflow-query). "cdc" (default) reads bronze.* as landed
-  # by the self-hosted edu-cdc job (r/c/u/d envelope, platform/contracts/cdc-envelope.md).
-  # "lakeflow_query" reads bronze_current.* as landed by the GA Lakeflow
-  # Connect query-based Postgres connector (current-row state; see
-  # infra/azure/envs/dev/lakeflow_ingestion.tf). Override on the CLI:
-  # `dbt build --target databricks --vars '{lakeflow_ingestion_mode: lakeflow_query}'`.
-  lakeflow_ingestion_mode: cdc
-
   # Business-rule constants shared across staging + mart SQL, kept in one
   # place per the "single definition point" standard for metric/business logic.
   attendance_valid_status_codes: ['P', 'A', 'L', 'E']
@@ -60,6 +44,13 @@ vars:
 models:
   education:
     +materialized: table
+    # Descriptions (model + column) persist as relation/column COMMENTs so
+    # they reach Unity Catalog (and are queryable there via
+    # information_schema/DESCRIBE) instead of living only in dbt's own
+    # manifest/docs site.
+    +persist_docs:
+      relation: true
+      columns: true
     staging:
       +schema: silver
     marts:
@@ -81,14 +72,21 @@ models:
       # public-safe rows.
       +materialized: table
     # Real-time (CDF-fed) operational views (docs/analytics-catalog.md §7).
-    # Land in `gold` (rt_* naming) per instructions; each model individually
-    # guards `enabled` on `target.type == 'databricks'` (Lakebase CDF has no
-    # local/Trino equivalent) so `dbt parse --target local` stays clean.
+    # Land in `gold` (rt_* naming) per instructions.
     rt:
       +schema: gold
       +materialized: view
 
 seeds:
   education:
+    +persist_docs:
+      relation: true
+      columns: true
     # gold.access_scope -- the RLS principal->scope mapping (macros/row_filters.sql).
     +schema: gold
+
+# PII guard (macros/pii_guard.sql): fails `dbt build`/`dbt run` if any
+# gold/pub column name matches seeds/pii_registry.csv. Appended (this is the
+# project's first on-run-end hook) rather than replacing anything.
+on-run-end:
+  - "{{ assert_no_pii_leaks() }}"

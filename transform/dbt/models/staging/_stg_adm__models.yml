@@ -1,0 +1,463 @@
+version: 2
+
+# Admissions domain (T&T public-school admissions parent portal). Same
+# conventions as models/staging/_stg_sis__models.yml: `meta.owner`, PK
+# unique+not_null, accepted_values on enumerated business columns,
+# relationships to sibling staging models. `meta.pii`/`meta.pii_category` is
+# added on every column also registered in seeds/pii_registry.csv so the
+# governed PII catalogue and the column-level docs agree.
+
+models:
+  - name: stg_adm__schools
+    description: >-
+      One row per T&T public ECCE centre / primary school (schema `silver`),
+      CDC-resolved on `id`. 639 schools; `deleted_at` is NULL for every row
+      in this export. Institutional coordinates (school_longitude/
+      school_latitude) are NOT personal PII -- contrast with
+      stg_adm__geodata's precise home coordinates.
+    meta:
+      owner: data-platform
+    columns:
+      - name: school_id
+        description: Primary key (UUID, from source `id`).
+        data_tests: [unique, not_null]
+      - name: sea_code
+        description: >-
+          SEA (Secondary Entrance Assessment) centre code assigned by the
+          Ministry of Education; NULL for ECCE-only centres.
+      - name: ecce_code
+        description: Ministry-assigned ECCE centre code; NULL for primary-only schools.
+      - name: school_name
+        description: Display name.
+        data_tests: [not_null]
+      - name: education_district
+        description: One of the 8 T&T education districts.
+        data_tests:
+          - not_null
+          - accepted_values:
+              values:
+                - Caroni
+                - North Eastern
+                - Port of Spain
+                - South Eastern
+                - St. George East
+                - St. Patrick
+                - Tobago
+                - Victoria
+      - name: school_type
+        description: One of ecce (Early Childhood Care & Education centre) / primary.
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['ecce', 'primary']
+      - name: authority
+        description: One of Government, Government (Special), Government Assisted.
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['Government', 'Government (Special)', 'Government Assisted']
+      - name: denominational_board
+        description: School board/denomination; populated for Government Assisted schools.
+      - name: telephone_number
+        description: Institutional contact number. Organisational, not personal PII.
+      - name: email
+        description: Institutional contact email. Organisational, not personal PII.
+      - name: address
+      - name: building_number
+      - name: street_name
+      - name: city
+      - name: postal_code
+      - name: regional_corporation
+        description: Local government regional corporation/borough.
+      - name: constituency
+        description: Political constituency.
+      - name: max_intake_capacity
+        description: Ministry-set maximum new-intake capacity for the current admissions cycle.
+        data_tests: [not_null]
+      - name: used_capacity
+        description: Intake capacity already consumed by admitted/enrolled applicants.
+        data_tests: [not_null]
+      - name: enrolled_capacity
+        description: Total enrolled capacity (current-year headcount ceiling).
+        data_tests: [not_null]
+      - name: coordinates_wkt
+        description: Raw WKT `POINT(longitude latitude)`, kept verbatim alongside the parsed columns below.
+      - name: school_longitude
+        description: >-
+          Parsed from coordinates_wkt. Approximate school location --
+          institutional fact, NOT personal PII (contrast with
+          stg_adm__geodata.home_longitude).
+        data_tests: [not_null]
+      - name: school_latitude
+        description: Parsed from coordinates_wkt. Institutional fact, NOT personal PII.
+        data_tests: [not_null]
+      - name: created_at
+        data_tests: [not_null]
+      - name: updated_at
+        data_tests: [not_null]
+      - name: deleted_at
+        description: Soft-delete timestamp; NULL for every row in this export.
+
+  - name: stg_adm__applications
+    description: >-
+      One row per admissions application (schema `silver`), CDC-resolved on
+      `applications_id`. Grain -- application_id. 111,978 applications
+      across the 2025/2026 cycles.
+    meta:
+      owner: data-platform
+    columns:
+      - name: application_id
+        description: Primary key (UUID, from source `applications_id`).
+        data_tests: [unique, not_null]
+      - name: child_id
+        description: Logical FK to stg_adm__children.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('stg_adm__children')
+              field: child_id
+      - name: school_id
+        description: Logical FK to stg_adm__schools -- the school applied to.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('stg_adm__schools')
+              field: school_id
+      - name: guardian_id
+        description: Logical FK to stg_adm__guardians -- the submitting guardian.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('stg_adm__guardians')
+              field: guardian_id
+      - name: application_year
+        description: Admissions cycle year.
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [2025, 2026]
+      - name: status
+        description: Application workflow status.
+        data_tests:
+          - not_null
+          - accepted_values:
+              values:
+                - admitted
+                - enrolled
+                - enrolled_other
+                - enrolled_rescinded
+                - enrolment_revoked
+                - inadmission
+                - pending
+                - pending_amend
+                - rescinded
+                - transfer_cancelled
+                - transfer_denied
+                - transfer_requested
+                - unadmitted
+      - name: school_level
+        description: One of ecce, primary.
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['ecce', 'primary']
+      - name: choice_rank
+        description: School-choice rank, 1-5; nullable (not every application carries a ranked choice).
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 1
+              max_value: 5
+              inclusive: true
+              config:
+                where: "choice_rank is not null"
+                severity: warn
+      - name: repeated_count
+        description: Number of times (0-4) this application/grade has been repeated.
+        data_tests: [not_null]
+      - name: is_active
+        description: >-
+          Parsed from the source's boolean-ish text `active` column --
+          whether this is the applicant's currently active application.
+      - name: siblings
+        description: Sibling-priority declaration used in ranking. Not modeled further downstream.
+      - name: snapshot
+        description: Point-in-time snapshot of the application form content. Not modeled further downstream.
+      - name: phase
+        description: Intake phase/round the application was processed in.
+      - name: transfer_from_id
+        description: FK to a prior application_id when status is one of the transfer_* values.
+      - name: denial_reason
+        description: Ministry-recorded reason code when status is unadmitted/denied.
+      - name: denial_comment
+        description: Free-text elaboration of denial_reason.
+      - name: application_note
+        description: Free-text caseworker note.
+      - name: special_interests
+        description: Parent-declared special interests/programmes requested.
+      - name: has_volunteer_experience
+        description: Guardian volunteer-experience flag (source boolean-ish text, kept unparsed).
+      - name: volunteer_days
+        description: Guardian volunteer-days count (source text, kept unparsed).
+      - name: apply_reason
+        description: Free-text reason for applying to this school.
+      - name: ecce_beliefs
+        description: ECCE-specific parental-beliefs/preferences questionnaire field.
+      - name: parental_involvement
+        description: Parental-involvement questionnaire field.
+      - name: operations_consent
+        description: Consent-to-operations checkbox (e.g. data-processing consent).
+      - name: created_at
+        data_tests: [not_null]
+      - name: updated_at
+        data_tests: [not_null]
+      - name: deleted_at
+        description: Soft-delete timestamp; NULL while the application is active.
+
+  - name: stg_adm__children
+    description: >-
+      One row per child (schema `silver`), deduped to `child_id` from the
+      CDC-resolved application rows (latest by `children_updated_at`).
+      27,265 distinct children.
+
+      *** PII / SENSITIVE-DATA WARNING ***: carries `date_of_birth`,
+      `ethnicity`, `religion`, `income_bracket` VERBATIM plus ~70
+      redacted-at-export TEXT columns retained for schema parity. The
+      `silver` schema is granted to `edu-admins` ONLY. No gold/pub model may
+      EVER select these columns -- gold's dim_child derives only
+      birth_year/age_band and excludes ethnicity/religion/income_bracket
+      entirely (aggregate-only, if ever surfaced). macros/pii_guard.sql fails
+      the build if a gold/pub column name ever matches
+      seeds/pii_registry.csv.
+    meta:
+      owner: data-platform
+    columns:
+      - name: child_id
+        description: Primary key (UUID, from source `children_id`).
+        data_tests: [unique, not_null]
+      - name: guardian_id
+        description: Logical FK to stg_adm__guardians -- the child's primary guardian.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('stg_adm__guardians')
+              field: guardian_id
+      - name: sex
+        data_tests: [not_null]
+      - name: residency
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['tt_national', 'non_national', 'venezuelan_migrant']
+      - name: nationality
+        data_tests: [not_null]
+      - name: country_of_birth
+        data_tests: [not_null]
+      - name: primary_language
+        data_tests: [not_null]
+      - name: household
+        description: Household composition.
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['both_parents', 'one_parent', 'legal_guardian']
+      - name: childcare
+        description: Pre-enrolment childcare arrangement.
+        data_tests:
+          - accepted_values:
+              values: ['babysitter', 'daycare', 'relative']
+              config:
+                severity: warn
+      - name: nsdsl_meal_preference
+        description: >-
+          Meal preference recorded for NSDSL (National Schools Dietary
+          Services Limited, the state school-meals company).
+        data_tests:
+          - accepted_values:
+              values: ['breakfast', 'lunch', 'both', 'na']
+              config:
+                severity: warn
+      - name: relationship_to_child
+        description: The guardian's declared relationship to this child.
+      - name: school_level
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['ecce', 'primary']
+      - name: date_of_birth
+        description: >-
+          **PII.** Admin-only (silver schema grant). NEVER surface at row
+          grain in gold/pub -- gold carries only derived birth_year/age_band
+          (dim_child). Parsed via `try_cast` from `date_of_birth_raw`; NULL
+          when the source text does not parse as a valid date (malformed
+          free-text entry) -- a documented, expected data-quality gap in
+          this export, not a silent drop (date_of_birth_raw retains the
+          original text either way).
+        meta:
+          pii: true
+          pii_category: direct_identifier
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: date_of_birth_raw
+        description: >-
+          **PII.** Untouched source text for children_date_of_birth, kept
+          alongside the parsed `date_of_birth` for fidelity/audit even when
+          parsing fails.
+        meta:
+          pii: true
+          pii_category: direct_identifier
+        data_tests: [not_null]
+      - name: ethnicity
+        description: "**Sensitive.** Aggregate-only downstream; never surfaced at child grain in gold."
+        meta:
+          pii: true
+          pii_category: sensitive_demographic
+      - name: religion
+        description: "**Sensitive.** Aggregate-only downstream; never surfaced at child grain in gold."
+        meta:
+          pii: true
+          pii_category: sensitive_demographic
+      - name: income_bracket
+        description: >-
+          **Sensitive.** Monthly household income band in TTD. Aggregate-only
+          downstream; never surfaced at child grain in gold.
+        meta:
+          pii: true
+          pii_category: sensitive_demographic
+        data_tests:
+          - accepted_values:
+              values: ['0-1000', '1001-3000', '3001-9000', '9001-20000', '>20000']
+              config:
+                severity: warn
+      - name: highest_household_education
+        description: "**Sensitive.** Aggregate-only downstream."
+        meta:
+          pii: true
+          pii_category: sensitive_demographic
+      - name: created_at
+        data_tests: [not_null]
+      - name: updated_at
+        data_tests: [not_null]
+      - name: deleted_at
+        description: Soft-delete timestamp; NULL while the child record is active.
+
+  - name: stg_adm__guardians
+    description: >-
+      One row per guardian (schema `silver`), deduped to `guardian_id` from
+      the CDC-resolved application rows (latest by `users_updated_at`).
+      25,715 distinct guardians.
+
+      *** PII WARNING ***: carries `physical_street_address`/`physical_city`
+      VERBATIM plus ~25 redacted-at-export TEXT columns retained for schema
+      parity. Admin-only (silver schema grant). dim_guardian (gold) is
+      PII-free by construction.
+    meta:
+      owner: data-platform
+    columns:
+      - name: guardian_id
+        description: Primary key (UUID, from source `users_id`).
+        data_tests: [unique, not_null]
+      - name: sex
+        data_tests: [not_null]
+      - name: residency
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['tt_national', 'non_national', 'venezuelan_migrant']
+      - name: nationality
+        data_tests: [not_null]
+      - name: education
+        description: Guardian's highest education level.
+        data_tests:
+          - accepted_values:
+              values: ['primary', 'secondary', 'tertiary']
+              config:
+                severity: warn
+      - name: personal_identification_number_type
+        data_tests:
+          - accepted_values:
+              values:
+                - national_id
+                - passport
+                - driver_permit
+                - foreign_passport
+                - foreign_driver_permit
+                - migrant_registration_card
+                - non_national_id
+              config:
+                severity: warn
+      - name: profile_completed
+        description: Parsed from the source's boolean-ish text `profile_completed` column.
+      - name: email_verified_at
+        description: NULL if the guardian's email is unverified.
+      - name: last_login_at
+      - name: physical_street_address
+        description: "**PII.** Admin-only. NEVER surface in gold/pub."
+        meta:
+          pii: true
+          pii_category: direct_identifier
+      - name: physical_city
+        description: "**PII.** Admin-only. NEVER surface in gold/pub."
+        meta:
+          pii: true
+          pii_category: direct_identifier
+      - name: created_at
+        data_tests: [not_null]
+      - name: updated_at
+        data_tests: [not_null]
+      - name: deleted_at
+        description: Soft-delete timestamp; NULL while the guardian record is active.
+
+  - name: stg_adm__geodata
+    description: >-
+      One row per geocoded home-address record (schema `silver`), deduped to
+      `geodata_id` from the CDC-resolved application rows present on ~55% of
+      applications (latest by `geodata_updated_at`).
+
+      *** HIGH-SENSITIVITY PII WARNING ***: `home_longitude`/`home_latitude`
+      are the guardian's PRECISE home location (~14 decimal places), not the
+      town-level approximation used for school coordinates. Admin-only
+      (silver schema grant). NEVER joinable into gold/pub at user/child
+      grain -- no gold model in this project reads this staging model at
+      all. macros/pii_guard.sql fails the build regardless if these column
+      names ever land in gold/pub.
+    meta:
+      owner: data-platform
+    columns:
+      - name: geodata_id
+        description: Primary key (UUID).
+        data_tests: [unique, not_null]
+      - name: guardian_id
+        description: Logical FK to stg_adm__guardians.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('stg_adm__guardians')
+              field: guardian_id
+      - name: coordinates_wkt
+        description: Raw WKT `POINT(longitude latitude)`, kept verbatim alongside the parsed columns below.
+        meta:
+          pii: true
+          pii_category: precise_geolocation
+      - name: home_longitude
+        description: "**High-sensitivity PII.** Precise home longitude. Admin-only; never in gold/pub."
+        meta:
+          pii: true
+          pii_category: precise_geolocation
+        data_tests: [not_null]
+      - name: home_latitude
+        description: "**High-sensitivity PII.** Precise home latitude. Admin-only; never in gold/pub."
+        meta:
+          pii: true
+          pii_category: precise_geolocation
+        data_tests: [not_null]
+      - name: formatted_address
+        description: "**PII.** Human-readable address matching the coordinates. Admin-only; never in gold/pub."
+        meta:
+          pii: true
+          pii_category: direct_identifier
+      - name: created_at
+        data_tests: [not_null]
+      - name: updated_at
+        data_tests: [not_null]

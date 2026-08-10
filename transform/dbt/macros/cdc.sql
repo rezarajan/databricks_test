@@ -3,10 +3,10 @@
   platform/contracts/cdc-envelope.md: "latest state of a row = greatest
   (_cdc_lsn, _cdc_extracted_at) per source primary key."
 
-  Usage in a staging model:
+  Usage in a staging model (macros/bronze_source.sql supplies `source`):
 
     with source as (
-        select * from {{ source('bronze', 'students') }}
+        {{ bronze_source('students') }}
     ),
     ranked as (
         select *, {{ cdc_rank(['student_id']) }} as _cdc_rn

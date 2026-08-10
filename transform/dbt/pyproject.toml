@@ -5,7 +5,6 @@ description = "dbt Core project: bronze->silver->gold transforms, contracts, tes
 requires-python = ">=3.9,<3.13"
 dependencies = [
     "dbt-core==1.9.10",
-    "dbt-trino==1.9.3",
     "dbt-databricks==1.9.8",
 ]
 

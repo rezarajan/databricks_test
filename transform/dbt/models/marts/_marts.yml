@@ -14,7 +14,13 @@ version: 2
 # exposed as MAX-type pass-through metrics for the same "alias, not average"
 # reason given there.
 
-x-string-type: &string_type "{% if target.type == 'databricks' %}string{% else %}varchar{% endif %}"
+# Literal `string` (Databricks is this project's only target as of the
+# local-kind-stack retirement; this anchor used to switch between
+# Databricks `string` and Trino `varchar` -- see git history if a
+# non-Databricks target is ever reintroduced). Kept as an anchor (not
+# inlined at every `data_type: *string_type` reference below) purely so
+# every contract column stays unchanged if this ever needs to change again.
+x-string-type: &string_type "string"
 
 models:
   # ---------------------------------------------------------------- dims ---
@@ -2480,14 +2486,13 @@ models:
 
   # ------------------------------------------------------------- geo -------
   # Geospatial analytics (docs/analytics-catalog.md §9): school access &
-  # planning. mart_student_school_distance / mart_school_coverage are
-  # portable (both engines); mart_geo_coverage_cells / mart_proposed_school_sites
-  # are DATABRICKS-ONLY (H3 built-ins have no Trino equivalent) --
-  # config(enabled=(target.type == 'databricks')) on the model SQL itself,
-  # same pattern as models/rt/*.sql. All four enforce contracts: H3 values
-  # only ever surface as a plain string column (h3_h3tostring) in the gold
-  # output, so the "may skip contracts if H3 types complicate them" escape
-  # hatch mentioned in the brief was not needed in practice.
+  # planning. mart_geo_coverage_cells / mart_proposed_school_sites use H3
+  # built-ins (Databricks Runtime, DBR 11.2+) -- fine, since Databricks is
+  # this project's only target as of the local-kind-stack retirement. All
+  # four enforce contracts: H3 values only ever surface as a plain string
+  # column (h3_h3tostring) in the gold output, so the "may skip contracts if
+  # H3 types complicate them" escape hatch mentioned in the brief was not
+  # needed in practice.
 
   - name: mart_student_school_distance
     description: >-
@@ -2748,9 +2753,7 @@ models:
 
   - name: mart_geo_coverage_cells
     description: >-
-      DATABRICKS-ONLY (H3 built-ins, no Trino equivalent --
-      config(enabled=(target.type == 'databricks')), disabled on
-      `--target local`). H3 resolution-8 (~0.7 km) student density grid:
+      Uses H3 built-ins (Databricks Runtime). H3 resolution-8 (~0.7 km) student density grid:
       per-cell student count and outside-3km-of-any-school count, WITH
       K-SUPPRESSION -- cells with fewer than 5 students are dropped before
       any row reaches this table (see model SQL header). Grain -- h3_cell x
@@ -2834,9 +2837,7 @@ models:
 
   - name: mart_proposed_school_sites
     description: >-
-      DATABRICKS-ONLY (depends on H3-based gold.mart_geo_coverage_cells --
-      config(enabled=(target.type == 'databricks')), disabled on
-      `--target local`). Prediction: the top-5-per-academic_year proposed
+      Depends on H3-based gold.mart_geo_coverage_cells. Prediction: the top-5-per-academic_year proposed
       new-school sites, greedily selected from the k-suppressed coverage-cell
       grid by underserved-student density, each >= 3 km from every other
       proposed site AND every existing school -- see model SQL header for

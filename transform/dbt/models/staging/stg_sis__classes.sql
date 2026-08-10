@@ -1,6 +1,6 @@
 with source as (
 
-    {{ bronze_source('classes', loaded_at_column='updated_at') }}
+    {{ bronze_source('classes') }}
 
 ),
 

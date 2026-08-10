@@ -1,32 +1,22 @@
 # profiles_dir=. -- this file lives IN the dbt project directory
 # (transform/dbt/) so `uv run dbt <cmd>` works with no extra flags via a
 # project-level .dbt/profiles.yml symlink alternative: we point DBT_PROFILES_DIR
-# at "." (see README / justfile). No credentials live here for the local
-# target: Trino on the local kind stack has no auth.
+# at "." (see README / justfile).
+#
+# Databricks-only as of the local-kind-stack retirement (Trino/Iceberg/
+# Lakekeeper never ran past the reference-implementation phase for this
+# project's live environment) -- `databricks` is the only, and therefore
+# default, target. Credentials always come from the environment
+# (DBT_DATABRICKS_* -- AAD token, Key Vault-backed in CI), never hard-coded
+# here. The scheduled Databricks job invokes plain `dbt build` (no
+# `--target` flag); the task-generated profile it runs under is named
+# `databricks_cluster`, not this file's `databricks` output, but both point
+# at the same `lakehouse` Unity Catalog catalog.
 
 education:
-  target: local
+  target: databricks
   outputs:
 
-    # Local stack (platform/contracts/platform-contract.md): Trino query
-    # engine, `lakehouse` Iceberg catalog (Lakekeeper REST catalog), schemas
-    # bronze/silver/gold/dq. No authentication locally.
-    local:
-      type: trino
-      method: none
-      host: localhost
-      port: 8080
-      user: dbt
-      catalog: lakehouse
-      schema: silver
-      threads: 2
-      http_scheme: http
-
-    # Azure target: Databricks SQL warehouse / Unity Catalog "lakehouse"
-    # catalog produced by infra/azure/. Credentials always come from the
-    # environment (DBT_DATABRICKS_* -- AAD token, Key Vault-backed in CI),
-    # never hard-coded here. `target: local` above stays the default, so
-    # this output is opt-in only via `--target databricks`.
     databricks:
       type: databricks
       catalog: lakehouse

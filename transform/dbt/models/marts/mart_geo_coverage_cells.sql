@@ -1,12 +1,11 @@
-{{ config(enabled=(target.type == 'databricks'), post_hook="{{ apply_district_row_filter() }}") }}
+{{ config(post_hook="{{ apply_district_row_filter() }}") }}
 
 {#
   Grain: h3_cell x academic_year, resolution 8 (~0.7 km edge length)
-  (docs/analytics-catalog.md §9). DATABRICKS-ONLY: H3 functions
-  (h3_longlatash3/h3_h3tostring/h3_centeraswkt) are a Databricks Runtime
-  built-in (H3 library, DBR 11.2+) with no Trino equivalent, mirroring
-  models/rt/*.sql's `config(enabled=(target.type == 'databricks'))` guard --
-  disabled (parsed, never compiled) on `--target local`.
+  (docs/analytics-catalog.md §9). Uses H3 functions
+  (h3_longlatash3/h3_h3tostring/h3_centeraswkt), a Databricks Runtime
+  built-in (H3 library, DBR 11.2+) -- fine, since Databricks is this
+  project's only target as of the local-kind-stack retirement.
 
   Reads stg_sis__students directly for home_latitude/home_longitude (silver,
   PII, admin-only grant) SOLELY to bucket each student into an H3 cell --
