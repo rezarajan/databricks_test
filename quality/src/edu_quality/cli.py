@@ -7,7 +7,7 @@ import logging
 import sys
 from pathlib import Path
 
-from edu_quality.config import load_databricks_config, load_engine_name, load_trino_config
+from edu_quality.config import load_databricks_config, load_engine_name
 from edu_quality.runner import EngineConfig, LoadReport, run_load
 
 DEFAULT_TARGET_DIR = Path("../transform/dbt/target")
@@ -18,7 +18,7 @@ def _build_parser() -> argparse.ArgumentParser:
         prog="edu-quality",
         description=(
             "Loads dbt run-results/manifest/source-freshness artifacts into "
-            "the lakehouse.dq quality schema via Trino."
+            "the lakehouse.dq quality schema via the Databricks SQL warehouse."
         ),
     )
     parser.add_argument("-v", "--verbose", action="store_true", help="enable debug logging")
@@ -61,9 +61,8 @@ def _print_summary(report: LoadReport) -> None:
 
 
 def _load_config_for_engine(engine: str) -> EngineConfig:
-    if engine == "databricks":
-        return load_databricks_config()
-    return load_trino_config()
+    assert engine == "databricks"  # load_engine_name() already validated
+    return load_databricks_config()
 
 
 def _cmd_load(args: argparse.Namespace) -> int:

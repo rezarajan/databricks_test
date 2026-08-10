@@ -1,8 +1,7 @@
 """Environment-driven configuration, per platform/contracts/platform-contract.md.
 
-No credentials are hard-coded beyond the documented local-dev defaults (Trino
-on the local kind stack has no auth); production values are always supplied
-via environment variables.
+No credentials are hard-coded; values are always supplied via environment
+variables (shared with the dbt `databricks` target).
 """
 
 from __future__ import annotations
@@ -13,23 +12,6 @@ from dataclasses import dataclass
 
 def _env(name: str, default: str) -> str:
     return os.environ.get(name, default)
-
-
-@dataclass(frozen=True)
-class TrinoConfig:
-    host: str
-    port: int
-    user: str
-    catalog: str
-
-
-def load_trino_config() -> TrinoConfig:
-    return TrinoConfig(
-        host=_env("TRINO_HOST", "localhost"),
-        port=int(_env("TRINO_PORT", "8080")),
-        user=_env("TRINO_USER", "dbt"),
-        catalog=_env("TRINO_CATALOG", "lakehouse"),
-    )
 
 
 @dataclass(frozen=True)
@@ -73,12 +55,10 @@ def load_databricks_config() -> DatabricksConfig:
 
 
 def load_engine_name() -> str:
-    """Which loader backend to use, from `EDU_QUALITY_ENGINE` (default
-    `trino`, matching the local-stack default so the local path is
-    unaffected unless this is explicitly set)."""
-    engine = _env("EDU_QUALITY_ENGINE", "trino").strip().lower()
-    if engine not in ("trino", "databricks"):
-        raise ValueError(
-            f"Unsupported EDU_QUALITY_ENGINE={engine!r}; expected 'trino' or 'databricks'"
-        )
+    """Which loader backend to use, from `EDU_QUALITY_ENGINE`. Databricks is
+    the only engine since the local Trino stack was retired (Lakebase
+    Postgres is the canonical source; all compute is Databricks)."""
+    engine = _env("EDU_QUALITY_ENGINE", "databricks").strip().lower()
+    if engine != "databricks":
+        raise ValueError(f"Unsupported EDU_QUALITY_ENGINE={engine!r}; expected 'databricks'")
     return engine

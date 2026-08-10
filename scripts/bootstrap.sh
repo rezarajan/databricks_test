@@ -22,30 +22,11 @@ check() {
 }
 
 echo "Checking local prerequisites..."
-check docker  docker  "--version"         "https://docs.docker.com/engine/install/ (or Docker Desktop)"
-check kind    kind    "--version"         "go install sigs.k8s.io/kind@latest  (or https://kind.sigs.k8s.io/docs/user/quick-start/#installation)"
-check kubectl kubectl "version --client"  "https://kubernetes.io/docs/tasks/tools/#kubectl"
-check helm    helm    "version --short"   "https://helm.sh/docs/intro/install/"
-check just    just    "--version"         "cargo install just  (or https://github.com/casey/just#installation)"
-check uv      uv      "--version"         "curl -LsSf https://astral.sh/uv/install.sh | sh"
-check tofu    tofu    "version"           "https://opentofu.org/docs/intro/install/ — if already installed to ~/.local/bin/tofu, ensure it's on PATH (e.g. add 'set -gx PATH \$HOME/.local/bin \$PATH' to fish config)"
-
-echo
-if [[ "$missing" -gt 0 ]]; then
-  echo "==> $missing prerequisite(s) missing. Install them and re-run: just bootstrap"
-else
-  echo "==> All prerequisites present."
-fi
-
-# Docker daemon reachable?
-if command -v docker >/dev/null 2>&1; then
-  if docker info >/dev/null 2>&1; then
-    echo "  [ok]      docker daemon is reachable"
-  else
-    echo "  [MISSING] docker daemon is not reachable — start Docker and re-run."
-    missing=$((missing + 1))
-  fi
-fi
+check just just "--version" "cargo install just  (or https://github.com/casey/just#installation)"
+check uv   uv   "--version" "curl -LsSf https://astral.sh/uv/install.sh | sh"
+check tofu tofu "version"   "https://opentofu.org/docs/intro/install/ — if already installed to ~/.local/bin/tofu, ensure it's on PATH (e.g. add 'set -gx PATH \$HOME/.local/bin \$PATH' to fish config)"
+check az   az   "version"   "https://learn.microsoft.com/cli/azure/install-azure-cli — needed to mint Lakebase OAuth DB credentials and run tofu against Azure"
+check jj   jj   "--version" "https://jj-vcs.github.io/jj/latest/install-and-setup/ — repo is jj-managed (colocated with git)"
 
 # .env from .env.example
 if [[ ! -f "$REPO_ROOT/.env" ]]; then
@@ -62,7 +43,7 @@ fi
 
 echo
 if [[ "$missing" -gt 0 ]]; then
-  echo "bootstrap: $missing issue(s) found. Resolve them before 'just local-up'."
+  echo "bootstrap: $missing issue(s) found. Resolve them before continuing."
   exit 1
 fi
-echo "bootstrap: OK. Next: just local-up"
+echo "bootstrap: OK. Next: just lakebase-seed / just admissions-load / just dbt-build"

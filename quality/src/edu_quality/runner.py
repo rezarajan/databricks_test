@@ -1,15 +1,14 @@
 """Orchestrates one `edu-quality load` invocation: parse dbt artifacts, then
-write them via the configured engine (Trino locally, Databricks on Azure).
+write them via the configured engine (Databricks SQL warehouse).
 Kept separate from artifacts.py (pure parsing, no I/O besides reading the
 given JSON dicts) and the `*_loader.py` modules (pure engine I/O, no parsing)
 so each half stays independently testable.
 
 Engine selection is a simple dispatch on the *type* of `config` passed to
-`run_load` -- `trino_loader` and `databricks_loader` expose the identical
+`run_load` -- a loader module exposes the
 `connect`/`ensure_schema`/`ensure_tables`/`replace_invocation` function
-surface (mirroring the `Sink` protocol split in `ingestion/cdc`), so adding a
-new engine means adding one `_LOADERS` entry, not branching throughout this
-module.
+surface, so adding a new engine means adding one `_LOADERS` entry, not
+branching throughout this module.
 """
 
 from __future__ import annotations
@@ -20,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
 
-from edu_quality import databricks_loader, trino_loader
+from edu_quality import databricks_loader
 from edu_quality.artifacts import (
     AssetFreshness,
     CheckResult,
@@ -29,14 +28,13 @@ from edu_quality.artifacts import (
     load_asset_freshness,
     load_check_results,
 )
-from edu_quality.config import DatabricksConfig, TrinoConfig
+from edu_quality.config import DatabricksConfig
 
 logger = logging.getLogger(__name__)
 
-EngineConfig = TrinoConfig | DatabricksConfig
+EngineConfig = DatabricksConfig
 
 _LOADERS: dict[type, ModuleType] = {
-    TrinoConfig: trino_loader,
     DatabricksConfig: databricks_loader,
 }
 

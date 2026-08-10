@@ -7,8 +7,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from edu_quality import trino_loader
-from edu_quality.config import TrinoConfig
+from edu_quality import databricks_loader
+from edu_quality.config import DatabricksConfig
 from edu_quality.runner import parse_artifacts, run_load
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -82,12 +82,14 @@ class TestRunLoadIdempotencyKeys:
         def fake_replace_invocation(cur, config, table, invocation_id, rows):
             calls.append((table, invocation_id))
 
-        monkeypatch.setattr(trino_loader, "connect", lambda config: fake_conn)
-        monkeypatch.setattr(trino_loader, "ensure_schema", lambda cur, config: None)
-        monkeypatch.setattr(trino_loader, "ensure_tables", lambda cur, config: None)
-        monkeypatch.setattr(trino_loader, "replace_invocation", fake_replace_invocation)
+        monkeypatch.setattr(databricks_loader, "connect", lambda config: fake_conn)
+        monkeypatch.setattr(databricks_loader, "ensure_schema", lambda cur, config: None)
+        monkeypatch.setattr(databricks_loader, "ensure_tables", lambda cur, config: None)
+        monkeypatch.setattr(databricks_loader, "replace_invocation", fake_replace_invocation)
 
-        config = TrinoConfig(host="localhost", port=8080, user="dbt", catalog="lakehouse")
+        config = DatabricksConfig(
+            host="x", http_path="/sql/1.0/warehouses/x", token="t", catalog="lakehouse"
+        )
         run_load(tmp_path, config)
 
         calls_by_table = dict(calls)
@@ -113,12 +115,14 @@ class TestRunLoadIdempotencyKeys:
         def fake_replace_invocation(cur, config, table, invocation_id, rows):
             calls.append((table, invocation_id))
 
-        monkeypatch.setattr(trino_loader, "connect", lambda config: fake_conn)
-        monkeypatch.setattr(trino_loader, "ensure_schema", lambda cur, config: None)
-        monkeypatch.setattr(trino_loader, "ensure_tables", lambda cur, config: None)
-        monkeypatch.setattr(trino_loader, "replace_invocation", fake_replace_invocation)
+        monkeypatch.setattr(databricks_loader, "connect", lambda config: fake_conn)
+        monkeypatch.setattr(databricks_loader, "ensure_schema", lambda cur, config: None)
+        monkeypatch.setattr(databricks_loader, "ensure_tables", lambda cur, config: None)
+        monkeypatch.setattr(databricks_loader, "replace_invocation", fake_replace_invocation)
 
-        config = TrinoConfig(host="localhost", port=8080, user="dbt", catalog="lakehouse")
+        config = DatabricksConfig(
+            host="x", http_path="/sql/1.0/warehouses/x", token="t", catalog="lakehouse"
+        )
         run_load(tmp_path, config)
 
         calls_by_table = dict(calls)
