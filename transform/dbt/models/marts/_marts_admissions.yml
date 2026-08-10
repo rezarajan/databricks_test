@@ -83,12 +83,20 @@ models:
         data_tests: [not_null]
       - name: school_longitude
         data_type: double
-        description: Institutional fact, NOT personal PII.
-        data_tests: [not_null]
+        description: >-
+          Institutional fact, NOT personal PII. Source defect: 16 schools
+          have no coordinates in the export (warn).
+        data_tests:
+          - not_null:
+              config: {severity: warn}
       - name: school_latitude
         data_type: double
-        description: Institutional fact, NOT personal PII.
-        data_tests: [not_null]
+        description: >-
+          Institutional fact, NOT personal PII. Source defect: 16 schools
+          have no coordinates in the export (warn).
+        data_tests:
+          - not_null:
+              config: {severity: warn}
       - name: created_at
         data_type: timestamp
         data_tests: [not_null]
@@ -141,8 +149,12 @@ models:
               values: ['ecce', 'primary']
       - name: household
         data_type: *string_type
+        description: >-
+          Source defect: NULL for ~24k of 27,265 children (sparse optional
+          field) -- warn.
         data_tests:
-          - not_null
+          - not_null:
+              config: {severity: warn}
           - accepted_values:
               values: ['both_parents', 'one_parent', 'legal_guardian']
       - name: childcare
@@ -212,7 +224,12 @@ models:
               values: ['tt_national', 'non_national', 'venezuelan_migrant']
       - name: nationality
         data_type: *string_type
-        data_tests: [not_null]
+        description: >-
+          Source defect: NULL for ~10.7k of 25,715 guardians (sparse
+          optional field) -- warn.
+        data_tests:
+          - not_null:
+              config: {severity: warn}
       - name: education
         data_type: *string_type
         data_tests:
@@ -334,8 +351,12 @@ models:
         data_tests: [not_null]
       - name: school_level
         data_type: *string_type
+        description: >-
+          Source defect: NULL for ~101k of 111,978 applications in the
+          export (children_school_level is the populated companion) -- warn.
         data_tests:
-          - not_null
+          - not_null:
+              config: {severity: warn}
           - accepted_values:
               values: ['ecce', 'primary']
       - name: created_at
