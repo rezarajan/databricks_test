@@ -39,12 +39,6 @@ sources:
     database: lakehouse
     schema: bronze_adm
     loader: lakebase-cdf
-    meta:
-      owner: data-platform
-      domain: admissions
-    loaded_at_field: _timestamp
-    freshness: null # manual bulk CSV loads, not a streaming SLA -- see header comment above
-
     tables:
       - name: lb_schools_history
         description: >-
@@ -852,3 +846,9 @@ sources:
             description: >-
               Monotonic total-order sort key across all changes (used by
               macros/cdc.sql's cdc_rank() for "latest state per PK").
+    config:
+      loaded_at_field: _timestamp
+      freshness:
+      meta:
+        owner: data-platform
+        domain: admissions

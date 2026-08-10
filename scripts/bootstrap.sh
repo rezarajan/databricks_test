@@ -27,6 +27,7 @@ check uv   uv   "--version" "curl -LsSf https://astral.sh/uv/install.sh | sh"
 check tofu tofu "version"   "https://opentofu.org/docs/intro/install/ — if already installed to ~/.local/bin/tofu, ensure it's on PATH (e.g. add 'set -gx PATH \$HOME/.local/bin \$PATH' to fish config)"
 check az   az   "version"   "https://learn.microsoft.com/cli/azure/install-azure-cli — needed to mint Lakebase OAuth DB credentials and run tofu against Azure"
 check jj   jj   "--version" "https://jj-vcs.github.io/jj/latest/install-and-setup/ — repo is jj-managed (colocated with git)"
+check dbt  dbt  "--version" "https://docs.getdbt.com/docs/fusion/install-fusion — local engine is dbt Fusion (v2); transform/dbt's uv env mirrors the cloud job's pinned dbt-core instead"
 
 # .env from .env.example
 if [[ ! -f "$REPO_ROOT/.env" ]]; then

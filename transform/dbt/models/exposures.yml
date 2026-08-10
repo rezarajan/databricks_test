@@ -34,9 +34,9 @@ exposures:
     owner:
       name: Education Analytics
       email: education-analytics@example.com
-    meta:
-      owner: education-analytics
-
+    config:
+      meta:
+        owner: education-analytics
   - name: attendance_operations
     label: Attendance Operations
     type: dashboard
@@ -56,9 +56,9 @@ exposures:
     owner:
       name: Education Analytics
       email: education-analytics@example.com
-    meta:
-      owner: education-analytics
-
+    config:
+      meta:
+        owner: education-analytics
   - name: data_quality
     label: Data Quality
     type: dashboard
@@ -75,9 +75,9 @@ exposures:
     owner:
       name: Education Analytics
       email: education-analytics@example.com
-    meta:
-      owner: education-analytics
-
+    config:
+      meta:
+        owner: education-analytics
   - name: intervention_impact
     label: Intervention Impact
     type: dashboard
@@ -92,9 +92,9 @@ exposures:
     owner:
       name: Education Analytics
       email: education-analytics@example.com
-    meta:
-      owner: education-analytics
-
+    config:
+      meta:
+        owner: education-analytics
   - name: district_operations
     label: District Operations
     type: dashboard
@@ -111,9 +111,9 @@ exposures:
     owner:
       name: Education Analytics
       email: education-analytics@example.com
-    meta:
-      owner: education-analytics
-
+    config:
+      meta:
+        owner: education-analytics
   - name: school_deep_dive
     label: School Deep-Dive
     type: dashboard
@@ -131,9 +131,9 @@ exposures:
     owner:
       name: Education Analytics
       email: education-analytics@example.com
-    meta:
-      owner: education-analytics
-
+    config:
+      meta:
+        owner: education-analytics
   - name: student_watchlist
     label: Student Watchlist
     type: dashboard
@@ -149,9 +149,9 @@ exposures:
     owner:
       name: Education Analytics
       email: education-analytics@example.com
-    meta:
-      owner: education-analytics
-
+    config:
+      meta:
+        owner: education-analytics
   - name: gender_equity
     label: Gender Equity
     type: dashboard
@@ -170,9 +170,9 @@ exposures:
     owner:
       name: Education Analytics
       email: education-analytics@example.com
-    meta:
-      owner: education-analytics
-
+    config:
+      meta:
+        owner: education-analytics
   - name: performance_league
     label: School Performance League
     type: dashboard
@@ -188,9 +188,9 @@ exposures:
     owner:
       name: Education Analytics
       email: education-analytics@example.com
-    meta:
-      owner: education-analytics
-
+    config:
+      meta:
+        owner: education-analytics
   - name: school_access_map
     label: School Access Map
     type: dashboard
@@ -213,9 +213,9 @@ exposures:
     owner:
       name: Education Analytics
       email: education-analytics@example.com
-    meta:
-      owner: education-analytics
-
+    config:
+      meta:
+        owner: education-analytics
   - name: admissions_overview
     label: Admissions Overview
     type: dashboard
@@ -241,9 +241,9 @@ exposures:
     owner:
       name: Education Analytics
       email: education-analytics@example.com
-    meta:
-      owner: education-analytics
-
+    config:
+      meta:
+        owner: education-analytics
   - name: live_operations
     label: Live Operations
     type: dashboard
@@ -262,5 +262,6 @@ exposures:
     owner:
       name: Education Analytics
       email: education-analytics@example.com
-    meta:
-      owner: education-analytics
+    config:
+      meta:
+        owner: education-analytics

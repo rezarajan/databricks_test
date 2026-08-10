@@ -20,7 +20,7 @@ runtimes have been removed. VCS is **jj** (colocated with git).
 * `infra/azure/` — OpenTofu modules + `envs/` composition (author + validate; no Azure creds here). Includes Lakebase project + CDF configs, UC, dashboards, dbt job.
 * `datagen/` — seeded SIS data generator (uv project). Deterministic; injects documented DQ defects. Targets Lakebase (`just lakebase-seed`).
 * `ingestion/admissions/` — `adm-load`: replicates the real admissions CSV exports (`priv/`, gitignored PII — never commit) into the Lakebase `admissions` landing schema with pandas-inferred DDL.
-* `transform/dbt/` — dbt Core project (dbt-databricks). Owns all business logic and metrics. Two domains: `stg_sis__*` (synthetic) and `stg_adm__*` (real admissions). On-run-end PII guard blocks PII columns in gold/pub.
+* `transform/dbt/` — dbt project (dbt-databricks). Owns all business logic and metrics. Two domains: `stg_sis__*` (synthetic) and `stg_adm__*` (real admissions). On-run-end PII guard blocks PII columns in gold/pub. Local engine: **dbt Fusion (v2)** via `just dbt-build`; the uv env pins dbt-core/dbt-databricks 1.10.x mirroring the scheduled Databricks job — `uv run dbt` reproduces the job engine.
 * `quality/` — dbt artifacts → `dq.*` warehouse tables loader (Databricks engine).
 * `reporting/databricks/` — Lakeview dashboards as code (deployed via tofu).
 * `docs/` — architecture, ADRs, runbook, migration, cost guidance, validation evidence.

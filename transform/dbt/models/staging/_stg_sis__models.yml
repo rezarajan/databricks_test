@@ -5,8 +5,6 @@ models:
     description: >-
       One row per district (schema `silver`). CDC-resolved to the latest
       non-deleted state per `district_id`.
-    meta:
-      owner: data-platform
     columns:
       - name: district_id
         description: Primary key.
@@ -20,13 +18,14 @@ models:
       - name: region
         description: One of North/South/East/West.
 
+    config:
+      meta:
+        owner: data-platform
   - name: stg_sis__schools
     description: >-
       One row per school (schema `silver`). `district_id` is the school's own
       claimed district, deliberately NOT reconciled against
       `stg_sis__school_district_map` here -- see `dim_school.district_mismatch_flag`.
-    meta:
-      owner: data-platform
     columns:
       - name: school_id
         description: Primary key.
@@ -43,9 +42,10 @@ models:
         description: One of primary/secondary/combined.
         data_tests:
           - accepted_values:
-              values: ['primary', 'secondary', 'combined']
               config:
                 severity: warn
+              arguments:
+                values: ['primary', 'secondary', 'combined']
       - name: school_profile
         description: >-
           Narrative archetype: thriving/steady/struggling/turnaround. See
@@ -53,7 +53,8 @@ models:
         data_tests:
           - not_null
           - accepted_values:
-              values: ['thriving', 'steady', 'struggling', 'turnaround']
+              arguments:
+                values: ['thriving', 'steady', 'struggling', 'turnaround']
       - name: denomination
         description: >-
           School board/denomination (T&T reality), e.g. Government/Catholic/
@@ -73,13 +74,14 @@ models:
         data_tests:
           - not_null
 
+    config:
+      meta:
+        owner: data-platform
   - name: stg_sis__school_district_map
     description: >-
       Secondary administrative school-to-district mapping (schema `silver`).
       Deliberately allowed to disagree with `stg_sis__schools.district_id`
       (district_mismatch DQ case, surfaced in `dim_school`).
-    meta:
-      owner: data-platform
     columns:
       - name: school_id
         description: Logical FK to stg_sis__schools; part of the composite natural key.
@@ -95,8 +97,12 @@ models:
           - not_null
     data_tests:
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [school_id, valid_from]
+          arguments:
+            combination_of_columns: [school_id, valid_from]
 
+    config:
+      meta:
+        owner: data-platform
   - name: stg_sis__interventions
     description: >-
       One row per school-level intervention event (schema `silver`),
@@ -105,8 +111,6 @@ models:
       schools have a row here -- those schools are 'turnaround' in
       stg_sis__schools; matched 'struggling' schools with no row here are the
       untreated controls. Feeds gold.mart_intervention_impact.
-    meta:
-      owner: data-platform
     columns:
       - name: intervention_id
         description: Primary key.
@@ -118,8 +122,9 @@ models:
         data_tests:
           - not_null
           - relationships:
-              to: ref('stg_sis__schools')
-              field: school_id
+              arguments:
+                to: ref('stg_sis__schools')
+                field: school_id
       - name: intervention_name
         description: >-
           Named programme (docs/analytics-catalog.md §5): one of 'Literacy
@@ -128,12 +133,13 @@ models:
         data_tests:
           - not_null
           - accepted_values:
-              values:
-                - 'Literacy Boost T&T'
-                - 'Attendance Matters'
-                - 'School Feeding Plus'
-                - 'STEM Uplift'
-                - 'Guidance Plus'
+              arguments:
+                values:
+                  - 'Literacy Boost T&T'
+                  - 'Attendance Matters'
+                  - 'School Feeding Plus'
+                  - 'STEM Uplift'
+                  - 'Guidance Plus'
       - name: intervention_type
         description: >-
           Programme category: literacy / attendance / nutrition / curriculum
@@ -141,12 +147,13 @@ models:
         data_tests:
           - not_null
           - accepted_values:
-              values:
-                - literacy
-                - attendance
-                - nutrition
-                - curriculum
-                - social_emotional
+              arguments:
+                values:
+                  - literacy
+                  - attendance
+                  - nutrition
+                  - curriculum
+                  - social_emotional
       - name: start_date
         description: Date the intervention began.
         data_tests:
@@ -156,6 +163,9 @@ models:
         data_tests:
           - not_null
 
+    config:
+      meta:
+        owner: data-platform
   - name: stg_sis__students
     description: >-
       One row per student (schema `silver`), CDC-resolved. Duplicate and
@@ -168,8 +178,6 @@ models:
       may EVER select these two columns at student grain; gold carries only
       derived distances/flags and k-suppressed (>=5 students) H3-cell
       aggregates. Do not relax this without updating that section.
-    meta:
-      owner: data-platform
     columns:
       - name: student_id
         description: Primary key (surrogate).
@@ -213,10 +221,11 @@ models:
         data_tests:
           - not_null
 
+    config:
+      meta:
+        owner: data-platform
   - name: stg_sis__classes
     description: One row per class/section (schema `silver`), CDC-resolved.
-    meta:
-      owner: data-platform
     columns:
       - name: class_id
         description: Primary key.
@@ -228,10 +237,11 @@ models:
         data_tests:
           - not_null
 
+    config:
+      meta:
+        owner: data-platform
   - name: stg_sis__enrollments
     description: One row per enrollment (schema `silver`), CDC-resolved.
-    meta:
-      owner: data-platform
     columns:
       - name: enrollment_id
         description: Primary key.
@@ -242,26 +252,29 @@ models:
         description: Logical FK to stg_sis__students.
         data_tests:
           - relationships:
-              to: ref('stg_sis__students')
-              field: student_id
+              arguments:
+                to: ref('stg_sis__students')
+                field: student_id
       - name: status
         description: One of active/withdrawn/transferred/graduated.
         data_tests:
           - accepted_values:
-              values: ['active', 'withdrawn', 'transferred', 'graduated']
+              arguments:
+                values: ['active', 'withdrawn', 'transferred', 'graduated']
       - name: is_orphan_student
         description: RI flag -- true when student_id has no matching stg_sis__students row.
         data_tests:
           - not_null
 
+    config:
+      meta:
+        owner: data-platform
   - name: stg_sis__attendance_events
     description: >-
       One row per attendance event (schema `silver`), CDC-resolved. Invalid
       statuses, orphaned student_id, duplicate natural keys, and
       late-arriving records are FLAGGED, never dropped -- see column
       descriptions and platform/contracts business-rule notes in the model SQL.
-    meta:
-      owner: data-platform
     columns:
       - name: attendance_id
         description: Primary key.
@@ -272,19 +285,21 @@ models:
         description: Logical FK to stg_sis__students.
         data_tests:
           - relationships:
-              to: ref('stg_sis__students')
-              field: student_id
               config:
                 severity: warn
+              arguments:
+                to: ref('stg_sis__students')
+                field: student_id
       - name: status_code
         description: >-
           Renamed from source `status`. Valid values P/A/L/E; other values
           (invalid_attendance_status DQ case) are injected on purpose.
         data_tests:
           - accepted_values:
-              values: ['P', 'A', 'L', 'E']
               config:
                 severity: warn
+              arguments:
+                values: ['P', 'A', 'L', 'E']
       - name: is_valid_status
         description: true when status_code is one of P/A/L/E.
         data_tests:
@@ -313,14 +328,16 @@ models:
           - not_null
     data_tests:
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [student_id, attendance_date, class_id]
           config:
             severity: warn
 
+          arguments:
+            combination_of_columns: [student_id, attendance_date, class_id]
+    config:
+      meta:
+        owner: data-platform
   - name: stg_sis__assessments
     description: One row per assessment definition (schema `silver`), CDC-resolved.
-    meta:
-      owner: data-platform
     columns:
       - name: assessment_id
         description: Primary key.
@@ -330,20 +347,22 @@ models:
       - name: subject
         data_tests:
           - accepted_values:
-              values: ['mathematics', 'english', 'science', 'social_studies']
               config:
                 severity: warn
+              arguments:
+                values: ['mathematics', 'english', 'science', 'social_studies']
       - name: max_score
         data_tests:
           - not_null
 
+    config:
+      meta:
+        owner: data-platform
   - name: stg_sis__assessment_results
     description: >-
       One row per assessment result (schema `silver`), CDC-resolved. NULL
       score = registered but did not sit (assessment participation metric).
       Orphaned student_id is FLAGGED, never dropped.
-    meta:
-      owner: data-platform
     columns:
       - name: result_id
         description: Primary key.
@@ -354,23 +373,25 @@ models:
         description: Logical FK to stg_sis__students.
         data_tests:
           - relationships:
-              to: ref('stg_sis__students')
-              field: student_id
               config:
                 severity: warn
+              arguments:
+                to: ref('stg_sis__students')
+                field: student_id
       - name: is_orphan_student
         description: RI flag -- true when student_id has no matching stg_sis__students row.
         data_tests:
           - not_null
 
+    config:
+      meta:
+        owner: data-platform
   - name: stg_sis__dq_injected_defects
     description: >-
       Ground-truth log of every DQ defect datagen deliberately injected.
       Read in full (append-only, no CDC state resolution) by
       dq.dq_source_defect_summary. See platform/contracts and
       docs/validation/agent-briefs/B-datagen.md for the defect catalogue.
-    meta:
-      owner: data-platform
     columns:
       - name: defect_type
         description: >-
@@ -383,3 +404,6 @@ models:
         description: The sis.* table the defect was injected into.
         data_tests:
           - not_null
+    config:
+      meta:
+        owner: data-platform

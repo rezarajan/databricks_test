@@ -90,3 +90,5 @@ seeds:
 # project's first on-run-end hook) rather than replacing anything.
 on-run-end:
   - "{{ assert_no_pii_leaks() }}"
+flags:
+  require_generic_test_arguments_property: true

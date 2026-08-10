@@ -13,9 +13,6 @@ models:
       flags) DQ defect counts by defect_type/table_name. Powers the Data
       Quality Superset/Lightdash dashboards' "failing checks / affected
       datasets" panels. Grain -- defect_type x table_name.
-    meta:
-      owner: data-platform
-      domain: platform-quality
     columns:
       - name: defect_type
         description: >-
@@ -23,33 +20,37 @@ models:
           invalid_attendance_status, orphaned_fk, late_arriving,
           district_mismatch.
         data_tests: [not_null]
-        meta:
-          dimension:
-            label: Defect Type
+        config:
+          meta:
+            dimension:
+              label: Defect Type
       - name: table_name
         description: The sis.* table (bronze/silver name) the defect applies to.
         data_tests: [not_null]
-        meta:
-          dimension:
-            label: Source Table
+        config:
+          meta:
+            dimension:
+              label: Source Table
       - name: injected_count
         description: Ground-truth count of defects datagen deliberately injected.
         data_tests: [not_null]
-        meta:
-          metrics:
-            total_injected_defects:
-              type: sum
-              label: Total Injected Defects
-              description: Sum of ground-truth injected defect counts across defect_type/table_name.
+        config:
+          meta:
+            metrics:
+              total_injected_defects:
+                type: sum
+                label: Total Injected Defects
+                description: Sum of ground-truth injected defect counts across defect_type/table_name.
       - name: found_count
         description: Count the silver/gold DQ flags actually found for this defect_type/table_name.
         data_tests: [not_null]
-        meta:
-          metrics:
-            total_found_defects:
-              type: sum
-              label: Total Found Defects
-              description: Sum of silver/gold-flagged defect counts actually detected.
+        config:
+          meta:
+            metrics:
+              total_found_defects:
+                type: sum
+                label: Total Found Defects
+                description: Sum of silver/gold-flagged defect counts actually detected.
       - name: found_minus_injected
         description: >-
           found_count - injected_count. Zero means silver fully reconciles
@@ -57,17 +58,19 @@ models:
           investigating (under-detection or an unrelated real-world
           occurrence of the same condition).
         data_tests: [not_null]
-        meta:
-          metrics:
-            total_reconciliation_variance:
-              type: sum
-              label: Reconciliation Variance
-              description: >-
-                Sum of (found - injected); zero across all rows means silver
-                fully reconciles with datagen's seeded ground truth.
+        config:
+          meta:
+            metrics:
+              total_reconciliation_variance:
+                type: sum
+                label: Reconciliation Variance
+                description: >-
+                  Sum of (found - injected); zero across all rows means silver
+                  fully reconciles with datagen's seeded ground truth.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [defect_type, table_name]
+          arguments:
+            combination_of_columns: [defect_type, table_name]
 
   # ------------------------------------------------------------- Lightdash-only
   # pass-through views over quality/-owned tables (see _dq_sources.yml and
@@ -75,14 +78,15 @@ models:
   # sources, so these thin `select *` views exist purely to give it something
   # to attach meta to. No business logic; column descriptions copied verbatim
   # from the source declaration.
+    config:
+      meta:
+        owner: data-platform
+        domain: platform-quality
   - name: rpt_dq_check_results
     description: >-
       Lightdash-only pass-through view over dq.check_results (written by the
       quality/ loader, not dbt). One row per dbt node per run. Powers the
       Data Quality dashboard's "failing/warning checks by layer/owner" panels.
-    meta:
-      owner: data-platform
-      domain: platform-quality
     columns:
       - name: invocation_id
         description: dbt invocation UUID for the run; join key across all 3 quality tables.
@@ -90,187 +94,212 @@ models:
         description: dbt unique_id of the model/test node.
       - name: node_name
         description: Short node name.
-        meta:
-          dimension:
-            label: Check Name
+        config:
+          meta:
+            dimension:
+              label: Check Name
       - name: resource_type
         description: "model, test, source, etc."
       - name: test_severity
         description: error/warn from the test's config; null for non-test nodes.
-        meta:
-          dimension:
-            label: Severity
+        config:
+          meta:
+            dimension:
+              label: Severity
       - name: status
         description: "dbt result status: success/fail/warn/error/skipped."
-        meta:
-          dimension:
-            label: Status
-          metrics:
-            failed_checks:
-              type: count
-              label: Failed Checks
-              description: Count of check_results rows with status = fail (includes error/runtime error at the node level).
-              filters:
-                - status: fail
-            warned_checks:
-              type: count
-              label: Warned Checks
-              description: Count of check_results rows with status = warn (intentional DQ-defect-surfacing tests, by design).
-              filters:
-                - status: warn
-            passed_checks:
-              type: count
-              label: Passed Checks
-              filters:
-                - status: success
+        config:
+          meta:
+            dimension:
+              label: Status
+            metrics:
+              failed_checks:
+                type: count
+                label: Failed Checks
+                description: Count of check_results rows with status = fail (includes error/runtime error at the node level).
+                filters:
+                  - status: fail
+              warned_checks:
+                type: count
+                label: Warned Checks
+                description: Count of check_results rows with status = warn (intentional DQ-defect-surfacing tests, by design).
+                filters:
+                  - status: warn
+              passed_checks:
+                type: count
+                label: Passed Checks
+                filters:
+                  - status: success
       - name: failures
         description: Failing-row count reported by dbt tests (nullable).
-        meta:
-          metrics:
-            total_failing_rows:
-              type: sum
-              label: Total Failing Rows
+        config:
+          meta:
+            metrics:
+              total_failing_rows:
+                type: sum
+                label: Total Failing Rows
       - name: execution_time_s
         description: Node execution time in seconds.
-        meta:
-          metrics:
-            avg_execution_time_s:
-              type: average
-              label: Avg Execution Time (s)
+        config:
+          meta:
+            metrics:
+              avg_execution_time_s:
+                type: average
+                label: Avg Execution Time (s)
       - name: model_refs
         description: Comma-joined model/source name(s) the row concerns.
       - name: column_name
         description: Affected column, if the node targets one (nullable).
       - name: owner
         description: Owner metadata inherited from the node or its dependency.
-        meta:
-          dimension:
-            label: Owner
+        config:
+          meta:
+            dimension:
+              label: Owner
       - name: layer
         description: "Derived layer: bronze-source/silver/gold/dq/unknown."
-        meta:
-          dimension:
-            label: Layer
+        config:
+          meta:
+            dimension:
+              label: Layer
 
+    config:
+      meta:
+        owner: data-platform
+        domain: platform-quality
   - name: rpt_dq_run_summary
     description: >-
       Lightdash-only pass-through view over dq.run_summary (written by the
       quality/ loader, not dbt). One row per dbt invocation. Powers the Data
       Quality dashboard's run-summary trend panel.
-    meta:
-      owner: data-platform
-      domain: platform-quality
     columns:
       - name: invocation_id
         description: dbt invocation UUID; primary key (one row per run).
       - name: run_started_at
         description: Run timestamp.
-        meta:
-          dimension:
-            type: timestamp
-            label: Run Started At
-            time_intervals: ['DAY', 'WEEK', 'MONTH']
+        config:
+          meta:
+            dimension:
+              type: timestamp
+              label: Run Started At
+              time_intervals: ['DAY', 'WEEK', 'MONTH']
       - name: total
         description: Total check_results rows for the run.
-        meta:
-          metrics:
-            total_checks_run:
-              type: sum
-              label: Total Checks Run
+        config:
+          meta:
+            metrics:
+              total_checks_run:
+                type: sum
+                label: Total Checks Run
       - name: passed
         description: Count with status in {success, pass, partial success}.
-        meta:
-          metrics:
-            total_passed:
-              type: sum
-              label: Total Passed
+        config:
+          meta:
+            metrics:
+              total_passed:
+                type: sum
+                label: Total Passed
       - name: warned
         description: Count with status warn.
-        meta:
-          metrics:
-            total_warned:
-              type: sum
-              label: Total Warned
+        config:
+          meta:
+            metrics:
+              total_warned:
+                type: sum
+                label: Total Warned
       - name: failed
         description: Count with status in {fail, error, runtime error}.
-        meta:
-          metrics:
-            total_failed:
-              type: sum
-              label: Total Failed
+        config:
+          meta:
+            metrics:
+              total_failed:
+                type: sum
+                label: Total Failed
       - name: skipped
         description: Count with status skipped.
-        meta:
-          metrics:
-            total_skipped:
-              type: sum
-              label: Total Skipped
+        config:
+          meta:
+            metrics:
+              total_skipped:
+                type: sum
+                label: Total Skipped
       - name: models_built
         description: Model-resource rows that passed.
-        meta:
-          metrics:
-            total_models_built:
-              type: sum
-              label: Total Models Built
+        config:
+          meta:
+            metrics:
+              total_models_built:
+                type: sum
+                label: Total Models Built
       - name: models_failed
         description: Model-resource rows that failed.
-        meta:
-          metrics:
-            total_models_failed:
-              type: sum
-              label: Total Models Failed
+        config:
+          meta:
+            metrics:
+              total_models_failed:
+                type: sum
+                label: Total Models Failed
 
+    config:
+      meta:
+        owner: data-platform
+        domain: platform-quality
   - name: rpt_dq_asset_freshness
     description: >-
       Lightdash-only pass-through view over dq.asset_freshness (written by
       the quality/ loader, not dbt). One row per dbt source table per
       freshness-check run. Powers the Data Quality dashboard's source
       freshness panel.
-    meta:
-      owner: data-platform
-      domain: platform-quality
     columns:
       - name: invocation_id
         description: dbt invocation UUID for the freshness-check run.
       - name: checked_at
         description: generated_at timestamp of the sources.json artifact.
-        meta:
-          dimension:
-            type: timestamp
-            label: Checked At
-            time_intervals: ['DAY', 'WEEK', 'MONTH']
+        config:
+          meta:
+            dimension:
+              type: timestamp
+              label: Checked At
+              time_intervals: ['DAY', 'WEEK', 'MONTH']
       - name: source_name
         description: dbt source name (e.g. bronze).
       - name: table_name
         description: Source table name; matches dq_source_defect_summary's table_name.
-        meta:
-          dimension:
-            label: Source Table
+        config:
+          meta:
+            dimension:
+              label: Source Table
       - name: max_loaded_at
         description: Most recent load timestamp reported by dbt source freshness (nullable).
       - name: age_seconds
         description: max_loaded_at_time_ago_in_s (nullable).
-        meta:
-          metrics:
-            avg_age_seconds:
-              type: average
-              label: Avg Freshness Age (s)
-            max_age_seconds:
-              type: max
-              label: Max Freshness Age (s)
+        config:
+          meta:
+            metrics:
+              avg_age_seconds:
+                type: average
+                label: Avg Freshness Age (s)
+              max_age_seconds:
+                type: max
+                label: Max Freshness Age (s)
       - name: status
         description: "Freshness status: pass/warn/error/runtime error."
-        meta:
-          dimension:
-            label: Freshness Status
-          metrics:
-            freshness_errors:
-              type: count
-              label: Freshness Errors
-              filters:
-                - status: error
-            freshness_warnings:
-              type: count
-              label: Freshness Warnings
-              filters:
-                - status: warn
+        config:
+          meta:
+            dimension:
+              label: Freshness Status
+            metrics:
+              freshness_errors:
+                type: count
+                label: Freshness Errors
+                filters:
+                  - status: error
+              freshness_warnings:
+                type: count
+                label: Freshness Warnings
+                filters:
+                  - status: warn
+    config:
+      meta:
+        owner: data-platform
+        domain: platform-quality

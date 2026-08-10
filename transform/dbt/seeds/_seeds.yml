@@ -15,10 +15,10 @@ seeds:
       output (verified live: `demo-principal-qrc` ->
       1065649f-499c-4198-b1cc-2c2811a8c0f4, `demo-supervisor-victoria` ->
       17a4d3e8-5e1e-484a-8824-727b95c4bb0c).
-    meta:
-      owner: education-analytics
     config:
       schema: gold
+      meta:
+        owner: education-analytics
     columns:
       - name: principal
         description: >-
@@ -30,7 +30,8 @@ seeds:
         data_tests:
           - not_null
           - accepted_values:
-              values: ['district', 'school']
+              arguments:
+                values: ['district', 'school']
       - name: scope_value
         description: >-
           A `dim_district.district_name` (when scope_type='district') or
@@ -39,7 +40,8 @@ seeds:
         data_tests: [not_null]
     data_tests:
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [principal, scope_type, scope_value]
+          arguments:
+            combination_of_columns: [principal, scope_type, scope_value]
 
   - name: pii_registry
     description: >-
@@ -66,10 +68,10 @@ seeds:
       OTHER occurrence of these column names (including
       `gold.mart_pii_leak_demo.date_of_birth`, the deliberate leak demo) is
       still caught.
-    meta:
-      owner: education-analytics
     config:
       schema: gold
+      meta:
+        owner: education-analytics
     columns:
       - name: column_name
         description: Bare column name (case-insensitively matched) that must never appear in gold/pub.
@@ -79,7 +81,8 @@ seeds:
         data_tests:
           - not_null
           - accepted_values:
-              values: ['direct_identifier', 'sensitive_demographic']
+              arguments:
+                values: ['direct_identifier', 'sensitive_demographic']
       - name: note
         description: Free-text rationale / domain provenance for this entry.
         data_tests: [not_null]

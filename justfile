@@ -28,19 +28,25 @@ lakebase-tick *ARGS:
 admissions-load *ARGS:
     ./scripts/lakebase-admissions-load.sh {{ARGS}}
 
+# Local dbt engine is dbt Fusion (`dbt` on PATH, v2 — verified compatible:
+# full build, on-run-end PII guard, quarantine, artifacts). The uv env in
+# transform/dbt stays pinned to dbt-core/dbt-databricks 1.10.x mirroring
+# the scheduled Databricks job's engine; use `uv run dbt ...` there to
+# reproduce the job exactly.
+
 # PROOF: a "new job forgot to strip PII" simulation — builds a gold model
 # selecting a PII column; the on-run-end PII guard must FAIL the build.
 pii-leak-demo:
-    cd transform/dbt && uv run dbt build --select mart_pii_leak_demo \
+    cd transform/dbt && dbt build --select mart_pii_leak_demo \
         --vars '{enable_pii_leak_demo: true}' --target databricks
 
 # Build all dbt models (silver + gold + metric marts)
 dbt-build *ARGS:
-    cd transform/dbt && uv run dbt build {{ARGS}}
+    cd transform/dbt && dbt build {{ARGS}}
 
 # Run dbt tests only
 test *ARGS:
-    cd transform/dbt && uv run dbt test {{ARGS}}
+    cd transform/dbt && dbt test {{ARGS}}
 
 # Persist dbt run/test results into the dq schema for dashboards + catalogue
 quality:

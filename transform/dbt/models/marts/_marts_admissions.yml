@@ -10,23 +10,22 @@ version: 2
 # Literal `string` (Databricks is this project's only target as of the
 # local-kind-stack retirement -- see models/marts/_marts.yml's anchor for
 # the full rationale).
-x-string-type: &string_type "string"
-
 models:
   - name: dim_admission_school
     description: >-
       One row per T&T public ECCE centre / primary school. Grain --
       school_id. Excludes telephone_number/email/address on purpose (org
       contact stays in silver, stg_adm__schools).
-    meta:
-      owner: education-analytics
-      primary_key: school_id
     config:
       contract:
         enforced: true
+      meta:
+        owner: education-analytics
+        primary_key: school_id
     columns:
       - name: school_id
-        data_type: *string_type
+        data_type: &string_type "string"
+
         description: Primary key.
         data_tests: [not_null, unique]
       - name: school_name
@@ -43,27 +42,30 @@ models:
         description: One of ecce, primary.
         data_tests:
           - accepted_values:
-              values: ['ecce', 'primary']
+              arguments:
+                values: ['ecce', 'primary']
       - name: education_district
         data_type: *string_type
         description: One of the 8 T&T education districts.
         data_tests:
           - not_null
           - accepted_values:
-              values:
-                - Caroni
-                - North Eastern
-                - Port of Spain
-                - South Eastern
-                - St. George East
-                - St. Patrick
-                - Tobago
-                - Victoria
+              arguments:
+                values:
+                  - Caroni
+                  - North Eastern
+                  - Port of Spain
+                  - South Eastern
+                  - St. George East
+                  - St. Patrick
+                  - Tobago
+                  - Victoria
       - name: authority
         data_type: *string_type
         data_tests:
           - accepted_values:
-              values: ['Government', 'Government (Special)', 'Government Assisted']
+              arguments:
+                values: ['Government', 'Government (Special)', 'Government Assisted']
       - name: denominational_board
         data_type: *string_type
       - name: city
@@ -151,12 +153,12 @@ models:
       ethnicity/religion/income_bracket -- sensitive socio-demographic
       attributes kept aggregate-only (if ever surfaced at all), never at
       child row grain in gold.
-    meta:
-      owner: education-analytics
-      primary_key: child_id
     config:
       contract:
         enforced: true
+      meta:
+        owner: education-analytics
+        primary_key: child_id
     columns:
       - name: child_id
         data_type: *string_type
@@ -170,7 +172,8 @@ models:
         data_tests:
           - not_null
           - accepted_values:
-              values: ['tt_national', 'non_national', 'venezuelan_migrant']
+              arguments:
+                values: ['tt_national', 'non_national', 'venezuelan_migrant']
       - name: nationality
         data_type: *string_type
         data_tests: [not_null]
@@ -185,7 +188,8 @@ models:
         data_tests:
           - not_null
           - accepted_values:
-              values: ['ecce', 'primary']
+              arguments:
+                values: ['ecce', 'primary']
       - name: household
         data_type: *string_type
         description: >-
@@ -195,14 +199,16 @@ models:
           - not_null:
               config: {severity: warn}
           - accepted_values:
-              values: ['both_parents', 'one_parent', 'legal_guardian']
+              arguments:
+                values: ['both_parents', 'one_parent', 'legal_guardian']
       - name: childcare
         data_type: *string_type
         data_tests:
           - accepted_values:
-              values: ['babysitter', 'daycare', 'relative']
               config:
                 severity: warn
+              arguments:
+                values: ['babysitter', 'daycare', 'relative']
       - name: nsdsl_meal_preference
         data_type: *string_type
         description: >-
@@ -210,9 +216,10 @@ models:
           school-meals company.
         data_tests:
           - accepted_values:
-              values: ['breakfast', 'lunch', 'both', 'na']
               config:
                 severity: warn
+              arguments:
+                values: ['breakfast', 'lunch', 'both', 'na']
       - name: relationship_to_child
         data_type: *string_type
       - name: birth_year
@@ -232,21 +239,22 @@ models:
           comment); NULL when birth_year is NULL.
         data_tests:
           - accepted_values:
-              values: ['under 3', '3-4', '5-6', '7-8', '9+']
               config:
                 severity: warn
                 where: "age_band is not null"
 
+              arguments:
+                values: ['under 3', '3-4', '5-6', '7-8', '9+']
   - name: dim_guardian
     description: >-
       One row per guardian. Grain -- guardian_id. PII-FREE BY CONSTRUCTION:
       no address/city/login-timestamp columns.
-    meta:
-      owner: education-analytics
-      primary_key: guardian_id
     config:
       contract:
         enforced: true
+      meta:
+        owner: education-analytics
+        primary_key: guardian_id
     columns:
       - name: guardian_id
         data_type: *string_type
@@ -260,7 +268,8 @@ models:
         data_tests:
           - not_null
           - accepted_values:
-              values: ['tt_national', 'non_national', 'venezuelan_migrant']
+              arguments:
+                values: ['tt_national', 'non_national', 'venezuelan_migrant']
       - name: nationality
         data_type: *string_type
         description: >-
@@ -273,23 +282,25 @@ models:
         data_type: *string_type
         data_tests:
           - accepted_values:
-              values: ['primary', 'secondary', 'tertiary']
               config:
                 severity: warn
+              arguments:
+                values: ['primary', 'secondary', 'tertiary']
       - name: personal_identification_number_type
         data_type: *string_type
         data_tests:
           - accepted_values:
-              values:
-                - national_id
-                - passport
-                - driver_permit
-                - foreign_passport
-                - foreign_driver_permit
-                - migrant_registration_card
-                - non_national_id
               config:
                 severity: warn
+              arguments:
+                values:
+                  - national_id
+                  - passport
+                  - driver_permit
+                  - foreign_passport
+                  - foreign_driver_permit
+                  - migrant_registration_card
+                  - non_national_id
       - name: profile_completed
         data_type: boolean
         description: Parsed from the source's boolean-ish text profile_completed column.
@@ -304,22 +315,22 @@ models:
 
   - name: fct_application
     description: One row per admissions application. Grain -- application_id.
-    meta:
-      owner: education-analytics
-      primary_key: application_id
-      joins:
-        - join: dim_child
-          sql_on: "${fct_application.child_id} = ${dim_child.child_id}"
-          relationship: many-to-one
-        - join: dim_guardian
-          sql_on: "${fct_application.guardian_id} = ${dim_guardian.guardian_id}"
-          relationship: many-to-one
-        - join: dim_admission_school
-          sql_on: "${fct_application.school_id} = ${dim_admission_school.school_id}"
-          relationship: many-to-one
     config:
       contract:
         enforced: true
+      meta:
+        owner: education-analytics
+        primary_key: application_id
+        joins:
+          - join: dim_child
+            sql_on: "${fct_application.child_id} = ${dim_child.child_id}"
+            relationship: many-to-one
+          - join: dim_guardian
+            sql_on: "${fct_application.guardian_id} = ${dim_guardian.guardian_id}"
+            relationship: many-to-one
+          - join: dim_admission_school
+            sql_on: "${fct_application.school_id} = ${dim_admission_school.school_id}"
+            relationship: many-to-one
     columns:
       - name: application_id
         data_type: *string_type
@@ -330,47 +341,52 @@ models:
         data_tests:
           - not_null
           - relationships:
-              to: ref('dim_child')
-              field: child_id
+              arguments:
+                to: ref('dim_child')
+                field: child_id
       - name: guardian_id
         data_type: *string_type
         data_tests:
           - not_null
           - relationships:
-              to: ref('dim_guardian')
-              field: guardian_id
+              arguments:
+                to: ref('dim_guardian')
+                field: guardian_id
       - name: school_id
         data_type: *string_type
         data_tests:
           - not_null
           - relationships:
-              to: ref('dim_admission_school')
-              field: school_id
+              arguments:
+                to: ref('dim_admission_school')
+                field: school_id
       - name: application_year
         data_type: bigint
         data_tests:
           - not_null
           - accepted_values:
-              values: [2025, 2026]
+              arguments:
+                values: [2025, 2026]
       - name: status
         data_type: *string_type
         data_tests:
           - not_null
           - accepted_values:
-              values:
-                - admitted
-                - enrolled
-                - enrolled_other
-                - enrolled_rescinded
-                - enrolment_revoked
-                - inadmission
-                - pending
-                - pending_amend
-                - rescinded
-                - transfer_cancelled
-                - transfer_denied
-                - transfer_requested
-                - unadmitted
+              arguments:
+                values:
+                  - admitted
+                  - enrolled
+                  - enrolled_other
+                  - enrolled_rescinded
+                  - enrolment_revoked
+                  - inadmission
+                  - pending
+                  - pending_amend
+                  - rescinded
+                  - transfer_cancelled
+                  - transfer_denied
+                  - transfer_requested
+                  - unadmitted
       - name: is_active
         data_type: boolean
         description: Parsed from the source's boolean-ish text active column.
@@ -379,12 +395,13 @@ models:
         description: School-choice rank, 1-5; nullable.
         data_tests:
           - dbt_utils.accepted_range:
-              min_value: 1
-              max_value: 5
-              inclusive: true
               config:
                 where: "choice_rank is not null"
                 severity: warn
+              arguments:
+                min_value: 1
+                max_value: 5
+                inclusive: true
       - name: repeated_count
         data_type: bigint
         data_tests: [not_null]
@@ -397,7 +414,8 @@ models:
           - not_null:
               config: {severity: warn}
           - accepted_values:
-              values: ['ecce', 'primary']
+              arguments:
+                values: ['ecce', 'primary']
       - name: created_at
         data_type: timestamp
         data_tests: [not_null]
@@ -415,23 +433,24 @@ models:
       school_id x application_year. Status buckets: 4 key statuses
       individually + other_status_count for the remaining 9 workflow
       statuses.
-    meta:
-      owner: education-analytics
-      joins:
-        - join: dim_admission_school
-          sql_on: "${agg_admissions_school_year.school_id} = ${dim_admission_school.school_id}"
-          relationship: many-to-one
     config:
       contract:
         enforced: true
+      meta:
+        owner: education-analytics
+        joins:
+          - join: dim_admission_school
+            sql_on: "${agg_admissions_school_year.school_id} = ${dim_admission_school.school_id}"
+            relationship: many-to-one
     columns:
       - name: school_id
         data_type: *string_type
         data_tests:
           - not_null
           - relationships:
-              to: ref('dim_admission_school')
-              field: school_id
+              arguments:
+                to: ref('dim_admission_school')
+                field: school_id
       - name: school_name
         data_type: *string_type
         description: Denormalized from dim_admission_school.
@@ -445,7 +464,8 @@ models:
         data_tests:
           - not_null
           - accepted_values:
-              values: [2025, 2026]
+              arguments:
+                values: [2025, 2026]
       - name: applications_total
         data_type: bigint
         data_tests: [not_null]
@@ -478,21 +498,22 @@ models:
         description: used_capacity / max_intake_capacity; NULL when max_intake_capacity is NULL or 0.
         data_tests:
           - dbt_utils.accepted_range:
-              min_value: 0
-              max_value: 3
-              inclusive: true
               config:
                 where: "capacity_utilization is not null"
                 severity: warn
+              arguments:
+                min_value: 0
+                max_value: 3
+                inclusive: true
     data_tests:
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [school_id, application_year]
+          arguments:
+            combination_of_columns: [school_id, application_year]
       - dbt_utils.expression_is_true:
-          expression: >-
-            applications_total = admitted_count + enrolled_count + pending_count
-            + unadmitted_count + other_status_count
-
-  # -------------------------------------------------------- PII-guard demo ---
+          arguments:
+            expression: >-
+              applications_total = admitted_count + enrolled_count + pending_count
+              + unadmitted_count + other_status_count
   - name: mart_pii_leak_demo
     description: >-
       DISABLED BY DEFAULT (`config(enabled = var('enable_pii_leak_demo',
@@ -503,8 +524,6 @@ models:
       run with `--vars '{enable_pii_leak_demo: true}'` against a Databricks
       target -- see the model SQL's header comment for the exact repro
       command.
-    meta:
-      owner: education-analytics
     columns:
       - name: child_id
         description: FK to dim_child.child_id.
@@ -514,3 +533,6 @@ models:
           to catch -- macros/pii_guard.sql's on-run-end check must fail the
           build naming gold.mart_pii_leak_demo.date_of_birth whenever this
           model is enabled and built.
+    config:
+      meta:
+        owner: education-analytics
