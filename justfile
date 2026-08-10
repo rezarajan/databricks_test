@@ -48,14 +48,17 @@ quality:
 
 # ── Azure (OpenTofu) ─────────────────────────────────────────────────────────
 
-azure-plan env="dev":
-    cd infra/azure/envs/{{env}} && tofu init && tofu plan
+# NB: {{env}}.tfvars (gitignored; see {{env}}.example.tfvars) is passed
+# explicitly — tofu does not auto-load it, and without it list-typed vars
+# fall back to empty defaults and orphan the imports.tf blocks.
+azure-plan env="dev" *ARGS:
+    cd infra/azure/envs/{{env}} && tofu init && tofu plan -var-file={{env}}.tfvars {{ARGS}}
 
-azure-apply env="dev":
-    cd infra/azure/envs/{{env}} && tofu init && tofu apply
+azure-apply env="dev" *ARGS:
+    cd infra/azure/envs/{{env}} && tofu init && tofu apply -var-file={{env}}.tfvars {{ARGS}}
 
-azure-destroy env="dev":
-    cd infra/azure/envs/{{env}} && tofu destroy
+azure-destroy env="dev" *ARGS:
+    cd infra/azure/envs/{{env}} && tofu destroy -var-file={{env}}.tfvars {{ARGS}}
 
 # Validate all OpenTofu modules and envs without cloud credentials
 azure-validate:

@@ -249,11 +249,6 @@ import {
 }
 
 import {
-  to = module.network.azurerm_private_dns_zone.this["acr"]
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.Network/privateDnsZones/privatelink.azurecr.io"
-}
-
-import {
   to = module.network.azurerm_private_dns_zone.this["adls_blob"]
   id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.Network/privateDnsZones/privatelink.blob.core.windows.net"
 }
@@ -269,16 +264,6 @@ import {
 }
 
 import {
-  to = module.network.azurerm_private_dns_zone.this["postgres"]
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.Network/privateDnsZones/privatelink.postgres.database.azure.com"
-}
-
-import {
-  to = module.network.azurerm_private_dns_zone_virtual_network_link.this["acr"]
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.Network/privateDnsZones/privatelink.azurecr.io/virtualNetworkLinks/link-acr"
-}
-
-import {
   to = module.network.azurerm_private_dns_zone_virtual_network_link.this["adls_blob"]
   id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.Network/privateDnsZones/privatelink.blob.core.windows.net/virtualNetworkLinks/link-adls_blob"
 }
@@ -291,11 +276,6 @@ import {
 import {
   to = module.network.azurerm_private_dns_zone_virtual_network_link.this["keyvault"]
   id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.Network/privateDnsZones/privatelink.vaultcore.azure.net/virtualNetworkLinks/link-keyvault"
-}
-
-import {
-  to = module.network.azurerm_private_dns_zone_virtual_network_link.this["postgres"]
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.Network/privateDnsZones/privatelink.postgres.database.azure.com/virtualNetworkLinks/link-postgres"
 }
 
 import {
