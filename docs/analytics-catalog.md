@@ -3,16 +3,20 @@
 The single source of truth for **what the education data platform answers,
 for whom, and where**. Every metric, dashboard, and access rule below must
 be represented in the warehouse (dbt models on `lakehouse.gold`/`dq`/`pub`)
-and surfaced in the analytics platforms (Lightdash — production-promotion
-candidate — and Briefer). Downstream owners: `datagen/` must generate data
-rich enough to make every row of this catalog demonstrable; `transform/dbt`
-implements the models + metrics; `reporting/lightdash` + `reporting/briefer`
-surface them; Unity Catalog enforces the access model.
+and surfaced in the BI layer: 11 native Databricks AI/BI (Lakeview)
+dashboards (`reporting/databricks/`, see its README for the dashboard-to-
+dbt-model mapping). Downstream owners: `datagen/` (SIS domain) and
+`ingestion/admissions` (admissions domain) generate/land data rich enough
+to make every row of this catalog demonstrable; `transform/dbt` implements
+the models + metrics; Unity Catalog enforces the access model. (An earlier
+bake-off also evaluated Lightdash/Superset/Briefer/a bespoke app —
+retired 2026-08-06/2026-08-10, ADR-0011.)
 
 Geography: **Trinidad & Tobago**. Schools are real T&T schools; districts
 are the MoE's actual education districts. Performance archetypes mirror
 reality (traditional "prestige" schools rank top; a tail of struggling
-schools carries named, described interventions).
+schools carries named, described interventions). A second, real-data
+domain (admissions/parent-portal applications) is covered in §10.
 
 ---
 
@@ -20,7 +24,7 @@ schools carries named, described interventions).
 
 | Persona | UC group | Scope | Surfaces |
 |---|---|---|---|
-| **Platform Administrator** (Ministry HQ) | `edu-admins` | Everything: all districts, student-level detail, `dq.*` data quality, pipeline health | All Lightdash + Databricks dashboards + DQ dashboard |
+| **Platform Administrator** (Ministry HQ) | `edu-admins` | Everything: all districts, student-level detail, `dq.*` data quality, pipeline health | All 11 Lakeview dashboards, incl. Data Quality |
 | **District Supervisor** | `edu-district-supervisors` (+ per-user `district_scope` attribute) | Only rows for schools **in their district**, down to student level within it | District Operations, School Deep-Dive, Student Watchlist, Gender Equity (scoped) |
 | **School Principal** | `edu-principals` (+ `school_scope`) | Only their school, student-level within it | School Deep-Dive, Student Watchlist (scoped) |
 | **Public / Parent** | `edu-public` | **Aggregates only** — national + district + published-school-level rates; **no student rows, no gender-by-school small cells, no DQ** | Public Snapshot dashboard |
@@ -34,9 +38,12 @@ schools carries named, described interventions).
    Student-grained marts carry the same filter; `dq` schema is granted to
    `edu-admins` only; the `pub` schema (aggregate views, suppressed small
    cells) is the ONLY schema granted to `edu-public`.
-2. **BI-tool scoping**: Lightdash spaces per persona (dashboards for a
-   persona live in that persona's space); Briefer workspace restricted to
-   admins/analysts. This is UX partitioning — the *security* boundary is UC.
+2. **Dashboard-level grants**: `databricks_permissions.dashboard_readers`
+   grants `CAN_READ` per persona group per Lakeview dashboard
+   (`reporting/databricks/README.md`), and every dashboard runs with
+   viewer credentials so its queries execute as the viewing user — this is
+   UX partitioning on top of, not instead of, the UC row filters, which
+   remain the actual *security* boundary.
 3. **Provability**: `docs/validation/access-model.md` records, for each
    persona, the same query run as that principal showing: admin sees N
    districts; supervisor sees exactly 1; principal sees exactly 1 school;
@@ -105,15 +112,15 @@ Governed definitions live once, in dbt (`macros/metrics.sql` + model meta).
 
 ## 4. Query archetypes each platform must demonstrate
 
-1. **Headline KPI** (big number + period-over-period delta) — Lightdash big-number tiles.
+1. **Headline KPI** (big number + period-over-period delta) — Lakeview counter tiles.
 2. **Trend** (daily/monthly line, national + drill by district/school).
 3. **Ranking / leaderboard** (top-/bottom-N schools; prestige schools visibly top).
 4. **Cohort comparison** (M vs F side-by-side on any metric).
 5. **Distribution** (score bands, attendance histograms).
 6. **Pre/post + control** (intervention DiD curves, `months_since_start` axis).
 7. **Drill to student** (school → grade → student watchlist; admin/scoped only).
-8. **Self-serve explore** (Lightdash "explore from here" off any governed metric).
-9. **Native warehouse dashboards** (Databricks AI/BI mirrors incl. symbol maps, viewer-credentialed).
+8. **Ad-hoc exploration** (Databricks SQL editor/notebooks against the same governed gold marts, for anyone with warehouse + UC access).
+9. **Native warehouse dashboards** (Databricks AI/BI, incl. symbol maps, viewer-credentialed — the only BI layer; not a mirror of anything else).
 10. **Real-time feed** (CDF-fed: today's attendance capture by school, live enrollment changes; freshness measured in minutes, not daily batch).
 11. **Access-scoped query** (same dashboard, different persona → different rows; the RLS proof).
 
@@ -144,15 +151,17 @@ a believable ramp (`1−exp(−t/4.5)`) toward `steady` levels post-start.
 | 8 | **Data Quality** | Admin only | check results, injected-vs-found, freshness, run trend |
 | 9 | **Public Snapshot** | Public/Parent | national + district attendance & participation aggregates, published school-level annual rates (suppressed cells < 10 students) |
 | 10 | **Live Operations** (real-time) | Admin/Supervisor | today's attendance-capture % by school, events landed last hour, enrollment changes today |
+| 11 | **School Access Map** (geo, §9) | Admin/Supervisor (scoped) | symbol map of schools, H3-cell underserved density, proposed-site markers, out-of-3km KPIs by district |
 
-Every dashboard above is ALSO mirrored natively in Databricks AI/BI
-(Lakeview, 100% tofu) plus the geo-only #11 School Access Map — see
-reporting/databricks/README.md.
+All 11 are native Databricks AI/BI (Lakeview) dashboards, provisioned
+100% via `databricks_dashboard` tofu resources — see
+`reporting/databricks/README.md` for the exact dashboard-to-dbt-model
+mapping and tile-level detail.
 
 ## 7. Real-time (CDF) use-cases
 
-Once the source of record moves to **Lakebase** (managed Postgres on
-Databricks) with Change Data Feed on the synced Delta tables:
+The source of record is **Lakebase** (managed Postgres on Databricks) with
+Change Data Feed on the synced Delta tables (`docs/lakebase-runbook.md`):
 
 * **Live attendance capture** — as schools mark attendance during the
   morning, `bronze` receives changes continuously; a streaming/frequent
@@ -166,11 +175,14 @@ Databricks) with Change Data Feed on the synced Delta tables:
 
 ## 8. Traceability
 
-Every metric above maps: **dbt model (+ meta.metrics key) → Lightdash
-explore/chart → dashboard → persona/space**, recorded as dbt `exposures`
-and checked by `reporting/lightdash`'s field-ID cross-check. The demo deck
-(docs/demo/) walks dashboards 1→10 in order, then proves the access model
-(§1.3), then shows the real-time tick (§7).
+Every metric above maps: **dbt model (+ meta.metrics key) → Lakeview
+dataset SQL → dashboard tile → persona group grant**, recorded as dbt
+`exposures` and cross-checked by hand against
+`reporting/databricks/README.md`'s per-dashboard dataset/tile mapping
+(every dataset's SQL is checked against the dbt column lists it queries).
+The demo deck (docs/demo/) walks dashboards 1→10 in order, then proves the
+access model (§1.3), then shows the real-time tick (§7); the geo dashboard
+(#11) is a separate workstream (§9).
 
 ---
 
@@ -217,7 +229,38 @@ school? Where should new schools be placed?
 
 ### Surfaces
 
-Databricks AI/BI dashboard "School Access Map": symbol map of schools,
-H3-cell underserved density, proposed-site markers, out-of-3km KPIs by
-district. (Lightdash 1.58 has no map chart type — the map lives in the
-Databricks mirror suite; Lightdash carries the tabular/KPI versions.)
+Databricks AI/BI dashboard #11, "School Access Map": symbol map of
+schools, H3-cell underserved density, proposed-site markers, out-of-3km
+KPIs by district — see `reporting/databricks/README.md`.
+
+---
+
+## 10. Admissions domain (real parent-portal data)
+
+A second, independently-landed domain (ADR-0011): real parent-portal
+exports (`priv/`, gitignored PII) loaded via `just admissions-load` into
+Lakebase schema `admissions`, replicated by its own CDF into
+`lakehouse.bronze_adm`. Landing contract: `platform/contracts/admissions-landing.md`.
+
+### Marts (`transform/dbt/models/marts/`)
+
+| Model | Grain | Content |
+|---|---|---|
+| `dim_child` | child | birth-year/age-band only (no DOB, no name) |
+| `dim_guardian` | guardian | non-PII guardian attributes only |
+| `dim_admission_school` | school (admissions domain) | school/ECCE-centre attributes |
+| `fct_application` | application | one row per parent-portal application, PII-free |
+| `agg_admissions_school_year` | school × year | application counts/rates by school and year |
+
+### PII posture
+
+The raw exports and the `admissions` Lakebase schema/bronze/silver layers
+contain real PII (DOB, home address, precise home geolocation) and
+sensitive categories (ethnicity, religion, income bracket) — admins-only,
+never in `gold`/`pub`. This is enforced at build time, not just by
+convention: `transform/dbt/seeds/pii_registry.csv` names every known
+PII/sensitive column, and an `on-run-end` hook
+(`assert_no_pii_leaks()`) fails the dbt build if any registry-named column
+lands in `gold`/`pub`. `just pii-leak-demo` is a standing regression test
+for the guard itself — it deliberately builds a gold model that selects a
+PII column and asserts the build fails.

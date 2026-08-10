@@ -1,25 +1,28 @@
-%% Education data platform — layered architecture (local + Azure component mapping)
-%% Rendered copy embedded in docs/architecture.md; this file is the standalone source.
+%% Education data platform — layered architecture and data flow
+%% Rendered copy embedded in docs/architecture.md §7.1; this file is the
+%% standalone source. Reflects the post-consolidation architecture
+%% (ADR-0011): Lakebase Postgres canonical source, Databricks/Unity
+%% Catalog only, no local parity stack.
 flowchart TB
-    subgraph SRC["Source systems"]
-        SIS[("PostgreSQL: sis schema<br/>districts / schools / students /<br/>enrollments / attendance / assessments")]
+    subgraph SRC["Source — Lakebase Postgres (databricks_postgres)"]
+        SIS[("schema sis<br/>districts / schools / students /<br/>enrollments / attendance / assessments")]
+        ADMS[("schema admissions<br/>real parent-portal exports<br/>(schools, parent_portal)")]
     end
 
-    subgraph ING["Ingestion — substitution boundary"]
-        direction LR
-        CDCLOCAL["Local: edu-cdc<br/>(wal2json logical decoding)"]
-        CDCAZ["Azure: Lakeflow Connect<br/>or Airbyte OSS"]
+    subgraph ING["Ingestion — Lakebase Change Data Feed (wal2delta)"]
+        CDF["2 independent CDF configs<br/>sis -> bronze_lb<br/>admissions -> bronze_adm"]
     end
 
-    subgraph LAKE["Lakehouse — Apache Iceberg on object storage"]
+    subgraph LAKE["Lakehouse — Delta Lake on ADLS Gen2, Unity Catalog-governed"]
         direction TB
-        BRONZE[("bronze.*<br/>append-only, full source fidelity,<br/>CDC envelope columns")]
-        SILVER[("silver.*<br/>conformed, typed, deduplicated,<br/>DQ-flagged (defects never dropped)")]
-        GOLD[("gold.*<br/>dims, facts, aggregates,<br/>governed metric marts")]
+        BRONZE[("bronze_lb / bronze_adm<br/>lb_&lt;table&gt;_history, append-only,<br/>full source fidelity")]
+        SILVER[("silver.*<br/>conformed, typed, deduplicated,<br/>DQ-flagged; admins-only")]
+        GOLD[("gold.*<br/>dims, facts, aggregates,<br/>governed metric marts;<br/>PII-free by construction")]
+        PUB[("pub.*<br/>k-suppressed public aggregates")]
     end
 
-    subgraph XFORM["Transformation — dbt Core"]
-        DBT["dbt models, contracts, tests,<br/>semantic metrics, exposures<br/>(dbt-trino local / dbt-databricks Azure)"]
+    subgraph XFORM["Transformation — dbt Core (dbt-databricks)"]
+        DBT["dbt models, contracts, tests,<br/>semantic metrics, exposures,<br/>on-run-end PII guard"]
     end
 
     subgraph QUALITY["Data quality"]
@@ -27,40 +30,29 @@ flowchart TB
         DQSCHEMA[("dq.*<br/>check_results, asset_freshness")]
     end
 
-    subgraph GOV["Governance & catalogue overlay"]
-        CATLOCAL["Local: OpenMetadata<br/>(+ OpenSearch index)"]
-        CATAZ["Azure: Unity Catalog"]
+    subgraph GOV["Governance & catalogue — Unity Catalog"]
+        CAT["persist_docs -> UC column comments<br/>+ auto lineage capture"]
     end
 
     subgraph BI["Reporting"]
-        SS["Apache Superset<br/>dashboards on gold + dq only"]
+        LV["11 Databricks AI/BI (Lakeview)<br/>dashboards on gold/dq/pub, viewer-credentialed"]
     end
 
-    SIS --> CDCLOCAL
-    SIS --> CDCAZ
-    CDCLOCAL --> BRONZE
-    CDCAZ --> BRONZE
+    SIS --> CDF
+    ADMS --> CDF
+    CDF --> BRONZE
     BRONZE --> DBT
     DBT --> SILVER
     DBT --> GOLD
+    DBT --> PUB
     DBT --> DQLOAD
     DQLOAD --> DQSCHEMA
-    GOLD --> SS
-    DQSCHEMA --> SS
+    GOLD --> LV
+    PUB --> LV
+    DQSCHEMA --> LV
 
-    BRONZE -. registered/described .-> CATLOCAL
-    SILVER -. registered/described .-> CATLOCAL
-    GOLD -. registered/described .-> CATLOCAL
-    DQSCHEMA -. registered/described .-> CATLOCAL
-    SS -. registered .-> CATLOCAL
-
-    BRONZE -. registered/described .-> CATAZ
-    SILVER -. registered/described .-> CATAZ
-    GOLD -. registered/described .-> CATAZ
-    DQSCHEMA -. registered/described .-> CATAZ
-    SS -. registered .-> CATAZ
-
-    classDef local fill:#eef,stroke:#446;
-    classDef azure fill:#efe,stroke:#464;
-    class CDCLOCAL,CATLOCAL local;
-    class CDCAZ,CATAZ azure;
+    BRONZE -. registered/described .-> CAT
+    SILVER -. registered/described .-> CAT
+    GOLD -. registered/described .-> CAT
+    DQSCHEMA -. registered/described .-> CAT
+    LV -. registered .-> CAT

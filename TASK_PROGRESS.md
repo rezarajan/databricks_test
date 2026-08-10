@@ -273,3 +273,38 @@ Phase 2: G → H/I (parallel) → J → K → L.
   sees exactly 1 district in geo marts. 4,097 students (26%) beyond 3 km of
   any school; 5 proposed sites all >=3.67 km from existing schools.
   Evidence: docs/validation/geo-layer.md.
+* 2026-08-10 (admissions domain + Lakebase-canonical consolidation): PII
+  HYGIENE FIRST — priv/ (real T&T parent-portal exports: schools 639 rows,
+  parent_portal 111,978 rows x 171 cols, ~110 cols redacted-at-export but
+  real DOB/home-address/precise-geo present) gitignored, jj-untracked, and
+  purged from all local git objects; never pushed. LANDING ZONE:
+  ingestion/admissions `adm-load` replicates the exports into Lakebase PG
+  schema `admissions` with pandas-inferred DDL (all-NULL redacted cols ->
+  text; 34 dirty DOBs — 31 invalid dates + 3 five-digit years — land as
+  text per bronze fidelity), PK + REPLICA IDENTITY FULL, TRUNCATE+COPY
+  idempotency; VERIFIED LIVE 2x: 639 + 111,978 rows, relreplident='f',
+  contract: platform/contracts/admissions-landing.md. CDF: bronze_adm UC
+  schema + gated databricks_postgres_cdf_config "admissions" authored
+  (separate schema — lb_<table>_history names collide across PG schemas);
+  OPERATOR ACTION REQUIRED: targeted apply saved (creates bronze_adm,
+  destroys empty bronze/bronze_current), then flip
+  lakebase_enable_admissions_cdf=true + apply, then full apply executes the
+  legacy destroys (postgres-flexible server, ACR, lightdash/viz remains,
+  edu secret scope — enumerated in the chore(legacy) commit). DBT:
+  admissions bronze->silver->gold with EVERY column described (205 source
+  cols), stg_adm__* CDF-resolve + entity dedupe, PII-free-by-construction
+  dim_child (birth_year/age_band only)/dim_guardian, fct_application,
+  agg_admissions_school_year; +persist_docs pushes descriptions to UC
+  (column lineage auto-captured). PII GUARD: seeds/pii_registry.csv +
+  on-run-end assert_no_pii_leaks() FAILS any build that lands a
+  registry-named column in gold/pub (information_schema check, catches
+  models with no yml; narrow grandfathered allowlist for synthetic-SIS
+  dim_student/mart_student_watchlist); just pii-leak-demo = deliberate
+  accident simulation. LEGACY REMOVED (ADR-0011): infra/local kind stack,
+  ingestion/cdc, catalog/OpenMetadata, reporting/{superset,lightdash,
+  briefer,dashapp}, azure modules {postgres-flexible,redis,superset|
+  briefer|dashapp|lightdash-runtime}, trino dbt target + cross_db
+  dispatch + target.type guards (rt/geo models now always-on), legacy
+  bronze/bronze_current sources, stale justfile targets/scripts/.env.example;
+  quality loader Databricks-only. VCS now jj (colocated); commit series:
+  hygiene -> loader+CDF -> legacy(local) -> dbt -> legacy(tf/reporting).

@@ -1,107 +1,125 @@
 # Platform contract
 
 Single source of truth for names, endpoints, and interfaces shared by every
-component (datagen, ingestion, dbt, quality, catalogue, Superset, IaC).
-Sub-projects MUST read values from here rather than inventing their own.
+component (datagen, `ingestion/admissions`, dbt, quality, IaC). Sub-projects
+MUST read values from here rather than inventing their own.
+
+Status: reflects the post-consolidation architecture
+(ADR-0011, 2026-08-10). Lakebase Postgres is the canonical database source
+and the only ingestion mechanism is its Change Data Feed. There is no local
+kind/Trino/MinIO/Lakekeeper stack, no `ingestion/cdc`, no OpenMetadata, no
+Superset — see ADR-0011 for what was removed and why.
 
 ## Data layers
 
-| Layer  | Purpose                                   | Owner      | Storage |
-|--------|-------------------------------------------|------------|---------|
-| source | Operational SIS (PostgreSQL)              | datagen    | Postgres `sis` db, schema `sis` |
-| bronze | Raw CDC landing, full source fidelity     | ingestion  | Iceberg schema `bronze` |
-| silver | Conformed, typed, deduplicated, validated | dbt        | Iceberg schema `silver` |
-| gold   | Reporting marts + governed metric tables  | dbt        | Iceberg schema `gold` |
-| dq     | Data-quality results and monitoring       | quality    | Iceberg schema `dq` |
+| Layer  | Purpose                                               | Owner                        | Storage |
+|--------|--------------------------------------------------------|-------------------------------|---------|
+| source | Operational data landing zone (Postgres)                | `datagen` (`sis`) / `ingestion/admissions` (`admissions`) | Lakebase Postgres, database `databricks_postgres`, schemas `sis` and `admissions` |
+| bronze | Raw Change Data Feed landing, full source fidelity, append-only | Lakebase CDF (`wal2delta`) | Unity Catalog schemas `bronze_lb` (sis domain) and `bronze_adm` (admissions domain); Delta tables named `lb_<table>_history` |
+| silver | Conformed, typed, deduplicated, DQ-flagged (admins-only, may carry PII) | `transform/dbt` | Unity Catalog schema `silver` |
+| gold   | Reporting marts + governed metric tables (PII-free by construction) | `transform/dbt` | Unity Catalog schema `gold` |
+| pub    | Public/parent-safe aggregate views (k-suppressed, no PII) | `transform/dbt`          | Unity Catalog schema `pub` |
+| dq     | Data-quality results and monitoring (admin-only)      | `quality/`                   | Unity Catalog schema `dq` |
 
-## Local stack (kind cluster `edu-platform`, namespace `data-platform`)
+Two domains land in the same layer model on independent PG schemas / bronze
+schemas, so their table names (both define `schools`) never collide:
 
-| Component | Implementation | In-cluster endpoint | Localhost (port-forward / NodePort) |
-|---|---|---|---|
-| Object storage | MinIO | `http://minio:9000` | `http://localhost:9000` (console 9001) |
-| Iceberg catalog | Lakekeeper (Iceberg REST) | `http://lakekeeper:8181/catalog` | `http://localhost:8181` |
-| Query engine | Trino | `http://trino:8080` | `http://localhost:8080` |
-| Source DB | PostgreSQL 16 (wal_level=logical) | `postgres-source:5432` db `sis` | `localhost:5433` |
-| Superset metadata DB | PostgreSQL 16 | `postgres-superset:5432` db `superset` | — |
-| Cache | Redis | `redis:6379` | — |
-| BI | Superset | `http://superset:8088` | `http://localhost:8088` |
-| Catalogue | OpenMetadata | `http://openmetadata:8585` | `http://localhost:8585` |
+* **`sis`** — synthetic SIS data from `datagen/` (districts, schools,
+  students, attendance, assessments, interventions).
+* **`admissions`** — real parent-portal exports (`priv/`, gitignored) loaded
+  by `ingestion/admissions` (`just admissions-load`). Landing contract:
+  `platform/contracts/admissions-landing.md`.
 
-* MinIO bucket: `lakehouse` (warehouse root `s3://lakehouse/`).
-* Lakekeeper warehouse name: `lakehouse`.
-* Trino catalog name: `lakehouse` (Iceberg connector → Lakekeeper REST).
-* Trino schemas: `bronze`, `silver`, `gold`, `dq`.
-* dbt profile target `local`: `trino` adapter, host `localhost`, port 8080,
-  catalog `lakehouse`, user `dbt`, no auth (local only).
-* Local credentials are development-only defaults, kept in k8s Secrets and
-  `.env` (gitignored); `.env.example` documents them. Never hard-code in code.
+## Components (current — Databricks/Azure; no local parity stack)
 
-## Azure mapping (same contracts, different implementations)
-
-| Concept | Local | Azure |
+| Component | Implementation | Notes |
 |---|---|---|
-| Object storage | MinIO | ADLS Gen2 |
-| Iceberg/lakehouse catalog | Lakekeeper REST | Unity Catalog |
-| Compute | Trino | Databricks SQL / clusters |
-| CDC ingestion | `ingestion/cdc` (wal2json → Iceberg) | Lakeflow Connect (or Airbyte) — same bronze envelope |
-| Catalogue/lineage | OpenMetadata | Unity Catalog (+ dbt docs) |
-| BI | Superset (k8s) | Superset (Azure Container Apps) |
-| Secrets | k8s Secrets | Azure Key Vault |
+| Operational database | **Lakebase** (Databricks-managed, autoscaling Postgres 17) | Project `edu-sis-dev`, database `databricks_postgres`; see `docs/lakebase-runbook.md` |
+| Table storage | ADLS Gen2 + Delta Lake, governed by Unity Catalog | Catalog `lakehouse` |
+| CDC / ingestion | Lakebase Change Data Feed (`wal2delta`, built into Lakebase compute) | No external CDC service; ~15s flush; see "Ingestion contract" below |
+| Compute | Databricks SQL serverless warehouse + dbt-databricks | `transform/dbt/`, target `databricks` |
+| Catalogue / lineage | Unity Catalog | dbt `persist_docs` pushes model/column descriptions to UC comments; lineage auto-captured from the query/model graph — no separate metadata-catalogue product |
+| BI | Databricks AI/BI (Lakeview) — 11 dashboards | `reporting/databricks/dashboards/*.serialized.json`, provisioned by `databricks_dashboard` resources (`infra/azure/envs/dev/databricks_dashboards.tf`) |
+| Secrets | Azure Key Vault | No local `.env`/k8s-Secret path remains |
 
-## Ingestion contract (the substitution boundary)
+datagen and `ingestion/admissions` are ordinary Python CLIs that connect to
+Lakebase over the Postgres wire protocol from an operator machine or CI —
+that is the only thing that runs "locally". Everything downstream (CDF →
+bronze → dbt → gold/pub/dq → Lakeview) runs on Databricks; there is no
+local stand-in for it to keep in parity. See ADR-0011 for the retired local
+kind stack, `ingestion/cdc` (wal2json), OpenMetadata, and the
+Superset/Lightdash/Briefer/dashapp bake-off.
 
-Any CDC implementation (local Python CDC, Airbyte, Lakeflow Connect CDC) MUST
-land one bronze table per source table, named `bronze.<source_table>`,
-containing ALL source columns (fidelity-preserving, no renames, no cleansing)
-plus the envelope columns in `cdc-envelope.md`. dbt reads ONLY `bronze.*`;
-swapping the ingestion tool must not change any dbt model.
+## Ingestion contract
 
-**Exception — query-based ingestion (Azure, `feat/ingestion-lakeflow-query`):**
-the GA Lakeflow Connect QUERY-BASED Postgres connector (as opposed to its
-still-Public-Preview CDC/gateway sibling) cannot physically produce the
-`r/c/u/d` envelope above — it only ever observes current-row state per
-primary key, not discrete change events. It lands into a SEPARATE schema,
-`bronze_current.<source_table>` (raw source columns only, no envelope), and
-`transform/dbt/macros/bronze_source.sql` is the ONE place that normalizes
-both shapes back to what every staging model expects, selected by the dbt var
-`lakeflow_ingestion_mode` (`cdc` default / `lakeflow_query`). dbt models still
-never read `bronze_current.*` directly, so the "no dbt model changes when the
-ingestion tool is swapped" guarantee holds at the model level even though it
-required one shared macro to hold at the source-shape level. Fidelity
-(injected DQ defects copied verbatim, nothing "fixed" in bronze) is preserved
-in both shapes. The accepted trade-off — no hard-delete capture, no
-intermediate-state capture between scheduled runs — is documented in
-`docs/lakeflow-query-ingestion-runbook.md`, along with the full rationale and
-the fallback procedure (`edu_cdc_job.tf`, kept paused).
+**Lakebase Change Data Feed (`wal2delta`)** is the only ingestion
+mechanism. Every table in a replicated PG schema needs a primary key and
+`REPLICA IDENTITY FULL`; empty tables are skipped by the feed until they
+hold at least one row. The feed produces, per source table, an append-only
+`lakehouse.<bronze_schema>.lb_<source_table>_history` Delta table with
+system columns `_pg_change_type` (`insert` / `update_preimage` /
+`update_postimage` / `delete`), `_pg_lsn`, `_pg_xid`, `_timestamp`,
+`_sort_by` (monotonic total order).
 
-**CURRENT (2026-08-06) — Lakebase Change Data Feed (Azure, the live path):**
-the SIS system-of-record moved to a Databricks **Lakebase Autoscaling**
-project (`edu-sis-dev`, wire-compatible Postgres 17; tables in the mandatory
-`databricks_postgres` database, schema `sis`, contract otherwise unchanged).
-Its built-in Change Data Feed (`wal2delta`) captures every insert/update/
-delete from the WAL and appends it to
-`lakehouse.bronze_lb.lb_<source_table>_history` (~15 s flush) with system
-columns `_pg_change_type` (`insert`/`update_preimage`/`update_postimage`/
-`delete`), `_pg_lsn`, `_pg_xid`, `_timestamp`, `_sort_by` (monotonic total
-order). This is the RICHEST shape — true c/u/d semantics *and* hard-delete
-capture — and `bronze_source()` mode `lakebase_cdf` maps it exactly onto the
-`cdc-envelope.md` contract (insert→`c`, update_postimage→`u`, delete→`d`,
-preimages filtered; `_sort_by`→`_cdc_lsn`; `_timestamp`→`_cdc_extracted_at`).
-Requirements: every source table has `REPLICA IDENTITY FULL` (datagen sets
-this on create) and empty tables are skipped by the feed until first insert.
-The retired paths (Lakeflow query connector, wal2json edu-cdc job) were
-destroyed 2026-08-06 — see the stub headers in
-`infra/azure/envs/dev/{lakeflow_ingestion,edu_cdc_job}.tf`. The local kind
-stack still runs vanilla Postgres + mode `cdc`.
+`transform/dbt/macros/bronze_source.sql`'s `bronze_source()` macro (mode
+`lakebase_cdf`) is the ONE place that maps this shape onto the CDC-envelope
+contract every staging model reads (`platform/contracts/cdc-envelope.md`):
+`insert`→`c`, `update_postimage`→`u`, `delete`→`d` (preimages filtered out);
+`_sort_by`→`_cdc_lsn`; `_timestamp`→`_cdc_extracted_at`. Staging models
+depend only on the macro's mapped output, never on the raw `lb_*_history`
+columns directly — so the envelope contract, not the physical CDF shape, is
+what every downstream model is written against.
+
+Two independent feeds exist, gated by separate tofu variables
+(`infra/azure/envs/dev/lakebase.tf`):
+
+* `databricks_postgres_cdf_config.sis` — PG schema `sis` → `bronze_lb`,
+  gated by `lakebase_enable_cdf`.
+* `databricks_postgres_cdf_config.admissions` — PG schema `admissions` →
+  `bronze_adm`, gated by `lakebase_enable_admissions_cdf`. A separate
+  destination schema is mandatory: CDF destination table names carry no
+  PG-schema prefix, and both `sis` and `admissions` define a `schools`
+  table.
+
+**Historical note (retired, see ADR-0011):** earlier iterations of this
+platform used a local kind-based Postgres plus a custom `wal2json` CDC
+service (`ingestion/cdc`), and later a GA Lakeflow Connect query-based
+Postgres connector landing into a schema `bronze_current` (no true CDC
+envelope; mapped by the same `bronze_source()` macro under a now-removed
+`lakeflow_query` mode). Both were destroyed in the live environment and
+removed from the repo (2026-08-06 and 2026-08-10 respectively);
+`bronze_source()` now only has the `lakebase_cdf` mode.
+
+## PII posture
+
+* Bronze and silver may carry PII (admissions domain: DOB, home address,
+  precise geolocation) and are admins-only.
+* Gold and `pub` are PII-free **by construction** — no registry-listed
+  column is selected into any gold/pub model.
+* Enforced at build time: `transform/dbt/seeds/pii_registry.csv` lists every
+  known PII/sensitive column; an `on-run-end` hook
+  (`assert_no_pii_leaks()`, `transform/dbt/macros/pii_guard.sql`) queries
+  `information_schema` after every build and **fails the build** if a
+  registry-named column landed in `gold`/`pub`. `just pii-leak-demo` runs a
+  deliberate "forgot to strip PII" simulation to prove the guard trips.
+* Enforced at query time: Unity Catalog row-filter UDFs scope district/
+  school/student-grained gold marts to the querying principal's
+  `gold.access_scope`; geo marts additionally k-suppress any cell with
+  fewer than 5 students (`docs/analytics-catalog.md` §1 and §9).
+* Landing-zone specifics (admissions domain):
+  `platform/contracts/admissions-landing.md`.
 
 ## Identity/ownership conventions
 
 * Every dbt model has `meta.owner` (team slug, e.g. `data-platform`,
-  `education-analytics`) and a description.
-* Domains: `education` (business data), `platform-quality` (dq schema).
+  `education-analytics`) and a description; `persist_docs` pushes
+  descriptions to Unity Catalog column comments so they're visible in the
+  Catalog Explorer, not just in dbt docs.
+* Domains: `education` (SIS business data), `admissions` (real parent-portal
+  domain), `platform-quality` (dq schema).
 
 ## Command surface (justfile at repo root — thin wrappers only)
 
-`just bootstrap · local-up · local-down · seed · ingest · dbt-build · test ·
-quality · catalog-sync · superset-init · endpoints · validate · azure-plan ·
-azure-apply · azure-destroy`
+`just bootstrap · lakebase-seed · lakebase-tick · admissions-load ·
+pii-leak-demo · dbt-build · test · quality · azure-plan · azure-apply ·
+azure-destroy · azure-validate`
