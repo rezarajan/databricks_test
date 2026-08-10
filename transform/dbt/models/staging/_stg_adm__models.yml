@@ -86,11 +86,18 @@ models:
         description: >-
           Parsed from coordinates_wkt. Approximate school location --
           institutional fact, NOT personal PII (contrast with
-          stg_adm__geodata.home_longitude).
-        data_tests: [not_null]
+          stg_adm__geodata.home_longitude). Source defect: 16 schools have
+          no coordinates in the export (warn, preserved per bronze fidelity).
+        data_tests:
+          - not_null:
+              config: {severity: warn}
       - name: school_latitude
-        description: Parsed from coordinates_wkt. Institutional fact, NOT personal PII.
-        data_tests: [not_null]
+        description: >-
+          Parsed from coordinates_wkt. Institutional fact, NOT personal PII.
+          Source defect: 16 schools lack coordinates (warn).
+        data_tests:
+          - not_null:
+              config: {severity: warn}
       - name: created_at
         data_tests: [not_null]
       - name: updated_at
@@ -156,9 +163,13 @@ models:
                 - transfer_requested
                 - unadmitted
       - name: school_level
-        description: One of ecce, primary.
+        description: >-
+          One of ecce, primary. Source defect: NULL for ~101k of 111,978
+          applications in the export (the populated companion field is
+          children_school_level) -- warn, preserved per bronze fidelity.
         data_tests:
-          - not_null
+          - not_null:
+              config: {severity: warn}
           - accepted_values:
               values: ['ecce', 'primary']
       - name: choice_rank
@@ -255,9 +266,12 @@ models:
       - name: primary_language
         data_tests: [not_null]
       - name: household
-        description: Household composition.
+        description: >-
+          Household composition. Source defect: NULL for ~24k of 27,265
+          children (sparse optional field) -- warn.
         data_tests:
-          - not_null
+          - not_null:
+              config: {severity: warn}
           - accepted_values:
               values: ['both_parents', 'one_parent', 'legal_guardian']
       - name: childcare
@@ -366,7 +380,12 @@ models:
           - accepted_values:
               values: ['tt_national', 'non_national', 'venezuelan_migrant']
       - name: nationality
-        data_tests: [not_null]
+        description: >-
+          Source defect: NULL for ~10.7k of 25,715 guardians (sparse
+          optional field) -- warn.
+        data_tests:
+          - not_null:
+              config: {severity: warn}
       - name: education
         description: Guardian's highest education level.
         data_tests:
@@ -458,6 +477,15 @@ models:
           pii: true
           pii_category: direct_identifier
       - name: created_at
-        data_tests: [not_null]
+        description: >-
+          Source defect: NULL for every geodata record in the export (the
+          upstream system does not emit geodata timestamps) -- warn.
+        data_tests:
+          - not_null:
+              config: {severity: warn}
       - name: updated_at
-        data_tests: [not_null]
+        description: >-
+          Source defect: NULL for every geodata record in the export -- warn.
+        data_tests:
+          - not_null:
+              config: {severity: warn}
