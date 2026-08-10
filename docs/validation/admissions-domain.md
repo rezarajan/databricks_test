@@ -100,12 +100,23 @@ description; sensitive columns carry `meta: {pii: true, ...}`.
    afterwards. First demo run exposed that report-without-drop left the
    leak queryable; the guard now drops offenders before raising.
 
-## 5a. Remaining operator step
+## 5a. Legacy destroys executed (verified, 2026-08-10)
 
-**Execute the legacy destroys** (enumerated in the `chore(legacy)`
-commit message): full `tofu apply` removes the Postgres Flexible Server,
-ACR, Lightdash/viz remains, and the `edu` secret scope. Run deliberately
-in a low-traffic window.
+Full `tofu apply` (operator-run) completed in two passes — the first hit
+`Microsoft.Authorization/roleAssignments/delete` 403s (Contributor
+cannot manage role assignments; resolved by a temporary RBAC-admin grant)
+plus two transient provider crashes; `just azure-apply` was also fixed to
+pass `-var-file=dev.tfvars` (tofu does not auto-load it, which had
+orphaned an import block), and the now-consumerless `postgres`/`acr`
+private DNS zones were pruned from the network module.
+
+End state verified: `tofu plan` reports **No changes**; `az resource
+list` shows exactly the 22 live-stack resources (workspace + access
+connector + 2 workspace-managed NPIP intent policies, VNet/NSGs/PEs+NICs,
+3 consumed DNS zones + links, storage, key vault, log analytics); zero
+orphaned role assignments at RG scope. Destroyed: Postgres Flexible
+Server tree, ACR, Container Apps environment, Lightdash app + secrets,
+superset identity + grants, `edu` secret scope, postgres/acr DNS zones.
 
 ## 6. VCS (jj)
 
