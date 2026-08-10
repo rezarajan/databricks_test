@@ -205,9 +205,9 @@ variable "uc_existing_metastore_id" {
 }
 
 variable "uc_schemas" {
-  description = "Schemas to create in the lakehouse catalog. `bronze_lb` receives Lakebase CDF `lb_<table>_history` tables (see lakebase.tf) -- the current ingestion path. Legacy: `bronze_current` (retired Lakeflow query connector) and `bronze` (paused edu-cdc wal2json job). `pub` holds the public/parent aggregate views (docs/analytics-catalog.md §1)."
+  description = "Schemas to create in the lakehouse catalog. `bronze_lb` receives Lakebase CDF `lb_<table>_history` tables for the synthetic SIS domain; `bronze_adm` receives the admissions-domain CDF feed (separate schema because both PG schemas have a `schools` table and CDF destination names carry no PG-schema prefix). Legacy: `bronze_current` (retired Lakeflow query connector) and `bronze` (paused edu-cdc wal2json job). `pub` holds the public/parent aggregate views (docs/analytics-catalog.md §1)."
   type        = list(string)
-  default     = ["bronze", "bronze_current", "bronze_lb", "silver", "gold", "dq", "pub"]
+  default     = ["bronze", "bronze_current", "bronze_lb", "bronze_adm", "silver", "gold", "dq", "pub"]
 }
 
 variable "uc_catalog_grants" {

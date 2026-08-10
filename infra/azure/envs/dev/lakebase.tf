@@ -47,6 +47,12 @@ variable "lakebase_enable_cdf" {
   default     = false
 }
 
+variable "lakebase_enable_admissions_cdf" {
+  description = "Create the CDF config for the admissions landing zone (PG schema `admissions`, loaded by `just admissions-load`). Enable AFTER the first load — CDF skips empty/absent tables, and the config is schema-scoped."
+  type        = bool
+  default     = false
+}
+
 resource "databricks_postgres_project" "sis" {
   provider   = databricks.workspace
   project_id = var.lakebase_project_id
@@ -102,6 +108,31 @@ resource "databricks_postgres_cdf_config" "sis" {
   # config plans a pointless replace, and replacing a LIVE feed re-snapshots
   # every source table (duplicate history rows in bronze_lb). Recycling the
   # feed on purpose (e.g. after a --drop reseed) is done by taint/-replace.
+  lifecycle {
+    ignore_changes = [parent]
+  }
+
+  depends_on = [module.unity_catalog]
+}
+
+# Change Data Feed for the admissions landing zone: PG schema `admissions`
+# (real parent-portal/schools exports, loaded via `just admissions-load`)
+# -> lakehouse.bronze_adm. A SEPARATE destination schema is mandatory:
+# CDF names destination tables `lb_<table>_history` with no PG-schema
+# prefix, and both `sis` and `admissions` contain a `schools` table.
+resource "databricks_postgres_cdf_config" "admissions" {
+  count    = var.lakebase_enable_admissions_cdf ? 1 : 0
+  provider = databricks.workspace
+
+  parent          = "${databricks_postgres_branch.main.name}/databases/databricks-postgres"
+  postgres_schema = "admissions"
+  catalog         = module.unity_catalog.catalog_name
+  schema          = "bronze_adm"
+  cdf_config_id   = "admissions"
+
+  # Same rationale as the sis config: `parent` is immutable and not read
+  # back on import; without this an imported config plans a pointless
+  # replace (a replace on a live feed re-snapshots every table).
   lifecycle {
     ignore_changes = [parent]
   }

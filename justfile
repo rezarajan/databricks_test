@@ -51,6 +51,17 @@ lakebase-seed *ARGS:
 lakebase-tick *ARGS:
     ./scripts/lakebase-datagen.sh tick {{ARGS}}
 
+# Replicate the admissions CSV exports (priv/) into the Lakebase landing
+# zone `admissions` schema (pandas-inferred DDL; CDF replicates to bronze_adm)
+admissions-load *ARGS:
+    ./scripts/lakebase-admissions-load.sh {{ARGS}}
+
+# PROOF: a "new job forgot to strip PII" simulation — builds a gold model
+# selecting a PII column; the on-run-end PII guard must FAIL the build.
+pii-leak-demo:
+    cd transform/dbt && uv run dbt build --select mart_pii_leak_demo \
+        --vars '{enable_pii_leak_demo: true}' --target databricks
+
 # Build all dbt models (silver + gold + metric marts)
 dbt-build *ARGS:
     cd transform/dbt && uv run dbt build {{ARGS}}
