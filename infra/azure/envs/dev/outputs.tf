@@ -23,11 +23,6 @@ output "key_vault_uri" {
   value       = module.key_vault.uri
 }
 
-output "acr_login_server" {
-  description = "ACR login server."
-  value       = module.acr.login_server
-}
-
 output "databricks_workspace_url" {
   description = "Databricks workspace URL."
   value       = module.databricks_workspace.workspace_url
@@ -41,25 +36,5 @@ output "databricks_sql_jdbc_url" {
 output "unity_catalog_name" {
   description = "Unity Catalog catalog name."
   value       = module.unity_catalog.catalog_name
-}
-
-output "postgres_fqdn" {
-  description = "Superset Postgres FQDN."
-  value       = module.postgres.server_fqdn
-}
-
-output "postgres_admin_password_secret_name" {
-  description = "Key Vault secret name holding the generated Postgres admin password."
-  value       = module.postgres.admin_password_secret_name
-}
-
-output "lightdash_fqdn" {
-  description = "Lightdash Container App ingress FQDN."
-  value       = module.lightdash.app_fqdn
-}
-
-output "lightdash_site_url" {
-  description = "Lightdash SITE_URL (also usable as LIGHTDASH_URL for the CLI / reporting/lightdash deploy scripts)."
-  value       = module.lightdash.site_url
 }
 

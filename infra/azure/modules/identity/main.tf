@@ -1,9 +1,11 @@
 # User-assigned managed identities + least-privilege RBAC role assignments.
 #
-# Deliberately service-principal-less: every workload identity in this stack
-# (Superset Container App, Databricks access connector, etc.) is a UAMI whose
-# role assignments are explicit principal -> role -> scope tuples declared by
-# the environment composition, not broad Owner/Contributor grants.
+# Deliberately service-principal-less: any Azure workload identity created
+# here is a UAMI whose role assignments are explicit principal -> role ->
+# scope tuples declared by the environment composition, not broad
+# Owner/Contributor grants. `role_assignments` also accepts an external
+# principal_id (e.g. envs/dev's Unity Catalog access connector) for grants
+# that target a principal NOT created by this module.
 
 resource "azurerm_user_assigned_identity" "this" {
   for_each = var.identities

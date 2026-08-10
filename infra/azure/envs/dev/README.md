@@ -1,12 +1,22 @@
 # envs/dev
 
-Environment composition wiring every module in `infra/azure/modules/` into a
-single deployable dev-sized Azure data platform: resource group, network
-(VNet/subnets/NSGs/private DNS), Log Analytics, ADLS Gen2, Key Vault, ACR,
-Databricks workspace, Unity Catalog (metastore/catalog/schemas/grants),
-Databricks SQL warehouse, Postgres Flexible Server + Redis (Superset backing
-services), a user-assigned identity with least-privilege RBAC, and the
-Superset Container Apps runtime.
+Environment composition wiring the live modules in `infra/azure/modules/`
+into a single deployable dev-sized Azure data platform: resource group,
+network (VNet/subnets/NSGs/private DNS), Log Analytics, ADLS Gen2, Key
+Vault, Databricks workspace, Unity Catalog (metastore/catalog/schemas/
+grants), Databricks SQL warehouse, least-privilege RBAC for the Unity
+Catalog access connector, a scheduled dbt build job, native Databricks AI/BI
+(Lakeview) dashboards, and the persona access model (account groups + demo
+service principals with row/schema-scoped grants).
+
+The SIS system-of-record is Databricks Lakebase (`lakebase.tf`) — a
+Databricks-managed Postgres project whose built-in Change Data Feed lands
+changes straight into Unity Catalog (`bronze_lb`/`bronze_adm` schemas). No
+Azure-hosted database, cache, or container-app runtime remains: the earlier
+Postgres Flexible Server, Redis, ACR, and Superset/Lightdash/Briefer/dashapp
+Container Apps bake-off are all retired (module sources kept under
+`../../modules/` for reference; see main.tf's retirement notes for why each
+came down).
 
 ## Prerequisites
 
@@ -60,17 +70,14 @@ tofu destroy -var-file=dev.tfvars
 
 (`just azure-plan`, `just azure-apply`, `just azure-destroy` wrap these.)
 
-## Post-apply manual step (documented, not hidden)
+## Post-apply manual steps (documented, not hidden)
 
-The Superset init Container App Job (`module.superset.init_job_id`) runs
-`superset db upgrade && superset init` plus an admin-user bootstrap, but
-Container App Jobs with `manual_trigger_config` are not auto-started on
-create. Trigger it once after the first apply and again after any image
-upgrade that includes a DB migration:
-
-```sh
-az containerapp job start --ids <superset_init_job_id output>
-```
+* Enable the workspace's "Lakebase Change Data Feed" preview (Previews page)
+  before setting `lakebase_enable_cdf` / `lakebase_enable_admissions_cdf` to
+  `true` — the CDF config resources fail to apply without it.
+* Seed the Lakebase `sis` (and, once loaded, `admissions`) Postgres schema
+  BEFORE arming its CDF config — the feed is schema-scoped and skips
+  empty/absent tables. See `docs/lakebase-runbook.md`.
 
 ## Known gaps / UNTESTED
 

@@ -1,9 +1,10 @@
 # key-vault
 
 RBAC-authorization-mode Key Vault (no access policies), private-endpoint only,
-with diagnostics. Every generated secret in this platform (Postgres admin
-password, Superset Flask secret key, etc.) is written here by the module that
-generates it — never hard-coded.
+with diagnostics. Every generated secret in this platform (the demo persona
+service principals' OAuth secrets, the Databricks runner SP's client secret,
+etc.) is written here by the module/resource that generates it — never
+hard-coded.
 
 ## Inputs
 

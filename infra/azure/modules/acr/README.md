@@ -1,9 +1,15 @@
 # acr
 
 Azure Container Registry with admin auth disabled, private endpoint, and
-diagnostics. Superset's runtime image (and its init job) are pulled from here
-via the workload's managed identity (`AcrPull` role, granted through the
-`identity` module) — no admin credentials or registry passwords anywhere.
+diagnostics. A workload pulls images from here via its managed identity
+(`AcrPull` role, granted through the `identity` module) — no admin
+credentials or registry passwords anywhere.
+
+Not currently wired into `envs/dev`: its former consumers (the Superset and
+Lightdash Container Apps runtimes) are retired in favor of native Databricks
+AI/BI dashboards, and nothing in the live Lakebase -> Databricks stack pulls
+container images from a private registry. Kept for a future workload
+(e.g. a custom job/init container) that needs one.
 
 Note: private endpoints require the **Premium** SKU, so this is the one
 module in the platform that does not default to the cheapest SKU. Set

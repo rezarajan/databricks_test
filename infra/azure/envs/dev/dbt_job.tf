@@ -18,7 +18,7 @@
 resource "databricks_job" "dbt_build" {
   provider    = databricks.workspace
   name        = "edu-dbt-build"
-  description = "dbt build of the education lakehouse (staging -> gold/dq/pub/rt + ~430 tests) in lakebase_cdf ingestion mode. Runs the same command the runbooks document."
+  description = "dbt build of the education lakehouse (staging -> gold/dq/pub/rt + ~430 tests), sourced from Lakebase CDF bronze. Runs the same command the runbooks document."
 
   git_source {
     url      = var.git_repo_url
@@ -50,9 +50,15 @@ resource "databricks_job" "dbt_build" {
       # fails with "profile 'education' does not have a target named
       # 'databricks'" (seen live, first run). The generated default target
       # points at warehouse_id above with the job's own auth.
+      #
+      # Plain `dbt build`: the bronze_source() macro no longer dispatches on
+      # a `lakeflow_ingestion_mode` var (Lakebase CDF is the only ingestion
+      # mode now — the Lakeflow query-connector / wal2json modes it used to
+      # switch between are both retired). A parallel workstream is making the
+      # macro tolerant of the var being absent during the transition.
       commands = [
         "dbt deps",
-        "dbt build --vars '{lakeflow_ingestion_mode: lakebase_cdf}'",
+        "dbt build",
       ]
     }
   }

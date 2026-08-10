@@ -1,8 +1,8 @@
 # Reusable diagnostic-settings module. Every module that ships logs/metrics to
-# Log Analytics (storage-adls, key-vault, acr, postgres-flexible, redis,
-# databricks-workspace, network, log-analytics's own workspace insights, ...)
-# calls this module once per target resource rather than repeating the
-# azurerm_monitor_diagnostic_setting block.
+# Log Analytics (storage-adls, key-vault, acr, databricks-workspace, network,
+# log-analytics's own workspace insights, ...) calls this module once per
+# target resource rather than repeating the azurerm_monitor_diagnostic_setting
+# block.
 
 resource "azurerm_monitor_diagnostic_setting" "this" {
   name                       = var.name

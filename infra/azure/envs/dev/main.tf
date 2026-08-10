@@ -95,22 +95,13 @@ module "key_vault" {
   enable_diagnostics            = true
 }
 
-module "acr" {
-  source = "../../modules/acr"
-
-  name                = module.naming.names["acr"]
-  resource_group_name = local.resource_group_name
-  location            = var.location
-  tags                = module.naming.tags
-
-  sku                         = var.acr_sku
-  enable_private_endpoint     = var.acr_enable_private_endpoint
-  bootstrap_public_access     = var.acr_bootstrap_open
-  subnet_id_private_endpoints = module.network.subnet_ids["private_endpoints"]
-  private_dns_zone_id_acr     = module.network.private_dns_zone_ids["acr"]
-  log_analytics_workspace_id  = module.log_analytics.id
-  enable_diagnostics          = true
-}
+# ACR RETIRED (Lakebase migration sweep): its only consumers were the
+# retired viz-bake-off runtimes (Superset's image, Lightdash's + its MinIO/mc
+# sidecars' mirrored images) via the role-assignment locals and
+# module.lightdash below. Nothing in the live Lakebase -> Databricks stack
+# pulls a container image from a private registry (Databricks dashboards and
+# jobs run on Databricks-managed compute). Module source kept at
+# modules/acr/ for a future workload that needs it.
 
 module "databricks_workspace" {
   source = "../../modules/databricks-workspace"
@@ -132,43 +123,13 @@ module "databricks_workspace" {
   enable_diagnostics         = true
 }
 
-module "postgres" {
-  source = "../../modules/postgres-flexible"
-
-  name                = module.naming.names["postgres"]
-  resource_group_name = local.resource_group_name
-  location            = var.location
-  tags                = module.naming.tags
-
-  subnet_id_private_endpoints  = module.network.subnet_ids["private_endpoints"]
-  private_dns_zone_id_postgres = module.network.private_dns_zone_ids["postgres"]
-  key_vault_id                 = module.key_vault.id
-
-  sku_name = var.postgres_sku_name
-  # "sis" = the CDC source database (unrelated to app metadata below).
-  # "lightdash" = Lightdash's own app-metadata database, "briefer" = Briefer's
-  # -- both UI tools reuse this SAME flexible server instead of standing up a
-  # second one; see infra/azure/modules/lightdash-runtime/README.md and
-  # infra/azure/modules/briefer-runtime/README.md for the tradeoff/production
-  # note. Same administrator_login/password as the "superset" database
-  # (server-wide credential); each app gets its own KV-referenced secret for
-  # its database exactly like Superset does.
-  extra_databases            = ["sis", "lightdash"] # briefer db dropped with the app (2026-08-06)
-  enable_logical_replication = true
-  bootstrap_public_access    = var.postgres_bootstrap_open
-  log_analytics_workspace_id = module.log_analytics.id
-  enable_diagnostics         = true
-  # Briefer's own `add_embedding_to_datasource_schema_table` Prisma migration
-  # runs `CREATE EXTENSION IF NOT EXISTS vector;` -- Azure Postgres Flexible
-  # Server requires the extension allow-listed server-wide first. Additive/
-  # harmless to other databases on this server (Superset, sis, lightdash)
-  # that don't use it. The rest are for Lightdash's knex migrations, which
-  # CREATE EXTENSION one at a time (uuid_generate_v4 defaults, citext email
-  # columns, ltree space hierarchies) -- PGCRYPTO/PG_TRGM included up front so
-  # a later migration doesn't fail the whole boot again (allow-listing is
-  # permission only; nothing is installed until a migration asks).
-  azure_extensions = ["VECTOR", "UUID-OSSP", "CITEXT", "LTREE", "PGCRYPTO", "PG_TRGM"]
-}
+# Azure Postgres Flexible Server RETIRED (Lakebase migration): it hosted the
+# CDC source database "sis" (now Lakebase project edu-sis-dev, lakebase.tf)
+# plus Lightdash/Briefer/Superset's own app-metadata databases (all three
+# UIs retired in the same sweep — Lightdash below, Superset/Briefer earlier).
+# Nothing in the live stack needs an Azure-managed Postgres server anymore;
+# the SIS system-of-record IS Postgres, but it's Databricks-managed Lakebase.
+# Module source kept at modules/postgres-flexible/ for reference.
 
 # Azure Cache for Redis RETIRED 2026-08-06 (unused-compute sweep): the Azure
 # Superset image falls back to in-memory SimpleCache whenever
@@ -238,8 +199,7 @@ module "databricks_sql" {
 
 locals {
   # Least-privilege RBAC: the Unity Catalog access connector reaches ADLS
-  # scoped to each individual container (not the whole storage account); the
-  # Superset workload identity gets only AcrPull + Key Vault Secrets User.
+  # scoped to each individual container (not the whole storage account).
   storage_role_assignments = [
     for name, id in module.storage.container_ids : {
       principal_id         = module.unity_catalog.access_connector_principal_id
@@ -257,12 +217,14 @@ locals {
   # writes while data access stays least-privilege / container-scoped above.
   #
   # Kept in its OWN local and concatenated LAST (see module.identity below) so
-  # it occupies a new trailing for_each index instead of being inserted mid-list.
-  # The identity module keys role assignments by list position (idx => ra), so
-  # inserting an element mid-list would renumber every following assignment and
-  # force a destroy/recreate of the Superset grants on the next apply. Appending
-  # keeps the existing container (0-4) and Superset (5-6) keys stable; the
-  # delegator simply takes index 7.
+  # it occupies a new trailing for_each index instead of being inserted
+  # mid-list. The identity module keys role assignments by list position
+  # (idx => ra), so inserting an element mid-list would renumber every
+  # following assignment and force a destroy/recreate of already-applied
+  # grants on the next apply. With the superset/lightdash/dashapp grants
+  # retired, this local now lands at index 5, right after the 5 storage
+  # container grants (0-4) — see module.identity's comment for the one-time
+  # index-shift consequence of that removal.
   storage_delegator_role_assignment = [
     {
       principal_id         = module.unity_catalog.access_connector_principal_id
@@ -271,56 +233,13 @@ locals {
     }
   ]
 
-  superset_role_assignments = [
-    {
-      principal_key        = "superset"
-      role_definition_name = "AcrPull"
-      scope                = module.acr.id
-    },
-    {
-      principal_key        = "superset"
-      role_definition_name = "Key Vault Secrets User"
-      scope                = module.key_vault.id
-    },
-  ]
-
-  # Stream C (Lightdash): same two grants as Superset (ACR pull for the
-  # pinned lightdash/lightdash image, KV Secrets User for LIGHTDASH_SECRET +
-  # its Postgres password reference). Kept in its OWN local, appended AFTER
-  # the delegator below -- NOT inserted before it -- so it takes brand-new
-  # trailing indices and does not renumber/disturb any existing assignment
-  # (containers 0-4, Superset 5-6, delegator 7 all stay exactly where they
-  # are). See the big comment on `storage_delegator_role_assignment` for why
-  # index stability matters here (avoids destroy/recreate of live,
-  # already-applied grants on the next apply).
-  lightdash_role_assignments = [
-    {
-      principal_key        = "lightdash"
-      role_definition_name = "AcrPull"
-      scope                = module.acr.id
-    },
-    {
-      principal_key        = "lightdash"
-      role_definition_name = "Key Vault Secrets User"
-      scope                = module.key_vault.id
-    },
-  ]
-
-  # Stream E: dashapp (reporting/dashapp/). Same least-privilege shape as
-  # Superset's. Appended AFTER the delegator (same index-stability rationale
-  # as lightdash/briefer above).
-  dashapp_role_assignments = [
-    {
-      principal_key        = "dashapp"
-      role_definition_name = "AcrPull"
-      scope                = module.acr.id
-    },
-    {
-      principal_key        = "dashapp"
-      role_definition_name = "Key Vault Secrets User"
-      scope                = module.key_vault.id
-    },
-  ]
+  # Viz-layer sweep (Lakebase migration): the superset/lightdash/dashapp
+  # least-privilege role-assignment sets (AcrPull + Key Vault Secrets User
+  # for their respective Container Apps identities, scoped to module.acr /
+  # module.key_vault) are GONE — every one of those runtimes is retired
+  # (Superset/dashapp/briefer earlier, Lightdash in this sweep, replaced by
+  # native Databricks AI/BI dashboards). Nothing left in this composition
+  # needs a Container-Apps workload identity.
 }
 
 module "identity" {
@@ -330,119 +249,40 @@ module "identity" {
   location            = var.location
   tags                = module.naming.tags
 
-  # Stale-asset sweep 2026-08-06: the lightdash/dashapp identities (never
-  # used — all viz apps ran as the superset identity per the UAA note below)
-  # are gone. Only the "superset" UAI remains; Lightdash runs as it.
-  identities = {
-    superset = module.naming.names["identity_superset"]
-  }
+  # No workload identities remain: Lightdash (the last consumer of the
+  # "superset" user-assigned identity) is retired below. The only RBAC this
+  # module still grants is for the Unity Catalog access connector's OWN
+  # managed identity (storage_role_assignments /
+  # storage_delegator_role_assignment above), which isn't one of the
+  # identities created here — it's referenced directly by principal_id.
+  identities = {}
 
-  # Order matters: the identity module keys assignments by list index, so the
-  # delegator MUST stay last among the PRE-EXISTING groups to keep those keys
-  # (containers 0-4, Superset 5-6, delegator 7) stable. Every new UI-tool
-  # group (lightdash, briefer, dashapp) is appended AFTER the delegator so
-  # each only ever takes new trailing indices and never renumbers an
-  # existing, already-applied grant.
-  # NOTE (2026-08-03): the lightdash/briefer/dashapp role assignments are
-  # dropped — the deploying operator has Contributor + Key Vault Administrator
-  # but NOT User Access Administrator, so Microsoft.Authorization/roleAssignments/write
-  # 403s. Instead the three viz apps RUN AS the existing Superset user-assigned
-  # identity (module.identity.identity_ids["superset"]), which already holds
-  # AcrPull + Key Vault Secrets User. The (now unused) lightdash/briefer/dashapp
-  # identities are left in the map to avoid a destroy; re-enable per-app
-  # least-privilege identities + these grants once an operator with UAA runs it.
+  # storage_delegator_role_assignment must stay concatenated LAST so future
+  # additions take new trailing indices without renumbering it (the identity
+  # module keys role assignments by list position). It previously sat after
+  # the now-removed superset/lightdash/dashapp grants at index 7; with those
+  # gone it lands at index 5 on the next apply — a one-time destroy/recreate
+  # of this grant (same role/scope/principal, new address). See the
+  # migration report for the exact resource addresses affected.
   role_assignments = concat(
     local.storage_role_assignments,
-    local.superset_role_assignments,
     local.storage_delegator_role_assignment,
   )
 }
 
-# Databricks personal access token for Superset's SQL warehouse connection
-# (reporting/superset/assets/databases/lakehouse.databricks.yaml), minted
-# out-of-band (az databricks token/create, an AAD-token-authenticated REST
-# call -- not a Terraform-managed resource, since Terraform has no databricks
-# PAT resource that doesn't require a human/service-principal AAD identity to
-# already be configured) and stored in Key Vault. Mirrors secret_scope.tf's
-# data.azurerm_key_vault_secret.pg_admin pattern for "read a KV secret
-# created out-of-band, hand it to a resource that needs it."
-#
-# DEMO SHORTCUT: this is a 90-day PAT tied to a human AAD identity. Production
-# should use Databricks OAuth M2M (client-credentials grant) against the
-# runner service principal instead of a long-lived personal access token.
-data "azurerm_key_vault_secret" "databricks_pat" {
-  name         = "databricks-superset-pat"
-  key_vault_id = module.key_vault.id
-}
-
-# Superset RETIRED 2026-08-06 (user decision): the bake-off is settled —
-# Lightdash (production candidate) + the native Databricks AI/BI mirrors are
-# the only surviving surfaces, so the reference implementation came down.
-# The superset Container App, init job, and its generated KV secrets were
-# destroyed by removing the module block. The SHARED Container Apps
-# Environment it used to own was first re-homed to the root resource
-# azurerm_container_app_environment.shared (viz_shared_env.tf, `moved`
-# block — zero downtime for Lightdash). Kept on purpose: the "superset"
-# user-assigned identity (Lightdash runs as it), the databricks-superset-pat
-# KV secret (Lightdash's warehouse credential + dbt builds use it), the
-# Postgres server's default "superset" database (inert data at rest), and
-# the ACR image (inert). Code kept for reference: modules/superset-runtime/,
-# reporting/superset/.
-
-# Stream C -- Lightdash (dbt-native semantic-layer BI), self-hosted on its own
-# Container App. See infra/azure/modules/lightdash-runtime/README.md for the
-# full design (no init job needed, reused Postgres, no Databricks env vars on
-# the running container -- the warehouse connection is set at deploy time via
-# reporting/lightdash/scripts/set_warehouse_connection.sh using a KV-stored
-# PAT, PRODUCTION note: OAuth M2M via the runner SP in databricks_runner.tf).
-module "lightdash" {
-  source = "../../modules/lightdash-runtime"
-
-  name_environment = module.naming.names["lightdash_environment"]
-  name_app         = module.naming.names["lightdash_app"]
-
-  resource_group_name = local.resource_group_name
-  location            = var.location
-  tags                = module.naming.tags
-
-  # The shared Container App Environment (one env per subnet), root-owned
-  # since Superset's retirement (viz_shared_env.tf).
-  container_app_environment_id             = azurerm_container_app_environment.shared.id
-  container_app_environment_default_domain = azurerm_container_app_environment.shared.default_domain
-  ingress_external                         = var.lightdash_ingress_external
-
-  image            = "${module.acr.login_server}/${var.lightdash_image_repository}:${var.lightdash_image_tag}"
-  minio_image      = "${module.acr.login_server}/${var.lightdash_minio_image_repository}:${var.lightdash_minio_image_tag}"
-  mc_image         = "${module.acr.login_server}/${var.lightdash_mc_image_repository}:${var.lightdash_mc_image_tag}"
-  acr_login_server = module.acr.login_server
-
-  user_assigned_identity_id = module.identity.identity_ids["superset"] # shared identity (operator lacks UAA; see module.identity note)
-  key_vault_id              = module.key_vault.id
-
-  # Reuses the Postgres Flexible Server's "lightdash" extra database (added
-  # above) rather than a second server -- see the module README.
-  postgres_host               = module.postgres.server_fqdn
-  postgres_db                 = "lightdash"
-  postgres_user               = module.postgres.administrator_login
-  postgres_password_secret_id = module.postgres.admin_password_secret_id
-
-  min_replicas = var.lightdash_min_replicas
-  max_replicas = var.lightdash_max_replicas
-}
-
-# Stream D (Briefer) RETIRED 2026-08-06 (user decision): Briefer cannot be
-# configured entirely through IaC -- its notebook/report/dashboard CONTENT has
-# no export/import or API surface (upstream briefercloud/briefer#55), so the
-# demo content was a manual click-path. That fails the everything-as-code
-# bar. The briefer + briefer-jup Container Apps, migrate job, generated KV
-# secrets, and the briefer app database were destroyed by removing the module
-# block here. Code kept for reference: infra/azure/modules/briefer-runtime/,
-# reporting/briefer/. The out-of-band KV secret databricks-briefer-pat
-# remains at rest (revoke/delete manually if desired).
-
-# Stream E (dashapp) RETIRED 2026-08-06: the bespoke Next.js/DaisyUI
-# dashboard lost the bake-off — better off-the-shelf solutions (Lightdash,
-# the production-promotion candidate) exist that don't require hand-rolling
-# and maintaining our own BI frontend. Code kept at reporting/dashapp/ for
-# reference; runtime module at modules/dashapp-runtime/. The Container App
-# was destroyed by removing this module block.
+# BI-runtime history (all retired; code REMOVED from the repo 2026-08-10 per
+# ADR-0011 "Lakebase Postgres is canonical; legacy stack retired"):
+#   * Superset (2026-08-06) -- reference implementation, lost the bake-off.
+#   * Lightdash (Lakebase sweep) -- production candidate until the project
+#     standardized on the native databricks_dashboard (Lakeview/AI-BI)
+#     mirrors in databricks_dashboards.tf as the sole reporting surface.
+#   * Briefer (2026-08-06) -- content had no export/import API surface
+#     (briefercloud/briefer#55), failing the everything-as-code bar. The
+#     out-of-band KV secret databricks-briefer-pat remains at rest
+#     (revoke/delete manually if desired).
+#   * dashapp (2026-08-06) -- bespoke Next.js frontend, not worth
+#     hand-maintaining vs off-the-shelf BI.
+# Their Container Apps, init jobs, generated KV secrets, shared Container
+# Apps Environment, and workload identities were destroyed via module-block
+# removal at the time; the module dirs + reporting assets are deleted from
+# the repo. Full narrative: git history + TASK_PROGRESS.md.

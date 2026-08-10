@@ -10,7 +10,7 @@ service.
 |---|---|---|
 | `databricks_host` | Databricks "public" vnet-injection subnet | `Microsoft.Databricks/workspaces` |
 | `databricks_container` | Databricks "private" vnet-injection subnet | `Microsoft.Databricks/workspaces` |
-| `private_endpoints` | Shared subnet for all private endpoints (storage, KV, ACR, Postgres, Redis) | none (PE network policies disabled) |
+| `private_endpoints` | Shared subnet for all private endpoints (storage, KV, ACR, Postgres) | none (PE network policies disabled) |
 | `apps` | Container Apps Environment (workload-profile, vnet-integrated) | `Microsoft.App/environments` |
 
 The Databricks NSGs are created with no custom rules on purpose: the
@@ -22,10 +22,10 @@ connectivity / "no public IP" injection). See `databricks-workspace` module.
 
 `privatelink.dfs.core.windows.net`, `privatelink.blob.core.windows.net`,
 `privatelink.vaultcore.azure.net`, `privatelink.postgres.database.azure.com`,
-`privatelink.redis.cache.windows.net`, `privatelink.azurecr.io` — each linked
-to this VNet. Consumers (storage-adls, key-vault, postgres-flexible, redis,
-acr modules) read `private_dns_zone_ids["<key>"]` to build their private
-endpoint's `private_dns_zone_group`.
+`privatelink.azurecr.io` — each linked to this VNet. Consumers
+(storage-adls, key-vault modules; also acr and the retired postgres-flexible
+module, if/when re-wired) read `private_dns_zone_ids["<key>"]` to build their
+private endpoint's `private_dns_zone_group`.
 
 ## Inputs
 

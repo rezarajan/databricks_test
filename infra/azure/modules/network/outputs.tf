@@ -47,7 +47,7 @@ output "databricks_container_nsg_association_id" {
 }
 
 output "private_dns_zone_ids" {
-  description = "Map of private DNS zone IDs keyed by short name: adls_dfs, adls_blob, keyvault, postgres, redis, acr."
+  description = "Map of private DNS zone IDs keyed by short name: adls_dfs, adls_blob, keyvault, postgres, acr. The postgres and acr zones are currently unconsumed (their private-endpoint-connected modules, postgres-flexible and acr, are retired/unwired in envs/dev) but stay defined here for a future workload that needs them."
   value       = { for k, z in azurerm_private_dns_zone.this : k => z.id }
 }
 

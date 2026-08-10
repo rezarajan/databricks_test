@@ -13,14 +13,16 @@ Catalog target, kind-based local stack) with an education-reporting domain.
 
 ## Layout
 
-* `infra/azure/` — OpenTofu modules + `envs/` composition (author + validate; no Azure creds here).
-* `infra/local/` — kind cluster + k8s manifests for MinIO, Lakekeeper, Trino, Postgres, Redis, Superset, OpenMetadata.
-* `datagen/` — seeded SIS data generator (uv project). Deterministic; injects documented DQ defects.
-* `ingestion/cdc/` — Postgres wal2json → Iceberg bronze CDC service (uv project).
-* `transform/dbt/` — dbt Core project (dbt-trino locally; dbt-databricks on Azure). Owns all business logic and metrics.
-* `quality/` — dbt artifacts → `dq.*` warehouse tables loader.
-* `catalog/` — OpenMetadata ingestion recipes + governance bootstrap.
-* `reporting/superset/` — dashboards/datasets as code + import script.
+Databricks **Lakebase Postgres** is the canonical database source (ADR-0011);
+the local kind stack, Trino, edu-cdc, OpenMetadata, and the retired BI
+runtimes have been removed. VCS is **jj** (colocated with git).
+
+* `infra/azure/` — OpenTofu modules + `envs/` composition (author + validate; no Azure creds here). Includes Lakebase project + CDF configs, UC, dashboards, dbt job.
+* `datagen/` — seeded SIS data generator (uv project). Deterministic; injects documented DQ defects. Targets Lakebase (`just lakebase-seed`).
+* `ingestion/admissions/` — `adm-load`: replicates the real admissions CSV exports (`priv/`, gitignored PII — never commit) into the Lakebase `admissions` landing schema with pandas-inferred DDL.
+* `transform/dbt/` — dbt Core project (dbt-databricks). Owns all business logic and metrics. Two domains: `stg_sis__*` (synthetic) and `stg_adm__*` (real admissions). On-run-end PII guard blocks PII columns in gold/pub.
+* `quality/` — dbt artifacts → `dq.*` warehouse tables loader (Databricks engine).
+* `reporting/databricks/` — Lakeview dashboards as code (deployed via tofu).
 * `docs/` — architecture, ADRs, runbook, migration, cost guidance, validation evidence.
 
 ## Rules
@@ -39,6 +41,6 @@ Catalog target, kind-based local stack) with an education-reporting domain.
 
 ## Commands
 
-`just` is the command surface (see `justfile`): bootstrap, local-up, seed,
-ingest, dbt-build, test, quality, catalog-sync, superset-init, validate,
-azure-plan/apply/destroy, local-down.
+`just` is the command surface (see `justfile`): bootstrap, lakebase-seed,
+lakebase-tick, admissions-load, dbt-build, test, quality, pii-leak-demo,
+azure-plan/apply/destroy, azure-validate.

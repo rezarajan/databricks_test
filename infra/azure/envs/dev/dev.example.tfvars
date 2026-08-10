@@ -24,12 +24,5 @@ uc_create_metastore = true
 
 # Cost-sensitive dev sizing (already the module defaults — listed here for
 # visibility; raise for a production environment):
-postgres_sku_name           = "B_Standard_B1ms"
-redis_sku_name              = "Basic"
-redis_capacity              = 0
 databricks_sql_cluster_size = "2X-Small"
 storage_replication_type    = "LRS"
-superset_min_replicas       = 1
-superset_max_replicas       = 2
-dashapp_min_replicas        = 0
-dashapp_max_replicas        = 2

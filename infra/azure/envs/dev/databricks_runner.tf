@@ -1,12 +1,15 @@
-# Phase 2 — job-runner service principal (runs the Lakeflow jobs) + a Databricks
-# Git folder tracking a PUBLIC repo. See docs/azure-demo-plan.md.
+# Phase 2 — job-runner service principal (a CI/automation identity for future
+# Databricks job/pipeline ownership; the retired Lakeflow query-connector job
+# was its original consumer) + a Databricks Git folder tracking a PUBLIC repo.
+# See docs/azure-demo-plan.md.
 #
 # DEMO SHORTCUT (2026-07-30): the Git folder uses a public repo, so NO Git
 # credential / Azure DevOps org membership is needed (Databricks clones public
 # repos anonymously). This bypasses the org `Add Users`/PCA gate. PRODUCTION must
 # revert to a private Azure DevOps repo + the runner SP with Entra-federated Git
-# access (Option B/C in the plan doc). The runner SP + UC grants are kept either
-# way — they run the pipeline and access Unity Catalog.
+# access (Option B/C in the plan doc). The runner SP is kept either way as the
+# intended CI/automation identity, even though no live job currently runs as
+# it -- the scheduled dbt job (dbt_job.tf) runs as the operator instead.
 
 data "azuread_client_config" "current" {}
 
@@ -63,9 +66,12 @@ resource "databricks_mws_permission_assignment" "runner" {
 # DEFERRED (state-recovery, 2026-08-03): this grant was never applied and
 # targets the same securable (catalog/lakehouse) as
 # module.unity_catalog.databricks_grants.catalog -- databricks_grants is
-# authoritative, so applying it would REPLACE today's `account users` grant
-# (which the live Superset PAT may rely on for SELECT). Left commented until we
-# reconcile catalog-grant authority deliberately. See docs/plans/phase-next.md.
+# authoritative, so applying it would REPLACE the persona catalog grants
+# declared in dev.tfvars' uc_catalog_grants (access_model.tf's provable
+# per-persona scoping). Left commented until we reconcile catalog-grant
+# authority deliberately -- the runner SP currently has no catalog access of
+# its own; dbt runs as the operator (catalog owner) instead. See
+# docs/plans/phase-next.md.
 /*
 resource "databricks_grants" "runner_catalog" {
   provider = databricks.workspace

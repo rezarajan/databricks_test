@@ -1,40 +1,16 @@
 # Disaster-recovery import blocks.
 #
-# CONTEXT: the local backend's terraform.tfstate was deleted and replaced by a
-# fresh serial-1 state containing only 13 resources (see the "already-in-state"
-# note below). Every other resource this configuration manages already exists
-# in Azure/Databricks -- this file imports them so a subsequent `tofu apply`
-# only CREATES the genuinely-new visualization-stack resources (Lightdash,
-# Briefer, Dashapp + their two new Postgres databases) instead of trying (and
-# failing, on name collisions) to recreate the entire platform.
-#
-# Already in state (do NOT duplicate here):
-#   module.identity.azurerm_user_assigned_identity.this["briefer"|"dashapp"|"lightdash"]
-#   module.briefer.random_id.* (8 secrets)
-#   module.lightdash.random_password.lightdash_secret
-#   module.postgres.random_password.admin
-#
-# Deliberately NOT imported (see report for full reasoning):
-#   - random_* / time_sleep.* resources: values are not recoverable from the
-#     provider on read, so importing them is not possible/meaningful.
-#   - Resources confirmed genuinely absent from Azure/Databricks (verified via
-#     `az`/Databricks REST, not assumed): the Lightdash/Briefer/Dashapp runtime
-#     resources + their KV secrets, the two new Postgres databases
-#     ("lightdash", "briefer"), the identity role assignments for those three
-#     UAMIs, databricks_grants.runner_catalog, and databricks_repo.edu.
-#
-# LANDMINE (flagged, not fixed): module.postgres.random_password.admin is
-# ALREADY in state (created fresh, post-loss) with a value that does NOT match
-# the real Postgres admin password. Because module.postgres.azurerm_key_vault_secret.admin_password
-# is imported below with its REAL current value, the next `tofu plan` will show
-# that KV secret wanting to update to the (wrong) regenerated random value --
-# i.e. apply would try to ROTATE the live Postgres admin password. Same failure
-# mode applies to module.superset.random_password.{admin_password,flask_secret_key}
-# (NOT yet in state at all -- see report) feeding the imported
-# module.superset.azurerm_key_vault_secret.{admin_password,flask_secret_key}.
-# The real current values are retrievable via `az keyvault secret show
-# --vault-name kv-edu-dev-eus-01 --name <secret>` for manual reconciliation
-# before any apply.
+# CONTEXT (historical, 2026-08-03): the local backend's terraform.tfstate was
+# deleted and replaced by a fresh serial-1 state; this file imported every
+# already-existing Azure/Databricks resource so a subsequent `tofu apply`
+# would only CREATE genuinely-new resources instead of failing on name
+# collisions. Import blocks for resources belonging to modules retired since
+# then (postgres, superset, lightdash, briefer, dashapp, acr, the "edu"
+# Databricks secret scope) have been pruned below -- those addresses no
+# longer exist in this configuration, and a stale import block targeting a
+# nonexistent config address fails `tofu validate`/`plan`. Git history
+# (pre-2026-08-10) has the full original notes if reconstructing this DR
+# event is ever needed.
 
 # ---------------------------------------------------------------------------
 # Root: databricks_runner.tf (job-runner Entra app/SP + Databricks registration)
@@ -99,82 +75,15 @@ import {
 # time_sleep.runner_app_replication: SKIPPED per rule (time_sleep resources
 # hold no importable remote state -- next apply just re-waits 60s, harmless).
 
-# databricks_connection.sis_postgres_query: MANUAL -- confirmed EXISTS
-# (connection_id b2c08776-6a85-4d4e-b138-e3327323e978, name "edu-sis-postgres-query",
-# USERNAME_PASSWORD credential type) but CANNOT be imported with this provider
-# version (databricks/databricks ~1.55): both the name and the connection_id
-# UUID reproducibly hit "The provider returned a resource missing an
-# identifier during ImportResourceState ... this is generally a bug in the
-# resource implementation for import" -- isolated by bisecting every other
-# import block out of the plan (see report). This looks like a provider bug
-# specific to POSTGRESQL/USERNAME_PASSWORD connections (the API never returns
-# the password back on read, which likely breaks the import path's SetId
-# call). Consequence: `tofu apply` will try to CREATE a new connection named
-# "edu-sis-postgres-query", which will fail ("already exists") since the real
-# one is still there -- this needs either a provider upgrade/patch or a
-# human-run `tofu import` (out of scope for this recovery pass, which is
-# plan-only) before apply can succeed for this resource and its dependents
-# (databricks_pipeline.sis_query_ingestion, databricks_job.sis_query_ingestion_schedule
-# -- both DO import cleanly on their own, they just depend on this connection
-# existing by name in config).
-
-import {
-  to = databricks_secret_scope.kv
-  id = "edu"
-}
-
-# databricks_secret import ID format is "<scope-name>|||<key>" (three pipes).
-# If this format is wrong, `tofu plan` will surface a clear read error --
-# see report if so (would need MANUAL handling).
-import {
-  to = databricks_secret.pg_admin_password
-  id = "edu|||pg-admin-password"
-}
-
-# ---------------------------------------------------------------------------
-# module.acr
-# ---------------------------------------------------------------------------
-
-import {
-  to = module.acr.azurerm_container_registry.this
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.ContainerRegistry/registries/acredudeveus01"
-}
-
-import {
-  to = module.acr.azurerm_private_endpoint.this[0]
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.Network/privateEndpoints/pe-acredudeveus01"
-}
-
-import {
-  to = module.acr.module.diagnostics[0].azurerm_monitor_diagnostic_setting.this
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.ContainerRegistry/registries/acredudeveus01|diag-acredudeveus01"
-}
-
-# ---------------------------------------------------------------------------
-# module.briefer -- ALL genuinely new (no cae/ca/caj-*-briefer* resource and no
-# briefer-prefixed KV secret exists in Azure/Key Vault; confirmed via
-# az-resources.json and `az keyvault secret list`). Left unimported for
-# `tofu apply` to create.
-# ---------------------------------------------------------------------------
-# module.briefer.azurerm_container_app.app
-# module.briefer.azurerm_container_app.jupyter
-# module.briefer.azurerm_container_app_environment.this
-# module.briefer.azurerm_container_app_job.migrate
-# module.briefer.azurerm_key_vault_secret.generated["ai-basic-auth-password"]
-# module.briefer.azurerm_key_vault_secret.generated["ai-basic-auth-username"]
-# module.briefer.azurerm_key_vault_secret.generated["auth-jwt-secret"]
-# module.briefer.azurerm_key_vault_secret.generated["datasources-encryption-key"]
-# module.briefer.azurerm_key_vault_secret.generated["env-vars-encryption-key"]
-# module.briefer.azurerm_key_vault_secret.generated["jupyter-token"]
-# module.briefer.azurerm_key_vault_secret.generated["login-jwt-secret"]
-# module.briefer.azurerm_key_vault_secret.generated["workspace-secrets-enc-key"]
-# module.briefer.azurerm_key_vault_secret.postgres_password_copy
-# module.briefer.azurerm_key_vault_secret.postgres_prisma_url
-
-# ---------------------------------------------------------------------------
-# module.dashapp -- genuinely new (no ca-*-dashapp Container App exists).
-# ---------------------------------------------------------------------------
-# module.dashapp.azurerm_container_app.dashapp
+# databricks_connection.sis_postgres_query / databricks_secret_scope.kv /
+# databricks_secret.pg_admin_password / module.acr.* / module.briefer.* /
+# module.dashapp.* import notes REMOVED (Lakebase migration + prior
+# retirement sweeps): the Lakeflow query-based Postgres connector, the "edu"
+# Databricks secret scope (held the retired Postgres admin password), ACR,
+# Briefer, and dashapp are all gone from the configuration — none of their
+# resource addresses exist anymore, so import blocks/notes for them would
+# reference addresses absent from config. See git history (pre-2026-08-10)
+# for the full prior notes if reconstructing this DR event is ever needed.
 
 # ---------------------------------------------------------------------------
 # module.databricks_sql
@@ -200,14 +109,18 @@ import {
 }
 
 # ---------------------------------------------------------------------------
-# module.identity -- role assignments 0-7 are the pre-existing storage/
-# superset/delegator grants (confirmed present in az-roles.json); 8-13 are the
-# lightdash/briefer/dashapp AcrPull+KV-Secrets-User grants, confirmed ABSENT
-# from az-roles.json (their identities exist, but no role assignment for them
-# does) -- genuinely new, left for `tofu apply`. Index math: storage
-# containers (bronze, dq-quality, gold, silver, uc-metastore) = 0-4, superset
-# AcrPull/KV = 5-6, storage delegator = 7, lightdash AcrPull/KV = 8-9, briefer
-# AcrPull/KV = 10-11, dashapp AcrPull/KV = 12-13.
+# module.identity -- role assignments 0-4 are the pre-existing storage
+# container grants (confirmed present in az-roles.json) and stay at the same
+# indices post-cleanup. The former indices 5-7 (superset AcrPull/KV +
+# storage delegator) and the never-applied 8-13 (lightdash/briefer/dashapp
+# AcrPull+KV-Secrets-User grants) are ALL gone from config now — superset's
+# grants are retired, and the delegator grant (still live/needed) shifted
+# down to index 5 as a result. No import block is added for the delegator at
+# its new index 5: it's already in state at the OLD address (index 7), and
+# `tofu apply` will destroy-then-recreate it under the new address (see the
+# migration report's destroy-plan section) rather than needing a fresh
+# import. The "superset" user-assigned identity itself (module.identity's
+# `identities` map) is also gone -- no live workload references it anymore.
 # ---------------------------------------------------------------------------
 
 import {
@@ -235,32 +148,18 @@ import {
   id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.Storage/storageAccounts/stedudeveus01/blobServices/default/containers/uc-metastore/providers/Microsoft.Authorization/roleAssignments/9251f29b-5020-fc83-136e-c792496a77ca"
 }
 
-import {
-  to = module.identity.azurerm_role_assignment.this["5"]
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.ContainerRegistry/registries/acredudeveus01/providers/Microsoft.Authorization/roleAssignments/9c4ac04e-54e3-b6e6-7b4f-c75a59d4aac6"
-}
-
-import {
-  to = module.identity.azurerm_role_assignment.this["6"]
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.KeyVault/vaults/kv-edu-dev-eus-01/providers/Microsoft.Authorization/roleAssignments/3dcfa49f-1b59-3e8a-e79b-f8617390d8ea"
-}
-
-import {
-  to = module.identity.azurerm_role_assignment.this["7"]
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.Storage/storageAccounts/stedudeveus01/providers/Microsoft.Authorization/roleAssignments/adc6a735-a156-4c10-a13f-68eea72dff11"
-}
-
-# module.identity.azurerm_role_assignment.this["8"]  -- lightdash AcrPull  (new)
-# module.identity.azurerm_role_assignment.this["9"]  -- lightdash KV Secrets User (new)
-# module.identity.azurerm_role_assignment.this["10"] -- briefer AcrPull (new)
-# module.identity.azurerm_role_assignment.this["11"] -- briefer KV Secrets User (new)
-# module.identity.azurerm_role_assignment.this["12"] -- dashapp AcrPull (new)
-# module.identity.azurerm_role_assignment.this["13"] -- dashapp KV Secrets User (new)
-
-import {
-  to = module.identity.azurerm_user_assigned_identity.this["superset"]
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-edu-dev-eus-01-superset"
-}
+# Former this["5"] (ACR/superset AcrPull), this["6"] (KeyVault/superset KV
+# Secrets User), this["7"] (storage account/delegator, OLD address) import
+# blocks REMOVED -- none of those addresses exist in config anymore (see the
+# module.identity comment above). The delegator grant is still live at the
+# old address; it will be destroyed there and recreated at the new address
+# this["5"] by the next apply, not imported.
+#
+# The "superset" user-assigned identity import block (former
+# module.identity.azurerm_user_assigned_identity.this["superset"]) is
+# REMOVED too -- `identities = {}` now, so that address no longer exists in
+# config. The real Azure UAI (id-edu-dev-eus-01-superset) will be destroyed
+# on the next apply.
 
 # ---------------------------------------------------------------------------
 # module.key_vault
@@ -286,13 +185,8 @@ import {
   id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.KeyVault/vaults/kv-edu-dev-eus-01|diag-kv-edu-dev-eus-01"
 }
 
-# ---------------------------------------------------------------------------
-# module.lightdash -- ALL genuinely new (no cae/ca-*-lightdash resource and no
-# lightdash-secret KV secret exists). Left unimported.
-# ---------------------------------------------------------------------------
-# module.lightdash.azurerm_container_app.lightdash
-# module.lightdash.azurerm_container_app_environment.this
-# module.lightdash.azurerm_key_vault_secret.lightdash_secret
+# module.lightdash notes REMOVED -- the module is retired (Lakebase
+# migration sweep); no module.lightdash.* address exists in config anymore.
 
 # ---------------------------------------------------------------------------
 # module.log_analytics
@@ -409,69 +303,9 @@ import {
   id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.Network/virtualNetworks/vnet-edu-dev-eus-01|diag-vnet-edu-dev-eus-01"
 }
 
-# ---------------------------------------------------------------------------
-# module.postgres
-#
-# LANDMINE: azurerm_key_vault_secret.admin_password's value comes from
-# random_password.admin, which IS in state but with a fresh (post-loss)
-# regenerated value that does NOT match the real administrator password on
-# the live server. Importing the KV secret below brings in the REAL value;
-# the next `tofu plan` will show it wanting to change back to the mismatched
-# regenerated one. See file header + report.
-# ---------------------------------------------------------------------------
-
-import {
-  to = module.postgres.azurerm_postgresql_flexible_server.this
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.DBforPostgreSQL/flexibleServers/psql-edu-dev-eus-01"
-}
-
-import {
-  to = module.postgres.azurerm_postgresql_flexible_server_configuration.wal_level[0]
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.DBforPostgreSQL/flexibleServers/psql-edu-dev-eus-01/configurations/wal_level"
-}
-
-import {
-  to = module.postgres.azurerm_postgresql_flexible_server_configuration.max_worker_processes[0]
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.DBforPostgreSQL/flexibleServers/psql-edu-dev-eus-01/configurations/max_worker_processes"
-}
-
-import {
-  to = module.postgres.azurerm_postgresql_flexible_server_configuration.azure_extensions[0]
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.DBforPostgreSQL/flexibleServers/psql-edu-dev-eus-01/configurations/azure.extensions"
-}
-
-import {
-  to = module.postgres.azurerm_postgresql_flexible_server_firewall_rule.azure_services[0]
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.DBforPostgreSQL/flexibleServers/psql-edu-dev-eus-01/firewallRules/allow-azure-services"
-}
-
-import {
-  to = module.postgres.azurerm_postgresql_flexible_server_database.this
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.DBforPostgreSQL/flexibleServers/psql-edu-dev-eus-01/databases/superset"
-}
-
-import {
-  to = module.postgres.azurerm_postgresql_flexible_server_database.extra["sis"]
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.DBforPostgreSQL/flexibleServers/psql-edu-dev-eus-01/databases/sis"
-}
-
-# module.postgres.azurerm_postgresql_flexible_server_database.extra["lightdash"] -- NEW (confirmed absent via `az postgres flexible-server db list`)
-# module.postgres.azurerm_postgresql_flexible_server_database.extra["briefer"]   -- NEW (confirmed absent)
-
-import {
-  to = module.postgres.azurerm_private_endpoint.this
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.Network/privateEndpoints/pe-psql-edu-dev-eus-01"
-}
-
-import {
-  to = module.postgres.azurerm_key_vault_secret.admin_password
-  id = "https://kv-edu-dev-eus-01.vault.azure.net/secrets/psql-edu-dev-eus-01-admin-password/77227c0e533c4c3b93605bb404dde00a"
-}
-
-import {
-  to = module.postgres.module.diagnostics[0].azurerm_monitor_diagnostic_setting.this
-  id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.DBforPostgreSQL/flexibleServers/psql-edu-dev-eus-01|diag-psql-edu-dev-eus-01"
-}
+# module.postgres import blocks REMOVED -- the Azure Postgres Flexible
+# Server module is retired (replaced by Lakebase, lakebase.tf); no
+# module.postgres.* address exists in config anymore.
 
 # ---------------------------------------------------------------------------
 # module.storage
@@ -527,25 +361,8 @@ import {
   id = "/subscriptions/6140888a-8a0b-4efe-8d2f-eb228dbb6027/resourceGroups/Databricks/providers/Microsoft.Storage/storageAccounts/stedudeveus01/blobServices/default|diag-stedudeveus01-blob"
 }
 
-# ---------------------------------------------------------------------------
-# module.superset
-#
-# LANDMINE: module.superset.random_password.{admin_password,flask_secret_key}
-# are NOT in the recovered state at all (fully absent -- unlike postgres's,
-# whose random_password at least exists in state). The Container App,
-# Container App Job, Container Apps Environment, and both KV secrets below
-# ALREADY EXIST (confirmed in az-resources.json), created by an earlier,
-# now-lost apply. Importing the KV secrets brings in their REAL current
-# values; `tofu apply` will regenerate BOTH random_password values fresh and
-# try to overwrite ca-edu-dev-eus-01-superset-secret-key (Flask SECRET_KEY --
-# rotating this invalidates all live sessions) and
-# ca-edu-dev-eus-01-superset-admin-password (only consumed by the init job,
-# lower risk) with values that don't match what's actually running. Real
-# values are retrievable via `az keyvault secret show` for reconciliation.
-# ---------------------------------------------------------------------------
-
-# module.superset.random_password.admin_password  -- not importable (see landmine note above)
-# module.superset.random_password.flask_secret_key -- not importable (see landmine note above)
+# module.superset notes REMOVED -- Superset is retired; no module.superset.*
+# address exists in config anymore.
 
 # ---------------------------------------------------------------------------
 # module.unity_catalog
@@ -596,15 +413,11 @@ import {
   id = "lakehouse"
 }
 
-import {
-  to = module.unity_catalog.databricks_schema.this["bronze"]
-  id = "lakehouse.bronze"
-}
-
-import {
-  to = module.unity_catalog.databricks_schema.this["bronze_current"]
-  id = "lakehouse.bronze_current"
-}
+# this["bronze"] / this["bronze_current"] import blocks REMOVED -- both
+# schemas are trimmed from var.uc_schemas' default (Lakebase migration:
+# `bronze_lb`/`bronze_adm` are the live CDF destinations now). Those two
+# addresses no longer exist in config; the next apply DESTROYS the two
+# now-empty legacy schemas in Unity Catalog (see the migration report).
 
 import {
   to = module.unity_catalog.databricks_schema.this["silver"]

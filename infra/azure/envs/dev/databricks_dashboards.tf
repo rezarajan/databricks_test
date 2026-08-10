@@ -1,12 +1,12 @@
-# Databricks AI/BI (Lakeview) dashboards -- the cloud-native, fully-IaC
-# mirror of the Lightdash dashboard suite
-# (reporting/lightdash/lightdash/dashboards/*.yml). See
-# reporting/databricks/README.md for how the mirroring works and how the
-# numbers reconcile against the governed dbt gold/dq marts.
+# Databricks AI/BI (Lakeview) dashboards -- the sole reporting surface
+# (originally mirrored from the retired Lightdash suite; see ADR-0011 and
+# reporting/databricks/README.md for how the numbers reconcile against the
+# governed dbt gold/dq marts).
 #
-# Adding an 11th dashboard (the geo/map workstream) = dropping one more
-# reporting/databricks/dashboards/<slug>.serialized.json file next to these
-# 10 -- this resource block needs no changes (for_each over the fileset).
+# Adding a dashboard = dropping one more
+# reporting/databricks/dashboards/<slug>.serialized.json file next to the
+# existing ones -- this resource block needs no changes (for_each over the
+# fileset).
 #
 # embed_credentials = false is the deliberate choice, not an oversight: it
 # means every dashboard query runs as the VIEWER's own identity, so the

@@ -66,18 +66,6 @@ variable "databricks_account_id" {
   default     = ""
 }
 
-variable "uc_sis_source_database" {
-  description = "Postgres database name of the SIS CDC source (Lakeflow Connect source_catalog)."
-  type        = string
-  default     = "sis"
-}
-
-variable "lakeflow_query_ingestion_cron" {
-  description = "Quartz cron schedule for the Lakeflow Connect query-based ingestion pipeline's schedule job (edu-sis-query-ingestion-schedule). Query-based ingestion is scheduled, not continuous; the default runs every 15 minutes, balancing near-real-time demo freshness against serverless run cost. A quartz cron is used rather than a periodic trigger because databricks_job periodic triggers only accept HOURS/DAYS/WEEKS units (not MINUTES)."
-  type        = string
-  default     = "0 0/15 * * * ?"
-}
-
 variable "git_repo_url" {
   description = "Public Git repo URL the Databricks Git folder tracks (demo uses the public GitHub mirror — no credential needed). Production reverts to a private Azure DevOps repo + Entra-federated SP access."
   type        = string
@@ -148,36 +136,8 @@ variable "key_vault_bootstrap_ip_rules" {
   default     = []
 }
 
-# ---------------------------------------------------------------------------
-# ACR
-# ---------------------------------------------------------------------------
-
-variable "acr_sku" {
-  description = "ACR SKU. Premium is required for the private endpoint below."
-  type        = string
-  default     = "Premium"
-}
-
-variable "acr_enable_private_endpoint" {
-  description = "Create a private endpoint for ACR."
-  type        = bool
-  default     = true
-}
-
-variable "acr_bootstrap_open" {
-  description = "TEMPORARY: open the ACR public endpoint (keeping the private endpoint) so the initial Superset image can be pushed from outside the VNet. Still Entra-RBAC-gated. Re-lock to false once the image is pushed / a VNet-internal runner exists."
-  type        = bool
-  default     = false
-}
-
 variable "adls_bootstrap_open" {
   description = "TEMPORARY: open the ADLS public endpoint (Entra-RBAC-gated) so serverless Databricks compute can reach the lakehouse. Re-lock for prod (NCC)."
-  type        = bool
-  default     = false
-}
-
-variable "postgres_bootstrap_open" {
-  description = "TEMPORARY: open the Postgres public endpoint (password+TLS, Azure-services firewall) so serverless Databricks (Lakeflow Connect gateway) can reach the CDC source. Re-lock for prod (NCC)."
   type        = bool
   default     = false
 }
@@ -205,9 +165,9 @@ variable "uc_existing_metastore_id" {
 }
 
 variable "uc_schemas" {
-  description = "Schemas to create in the lakehouse catalog. `bronze_lb` receives Lakebase CDF `lb_<table>_history` tables for the synthetic SIS domain; `bronze_adm` receives the admissions-domain CDF feed (separate schema because both PG schemas have a `schools` table and CDF destination names carry no PG-schema prefix). Legacy: `bronze_current` (retired Lakeflow query connector) and `bronze` (paused edu-cdc wal2json job). `pub` holds the public/parent aggregate views (docs/analytics-catalog.md §1)."
+  description = "Schemas to create in the lakehouse catalog. `bronze_lb` receives Lakebase CDF `lb_<table>_history` tables for the synthetic SIS domain; `bronze_adm` receives the admissions-domain CDF feed (separate schema because both PG schemas have a `schools` table and CDF destination names carry no PG-schema prefix). `pub` holds the public/parent aggregate views (docs/analytics-catalog.md §1)."
   type        = list(string)
-  default     = ["bronze", "bronze_current", "bronze_lb", "bronze_adm", "silver", "gold", "dq", "pub"]
+  default     = ["bronze_lb", "bronze_adm", "silver", "gold", "dq", "pub"]
 }
 
 variable "uc_catalog_grants" {
@@ -246,86 +206,9 @@ variable "databricks_sql_auto_stop_mins" {
   default     = 10
 }
 
-# ---------------------------------------------------------------------------
-# Postgres (Superset metadata store)
-# ---------------------------------------------------------------------------
-
-variable "postgres_sku_name" {
-  description = "Postgres Flexible Server SKU."
-  type        = string
-  default     = "B_Standard_B1ms"
-}
-
-# ---------------------------------------------------------------------------
-# Redis
-# ---------------------------------------------------------------------------
-
-# ---------------------------------------------------------------------------
-# Superset
-# ---------------------------------------------------------------------------
-
-# ---------------------------------------------------------------------------
-# Lightdash (Stream C -- dbt-native semantic-layer BI)
-# ---------------------------------------------------------------------------
-
-variable "lightdash_image_repository" {
-  description = "ACR repository (without registry host) the Lightdash image is mirrored to."
-  type        = string
-  default     = "lightdash"
-}
-
-variable "lightdash_image_tag" {
-  description = "Lightdash image tag, mirrored from docker.io/lightdash/lightdash. Pinned to an explicit release -- never `latest` -- per docs/plans/phase-next.md's global rules."
-  type        = string
-  default     = "1.58.0"
-}
-
-# MinIO sidecar images for Lightdash's mandatory S3 results storage (Azure
-# has no native S3 API; see modules/lightdash-runtime/variables.tf). Same
-# pinned releases the local kind stack runs (infra/local/k8s/base/minio/).
-variable "lightdash_minio_image_repository" {
-  description = "ACR repository (without registry host) the MinIO server image is mirrored to (from docker.io/minio/minio)."
-  type        = string
-  default     = "minio"
-}
-
-variable "lightdash_minio_image_tag" {
-  description = "MinIO server image tag."
-  type        = string
-  default     = "RELEASE.2025-04-22T22-12-26Z"
-}
-
-variable "lightdash_mc_image_repository" {
-  description = "ACR repository (without registry host) the MinIO client (mc) image is mirrored to (from docker.io/minio/mc)."
-  type        = string
-  default     = "mc"
-}
-
-variable "lightdash_mc_image_tag" {
-  description = "MinIO client (mc) image tag."
-  type        = string
-  default     = "RELEASE.2025-04-16T18-13-26Z"
-}
-
-variable "lightdash_ingress_external" {
-  description = "Expose Lightdash externally. false keeps ingress internal to the VNet."
-  type        = bool
-  default     = false
-}
-
-variable "lightdash_min_replicas" {
-  description = "Minimum Lightdash replicas. Kept at 1 by default (see lightdash-runtime/README.md's untested/known-gaps note on multi-replica state)."
-  type        = number
-  default     = 1
-}
-
-variable "lightdash_max_replicas" {
-  description = "Maximum Lightdash replicas."
-  type        = number
-  default     = 1
-}
-
-# Briefer (Stream D) RETIRED 2026-08-06 — see main.tf note.
-
-# Dashapp (Stream E) RETIRED 2026-08-06 — see the note where the module
-# block used to live in main.tf.
+# Postgres (Superset metadata store), Redis, Superset, Lightdash (Stream C),
+# Briefer (Stream D), and Dashapp (Stream E) variable blocks all REMOVED —
+# every one of those runtimes/services is retired (Postgres Flexible Server
+# + Lightdash in the Lakebase migration sweep; Redis/Superset/Briefer/Dashapp
+# earlier — see main.tf's retirement notes for each). No variable below this
+# point is consumed by anything in the live composition.
