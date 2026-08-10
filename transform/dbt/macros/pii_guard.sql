@@ -62,8 +62,11 @@
         select
             c.table_schema,
             c.table_name,
-            c.column_name
+            c.column_name,
+            t.table_type
         from {{ target.catalog }}.information_schema.columns c
+        join {{ target.catalog }}.information_schema.tables t
+          on t.table_schema = c.table_schema and t.table_name = c.table_name
         where lower(c.table_schema) in ('gold', 'pub')
           and lower(c.table_name) != 'pii_registry'
           and lower(c.column_name) in (
@@ -82,21 +85,39 @@
     {%- endset -%}
 
     {%- set offenders = [] -%}
+    {%- set leak_relations = {} -%}
     {%- if execute -%}
         {%- set results = run_query(query) -%}
         {%- if results is not none -%}
             {%- for row in results.rows -%}
                 {%- do offenders.append(row[0] ~ '.' ~ row[1] ~ '.' ~ row[2]) -%}
+                {%- do leak_relations.update({row[0] ~ '.' ~ row[1]: row[3]}) -%}
             {%- endfor -%}
         {%- endif -%}
     {%- endif -%}
 
     {%- if offenders | length > 0 -%}
+        {#- QUARANTINE: drop the offending relations before failing the build.
+            A leaked PII column must not stay queryable in gold/pub (those
+            schemas carry persona SELECT grants) just because the build that
+            created it went red -- the guard removes the leak, then reports.
+            Type-aware: information_schema.tables.table_type distinguishes
+            views from (managed/external) tables. -#}
+        {%- set dropped = [] -%}
+        {%- for relation, table_type in leak_relations.items() -%}
+            {%- set drop_kind = 'view' if table_type == 'VIEW' else 'table' -%}
+            {%- do run_query('drop ' ~ drop_kind ~ ' if exists ' ~ target.catalog ~ '.' ~ relation) -%}
+            {%- do dropped.append(relation ~ ' (' ~ drop_kind ~ ', dropped)') -%}
+        {%- endfor -%}
         {%- set message -%}
 PII GUARD FAILED: {{ offenders | length }} column(s) in gold/pub match seeds/pii_registry.csv by name.
 These columns must be removed, renamed, or aggregated away before they reach gold/pub:
 {% for offender in offenders %}
   - {{ offender }}
+{% endfor %}
+The offending relation(s) were QUARANTINED (dropped) so the leak is not left queryable:
+{% for relation in dropped %}
+  - {{ relation }}
 {% endfor %}
 See seeds/pii_registry.csv for the category/rationale of each matched name and macros/pii_guard.sql for the (narrow, hard-coded) grandfathered exceptions.
         {%- endset -%}

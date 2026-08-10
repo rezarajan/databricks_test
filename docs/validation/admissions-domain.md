@@ -70,25 +70,42 @@ lakebase_cdf}'` (tolerated, unused). 56 models / 530 tests / 16 sources
 column (205 source columns + all staging/mart columns) carries a
 description; sensitive columns carry `meta: {pii: true, ...}`.
 
-## 5. Remaining operator steps (blocked on permissions, by design)
+## 5. CDF armed + full materialization (verified live, 2026-08-10)
 
-1. **Arm the admissions CDF** (Unity Catalog changes require operator
-   review): `cd infra/azure/envs/dev && tofu apply -var-file=dev.tfvars
-   -target=module.unity_catalog` (creates `bronze_adm`, destroys the
-   empty legacy `bronze`/`bronze_current` schemas), then set
-   `lakebase_enable_admissions_cdf = true` in dev.tfvars and apply the
-   `databricks_postgres_cdf_config.admissions` target. Tables are loaded
-   and non-empty, so the feed snapshots immediately (~15s flush).
-2. **Build the admissions subtree**: `just dbt-build` (full build, no
-   exclusions) — expect the 5 staging + 5 gold admissions models plus
-   their tests to pass.
-3. **Prove the accident guard live**: `just pii-leak-demo` — must FAIL
-   the build with `assert_no_pii_leaks()` naming
-   `gold.mart_pii_leak_demo.date_of_birth`.
-4. **Execute the legacy destroys** (enumerated in the
-   `chore(legacy)` commit message): full `tofu apply` removes the
-   Postgres Flexible Server, ACR, Lightdash/viz remains, and the `edu`
-   secret scope. Run deliberately in a low-traffic window.
+1. **CDF armed** (operator-approved applies): `bronze_adm` UC schema +
+   `databricks_postgres_cdf_config.admissions` created; empty legacy
+   `bronze_current` destroyed; `lakehouse.bronze` (10 retired edu-cdc
+   tables) dropped via `DROP SCHEMA ... CASCADE` then reconciled.
+   Post-arm race observed and documented: `admissions.schools` initially
+   `SKIPPED` ("Lakebase CDF is not configured for schema: admissions")
+   while `parent_portal` streamed — a same-second registration race; a
+   single no-op UPDATE re-triggered registration → `STREAMING`. Both
+   `lb_schools_history` and `lb_parent_portal_history` present in
+   `bronze_adm`.
+2. **Workflow run** (`edu-dbt-build`, run 546266260465114, triggered via
+   jobs API from the pushed mirror branch):
+   `Done. PASS=573 WARN=19 ERROR=0 SKIP=0 TOTAL=604` in 2m30s — all
+   5 `stg_adm__*` + 5 admissions gold models built. The 19 warns are the
+   documented source defects: 7 synthetic-SIS injected defects + 12
+   real-data admissions defects (all geodata timestamps NULL,
+   `applications.school_level` ~101k/112k NULL, `children.household`
+   ~24k/27k NULL, `guardians.nationality` ~10.7k/25.7k NULL, 16 schools
+   without coordinates) — surfaced by the first live builds and
+   converted to warn-severity with counts recorded in the column
+   descriptions (bronze fidelity: defects surface, never silently fixed).
+3. **Accident guard proven live** (`just pii-leak-demo`): the deliberate
+   leak model built into gold, then `assert_no_pii_leaks()` FAILED the
+   build naming `gold.mart_pii_leak_demo.date_of_birth` AND quarantined
+   (dropped) the offending table — verified `TABLE_DOES_NOT_EXIST`
+   afterwards. First demo run exposed that report-without-drop left the
+   leak queryable; the guard now drops offenders before raising.
+
+## 5a. Remaining operator step
+
+**Execute the legacy destroys** (enumerated in the `chore(legacy)`
+commit message): full `tofu apply` removes the Postgres Flexible Server,
+ACR, Lightdash/viz remains, and the `edu` secret scope. Run deliberately
+in a low-traffic window.
 
 ## 6. VCS (jj)
 
