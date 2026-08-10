@@ -68,10 +68,49 @@ models:
         data_type: *string_type
       - name: city
         data_type: *string_type
+        description: >-
+          City/town. Source populates this for only ~113 of 639 schools;
+          missing values are inferred from the nearest labeled school in
+          the SAME education_district by haversine distance on the parsed
+          coordinates (see location_inferred). NULL for the 16 schools
+          without coordinates and where a district has no labeled donor.
+        data_tests:
+          - not_null:
+              config: {severity: warn}
       - name: regional_corporation
         data_type: *string_type
+        description: >-
+          T&T regional/municipal corporation (local government area).
+          Sparse in the source (~113 of 639); missing values inferred from
+          the nearest labeled school in the SAME education_district (see
+          location_inferred). NULL for the 16 schools without coordinates
+          and for districts with no labeled donor -- correctly NULL for
+          Tobago, which is governed by the Tobago House of Assembly, not a
+          regional corporation.
+        data_tests:
+          - not_null:
+              config: {severity: warn}
       - name: constituency
         data_type: *string_type
+        description: >-
+          Electoral constituency. Sparse in the source (~108 of 639);
+          missing values inferred from the nearest labeled school in the
+          SAME education_district (see location_inferred). NULL for the
+          16 schools without coordinates and where a district has no
+          labeled donor.
+        data_tests:
+          - not_null:
+              config: {severity: warn}
+      - name: location_inferred
+        data_type: boolean
+        description: >-
+          TRUE when at least one of city / regional_corporation /
+          constituency was filled by nearest-labeled-peer inference rather
+          than carried by the source row -- provenance flag so consumers
+          can separate source-of-record values from PoC-grade geographic
+          inference (nearest-neighbor proxy for point-in-polygon; swap in
+          official boundary polygons for precision).
+        data_tests: [not_null]
       - name: max_intake_capacity
         data_type: bigint
         data_tests: [not_null]
