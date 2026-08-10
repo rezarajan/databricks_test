@@ -1,6 +1,9 @@
 # Secrets / local config
 .env
 *.tfvars
+
+# Real operational data exports (PII) — never version-controlled
+priv/
 !*.example.tfvars
 !envs/**/example.tfvars
 
